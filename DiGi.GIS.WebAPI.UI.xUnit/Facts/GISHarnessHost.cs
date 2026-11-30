@@ -68,7 +68,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="Classes.GISHarnessHost.ToolsAsync(HttpContext, HarnessUser, System.Threading.CancellationToken)"/> and <see cref="Classes.GISHarnessHost.SystemPromptAsync(System.Threading.CancellationToken)"/>: the swagger is fetched once from <see cref="Constants.Default.GISSwaggerUri"/>; the index lists the GIS GET endpoints but neither a POST missing from the allowlist nor a non-GIS path; <c>call_endpoint</c> calls the GIS Web API with the user's token and refuses the excluded endpoints without sending anything.
+        /// Tests <see cref="Classes.GISHarnessHost.ToolsAsync(HttpContext, HarnessUser, System.Threading.CancellationToken)"/> and <see cref="Classes.GISHarnessHost.SystemPromptAsync(System.Threading.CancellationToken)"/>: the swagger is fetched once from <see cref="Constants.Default.GISSwaggerUri"/>; the prompt names <see cref="Constants.Default.GISWebAPIUri"/> as the public API address; the index lists the GIS GET endpoints but neither a POST missing from the allowlist nor a non-GIS path; <c>call_endpoint</c> calls the GIS Web API with the user's token and refuses the excluded endpoints without sending anything.
         /// </summary>
         [Fact]
         public async Task GISHarnessHost_ToolsAsync()
@@ -84,6 +84,8 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
             Assert.Contains("GET /gis/administrativeareal2d/referencesbyname — Finds administrative areas by name. (name*: string)", systemPrompt);
             Assert.DoesNotContain("updateitemsbycountyids", systemPrompt);
             Assert.DoesNotContain("/user/me", systemPrompt);
+            // Without the address the model builds links on the website's own host, which serves no /gis/ endpoint.
+            Assert.Contains($"## Public API address\n\n{Constants.Default.GISWebAPIUri}\n\n## API index", systemPrompt);
 
             IReadOnlyList<ITool> tools = await gISHarnessHost.ToolsAsync(new DefaultHttpContext(), new HarnessUser("anna@example.test", null, "user-token"));
             Assert.Equal(2, tools.Count);
