@@ -138,7 +138,7 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
                 ProbeSessionWebAPIBuildingSolarRadiationSolveTask probeSessionWebAPIBuildingSolarRadiationSolveTask = new(gISWebAPIManager_Due) { TokenString = tokenString_Due };
                 probeSessionWebAPIBuildingSolarRadiationSolveTask.Holding = () => Until(() => probeSessionWebAPIBuildingSolarRadiationSolveTask.TokenString != tokenString_Due);
 
-                Assert.False(await probeSessionWebAPIBuildingSolarRadiationSolveTask.RunAsync());
+                await Assert.ThrowsAsync<Core.Classes.BackgroundTaskFailureException>(() => probeSessionWebAPIBuildingSolarRadiationSolveTask.RunAsync());
                 Assert.Equal(tokenString_New, probeSessionWebAPIBuildingSolarRadiationSolveTask.TokenString);
             }
 
@@ -154,7 +154,7 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
                 ProbeSessionWebAPIBuildingSolarRadiationSolveTask probeSessionWebAPIBuildingSolarRadiationSolveTask = new(gISWebAPIManager_Fresh) { TokenString = tokenString_New };
                 probeSessionWebAPIBuildingSolarRadiationSolveTask.Holding = () => Task.Delay(TimeSpan.FromMilliseconds(100));
 
-                Assert.False(await probeSessionWebAPIBuildingSolarRadiationSolveTask.RunAsync());
+                await Assert.ThrowsAsync<Core.Classes.BackgroundTaskFailureException>(() => probeSessionWebAPIBuildingSolarRadiationSolveTask.RunAsync());
                 Assert.Equal(tokenString_New, probeSessionWebAPIBuildingSolarRadiationSolveTask.TokenString);
             }
 
@@ -172,7 +172,7 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
                     await Task.Delay(TimeSpan.FromMilliseconds(100));
                 };
 
-                Assert.False(await probeSessionWebAPIBuildingSolarRadiationSolveTask.RunAsync());
+                await Assert.ThrowsAsync<Core.Classes.BackgroundTaskFailureException>(() => probeSessionWebAPIBuildingSolarRadiationSolveTask.RunAsync());
                 Assert.Equal(tokenString_Expired, probeSessionWebAPIBuildingSolarRadiationSolveTask.TokenString);
             }
 

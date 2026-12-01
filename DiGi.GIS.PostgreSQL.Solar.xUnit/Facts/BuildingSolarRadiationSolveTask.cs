@@ -29,9 +29,11 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
             memoryBuildingSolarRadiationSolveTask.SolvedReferences[0] = ["R1"];
             memoryBuildingSolarRadiationSolveTask.PostgreSQLBuildingSolarRadiationSolveOptions = new() { Radii = [0, 50], MaxDegreeOfParallelism = 1 };
 
-            bool succeeded = await memoryBuildingSolarRadiationSolveTask.RunAsync(CancellationToken.None);
+            Core.Classes.BackgroundTaskFailureException backgroundTaskFailureException = await Assert.ThrowsAsync<Core.Classes.BackgroundTaskFailureException>(() => memoryBuildingSolarRadiationSolveTask.RunAsync(CancellationToken.None));
 
-            Assert.False(succeeded);
+            // The task row names the failed county instead of the generic "reported failure without an exception" text.
+            Assert.Contains("1 of 2 county parts failed", backgroundTaskFailureException.Message);
+            Assert.Contains("county 2:", backgroundTaskFailureException.Message);
             Assert.Equal(1, memoryBuildingSolarRadiationSolveTask.ProcessedCountyCount);
             Assert.Equal(1, memoryBuildingSolarRadiationSolveTask.FailedCountyCount);
             Assert.Equal(3, memoryBuildingSolarRadiationSolveTask.ProcessedBuildingCount);
@@ -56,7 +58,7 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
         public async Task BuildingSolarRadiationSolveTask_Stop()
         {
             MemoryBuildingSolarRadiationSolveTask memoryBuildingSolarRadiationSolveTask_Refused = new(null) { Initialized = false };
-            Assert.False(await memoryBuildingSolarRadiationSolveTask_Refused.RunAsync(CancellationToken.None));
+            await Assert.ThrowsAsync<Core.Classes.BackgroundTaskFailureException>(() => memoryBuildingSolarRadiationSolveTask_Refused.RunAsync(CancellationToken.None));
             Assert.Equal(0, memoryBuildingSolarRadiationSolveTask_Refused.ReadCount);
 
             using CancellationTokenSource cancellationTokenSource = new();
@@ -65,7 +67,7 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
             Assert.Equal(0, memoryBuildingSolarRadiationSolveTask_Canceled.FailedCountyCount);
 
             MemoryBuildingSolarRadiationSolveTask memoryBuildingSolarRadiationSolveTask_TimedOut = new(null) { CentroidsTimeOut = true };
-            Assert.False(await memoryBuildingSolarRadiationSolveTask_TimedOut.RunAsync(CancellationToken.None));
+            await Assert.ThrowsAsync<Core.Classes.BackgroundTaskFailureException>(() => memoryBuildingSolarRadiationSolveTask_TimedOut.RunAsync(CancellationToken.None));
             Assert.Equal(2, memoryBuildingSolarRadiationSolveTask_TimedOut.FailedCountyCount);
             Assert.Equal(0, memoryBuildingSolarRadiationSolveTask_TimedOut.ProcessedCountyCount);
         }

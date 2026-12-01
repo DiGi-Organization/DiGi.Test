@@ -31,7 +31,7 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
             using (serviceProvider)
             {
                 ProbeWebAPIBuildingSolarRadiationSolveTask probeWebAPIBuildingSolarRadiationSolveTask = new(gISWebAPIManager) { TokenString = "xunit-token" };
-                Assert.False(await probeWebAPIBuildingSolarRadiationSolveTask.RunAsync());
+                await Assert.ThrowsAsync<Core.Classes.BackgroundTaskFailureException>(() => probeWebAPIBuildingSolarRadiationSolveTask.RunAsync());
             }
 
             Assert.Contains(solarSolveHttpMessageHandler.PathAndQueries, x => x.EndsWith("/epwfile/locations", StringComparison.OrdinalIgnoreCase));
