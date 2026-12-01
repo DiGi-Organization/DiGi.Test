@@ -29,6 +29,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                 (typeof(Building2DController), nameof(Building2DController.GetReferencesByCountyIdAsync), "commandTimeout", 0, false),
                 (typeof(Building2DController), nameof(Building2DController.GetReferenceUniquenessSummaryAsync), "commandTimeout", 0, false),
                 (typeof(BuildingDataController), nameof(BuildingDataController.GetByAddressAsync), "commandTimeout", 0, false),
+                (typeof(BuildingDataController), nameof(BuildingDataController.GetByStreetAsync), "commandTimeout", 0, false),
                 (typeof(BuildingDataController), nameof(BuildingDataController.GetCategoriesAsync), "commandTimeout", 0, false),
                 (typeof(BuildingDataController), nameof(BuildingDataController.GetColumnReferencesAsync), "commandTimeout", 0, false),
                 (typeof(BuildingDataController), nameof(BuildingDataController.GetColumnsAsync), "commandTimeout", 0, false),
@@ -194,8 +195,10 @@ namespace DiGi.GIS.WebAPI.xUnit
             // 75 since building2d/centroidsbycountyid (DiGi.GIS.PostgreSQL.UI#48);
             // 76 since buildingheatdemand/summariesbycountyids (DiGi.GIS.WebAPI#101);
             // 77 since openbuilding/sizes (DiGi.GIS.PostgreSQL#150);
-            // 78 since buildingheatdemand/byreferences (DiGi-Organization/DiGi.GIS.WebAPI#104).
-            Assert.Equal(78, count);
+            // 78 since buildingheatdemand/byreferences (DiGi-Organization/DiGi.GIS.WebAPI#104);
+            // 80 since openbuilding/matchsummary and matchsummarybycountyids (DiGi-Organization/DiGi.GIS.WebAPI#108);
+            // 81 since buildingdata/bystreet.
+            Assert.Equal(81, count);
         }
 
         /// <summary>

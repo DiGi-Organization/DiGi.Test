@@ -227,7 +227,7 @@ namespace DiGi.GIS.WebAPI.xUnit
         }
 
         /// <summary>
-        /// A scratch building-data table and two scratch address points of one street, on the local test database, handed to a live <see cref="BuildingDataController"/> wired to both converters.
+        /// A scratch building-data table and two scratch address points of one street (with TERYT SIMC and ULIC ids), on the local test database, handed to a live <see cref="BuildingDataController"/> wired to the building data, address point and administrative area converters; shared by the <c>byaddress</c> and <c>bystreet</c> facts.
         /// <para>Returns <c>null</c> - and the fact returns without asserting - when the conf is absent or the database is unreachable, in which case nothing was written. Seeding that fails after the connection opened fails loudly rather than skipping. Removes the address points, the scratch table and its column metadata on disposal.</para>
         /// </summary>
         private sealed class ByAddressFixture : System.IAsyncDisposable
@@ -243,6 +243,12 @@ namespace DiGi.GIS.WebAPI.xUnit
 
             /// <summary>The street nothing else in the test database holds.</summary>
             public const string StreetName = "Byaddressowa";
+
+            /// <summary>The TERYT SIMC id of the scratch street's locality, which nothing else in the test database holds.</summary>
+            public const string SIMC = "XUNIT-BYADDRESS-SIMC";
+
+            /// <summary>The TERYT ULIC id of the scratch street.</summary>
+            public const string ULIC = "XUNIT-BYADDRESS-ULIC";
 
             /// <summary>The stored floor area of the building that has a row.</summary>
             public const double FloorArea = 100.0;
@@ -317,7 +323,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                     watcher,
                     scratchBuildingDataPostgreSQLConverter,
                     new PostgreSQL.Classes.Building2DPostgreSQLConverter(null),
-                    new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null),
+                    new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(connectionData),
                     new PostgreSQL.Classes.AddressPointPostgreSQLConverter(connectionData));
 
                 ByAddressFixture fixture = new(connectionData, path_Watcher, scratchBuildingDataPostgreSQLConverter.TableName, watcher, controller);
@@ -345,8 +351,8 @@ namespace DiGi.GIS.WebAPI.xUnit
                     await DeleteAddressPointsAsync(npgsqlConnection);
 
                     DateTimeOffset version = new(2026, 1, 1, 0, 0, 0, TimeSpan.Zero);
-                    AddressPoint addressPoint_With = new(new Point2D(-9999999, -9999999), StreetName, null, "1", "Warszawa", null, null, "XUNIT-BYADDRESS-1", version);
-                    AddressPoint addressPoint_Without = new(new Point2D(-9999999, -9999999), StreetName, null, "3", "Warszawa", null, null, "XUNIT-BYADDRESS-2", version);
+                    AddressPoint addressPoint_With = new(new Point2D(-9999999, -9999999), StreetName, ULIC, "1", "Warszawa", SIMC, null, "XUNIT-BYADDRESS-1", version);
+                    AddressPoint addressPoint_Without = new(new Point2D(-9999999, -9999999), StreetName, ULIC, "3", "Warszawa", SIMC, null, "XUNIT-BYADDRESS-2", version);
 
                     AddressPointMatch addressPointMatch_With = new(addressPoint_With, AddressPointMatchType.Inside, Reference_With_Data, Guid.NewGuid(), 0.0, null);
                     AddressPointMatch addressPointMatch_Without = new(addressPoint_Without, AddressPointMatchType.Inside, Reference_Without_Data, Guid.NewGuid(), 0.0, null);
