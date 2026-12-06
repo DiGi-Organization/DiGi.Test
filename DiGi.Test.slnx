@@ -394,6 +394,10 @@
       <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
+    <Project Path="DiGi.WebAPI.UI.xUnit/DiGi.WebAPI.UI.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
     <Project Path="DiGi.GIS.WebAPI.UI.xUnit/DiGi.GIS.WebAPI.UI.xUnit.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
