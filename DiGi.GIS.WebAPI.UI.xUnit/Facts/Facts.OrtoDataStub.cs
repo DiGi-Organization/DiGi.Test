@@ -129,7 +129,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// The seven area-mode relay actions of <see cref="OrtoDataController"/> (issue #84), so a fact can walk every one of them through the same stub configuration instead of spelling out seven near-identical invocations.
+        /// The area-mode relay actions of <see cref="OrtoDataController"/> - the seven of issue #84 and the E3 validation summary of issue #100 - so a fact can walk every one of them through the same stub configuration instead of spelling out near-identical invocations.
         /// </summary>
         private enum OrtoAreaAction
         {
@@ -140,6 +140,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
             Labels,
             Object,
             Label,
+            ValidationSummary,
         }
 
         /// <summary>
@@ -166,6 +167,11 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
         /// The epoch year (query name <c>year</c>) the image relay is asked for.
         /// </summary>
         private const short OrtoAreaYear = 2008;
+
+        /// <summary>
+        /// The open building dataset keys (query name <c>datasetkeys</c>, repeated) the validation summary relay is asked for: two keys, so a relay keeping only the last value of a name - or reordering them - fails.
+        /// </summary>
+        private static readonly string[] OrtoAreaDatasetKeys = ["osm", "microsoft"];
 
         /// <summary>
         /// The document the area POST relays are driven with: compact on purpose, so any re-serialization that re-orders, re-cases or re-formats a token changes it and the byte-identity assertion fails.
@@ -209,6 +215,9 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
                 case OrtoAreaAction.Label:
                     return ortoDataController.SetAreaLabelAsync();
 
+                case OrtoAreaAction.ValidationSummary:
+                    return ortoDataController.GetAreaValidationSummaryAsync(OrtoAreaX1, OrtoAreaY1, OrtoAreaX2, OrtoAreaY2, OrtoAreaYear, [.. OrtoAreaDatasetKeys]);
+
                 default:
                     throw new ArgumentOutOfRangeException(nameof(areaAction), areaAction, "Unknown area action.");
             }
@@ -243,6 +252,9 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
 
                 case OrtoAreaAction.Label:
                     return "/gis/ortoarea/label";
+
+                case OrtoAreaAction.ValidationSummary:
+                    return "/gis/ortoarea/validationsummary";
 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(areaAction), areaAction, "Unknown area action.");

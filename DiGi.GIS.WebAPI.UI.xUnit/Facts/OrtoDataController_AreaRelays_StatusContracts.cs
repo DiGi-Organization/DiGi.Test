@@ -7,8 +7,9 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests the status contract of all seven area-mode relay actions of the Orto Data controller (issue #84): a visitor without the session cookie gets 401 before any upstream request is made, a service that answered nothing at all is a 503, and an answered fault is mirrored as the status the service answered with.
-        /// <para>All three cases are walked over every action - the five GET relays, the epoch image relay and the two POST relays - because the contract is per action: a gate reordered on one of them (cookie after the guard, guard after the upstream call) would fail only on that one.</para>
+        /// Tests the status contract of all area-mode relay actions of the Orto Data controller (issues #84 and #100): a visitor without the session cookie gets 401 before any upstream request is made, a service that answered nothing at all is a 503, and an answered fault is mirrored as the status the service answered with.
+        /// <para>The validation summary relay additionally refuses a missing corner with 400 before any upstream request, mirrors the service's own 400 (unknown dataset key, area not initialized) and 404 (dataset not imported), and answers a 200 with the service's body verbatim.</para>
+        /// <para>All three cases are walked over every action - the GET relays, the epoch image relay and the two POST relays - because the contract is per action: a gate reordered on one of them (cookie after the guard, guard after the upstream call) would fail only on that one.</para>
         /// </summary>
         [Fact]
         public async Task OrtoDataController_AreaRelays_StatusContracts()
@@ -22,6 +23,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
                 OrtoAreaAction.Labels,
                 OrtoAreaAction.Object,
                 OrtoAreaAction.Label,
+                OrtoAreaAction.ValidationSummary,
             ];
 
             foreach (OrtoAreaAction areaAction in areaActions)
@@ -44,6 +46,30 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
                 StatusCodeResult statusCodeResult_500 = Assert.IsType<StatusCodeResult>(result_500);
                 Assert.True(statusCodeResult_500.StatusCode == 500, $"[{areaAction}] expected the mirrored 500, got {statusCodeResult_500.StatusCode}.");
             }
+
+            string path_ValidationSummary = OrtoAreaAction_Path(OrtoAreaAction.ValidationSummary);
+
+            // A missing corner: 400, before any upstream request.
+            RouteStubWebApi routeStubWebApi_Missing = new RouteStubWebApi().Answer(path_ValidationSummary, HttpStatusCode.OK, "{}");
+            IActionResult result_Missing = await CreateOrtoDataController(routeStubWebApi_Missing, true, null).GetAreaValidationSummaryAsync(OrtoAreaX1, null, OrtoAreaX2, OrtoAreaY2, null, null);
+            Assert.IsType<BadRequestResult>(result_Missing);
+            Assert.Null(routeStubWebApi_Missing.LastRequest);
+
+            // The service's own refusals are mirrored: 400 for an unknown key or an uninitialized area, 404 for a dataset not imported yet.
+            foreach (HttpStatusCode httpStatusCode in new[] { HttpStatusCode.BadRequest, HttpStatusCode.NotFound })
+            {
+                RouteStubWebApi routeStubWebApi_Refusal = new RouteStubWebApi().Answer(path_ValidationSummary, httpStatusCode, "refused");
+                IActionResult result_Refusal = await InvokeOrtoAreaActionAsync(OrtoAreaAction.ValidationSummary, routeStubWebApi_Refusal, true, null);
+                StatusCodeResult statusCodeResult_Refusal = Assert.IsType<StatusCodeResult>(result_Refusal);
+                Assert.Equal((int)httpStatusCode, statusCodeResult_Refusal.StatusCode);
+            }
+
+            // 200: the comparison travels verbatim.
+            const string body_ValidationSummary = "{\"AreaKey\":\"500000.12_150000.5\",\"EpochYear\":2008,\"FootprintPresentCount\":3,\"FootprintAbsentCount\":1,\"FootprintIndeterminateCount\":0,\"InterpreterCount\":1}";
+            RouteStubWebApi routeStubWebApi_200 = new RouteStubWebApi().Answer(path_ValidationSummary, HttpStatusCode.OK, body_ValidationSummary);
+            IActionResult result_200 = await InvokeOrtoAreaActionAsync(OrtoAreaAction.ValidationSummary, routeStubWebApi_200, true, null);
+            OkObjectResult okObjectResult_200 = Assert.IsType<OkObjectResult>(result_200);
+            Assert.Equal(body_ValidationSummary, okObjectResult_200.Value);
         }
     }
 }
