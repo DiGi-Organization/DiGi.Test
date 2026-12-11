@@ -163,10 +163,11 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             Assert.Equal(new DateTimeOffset(2025, 5, 23, 0, 0, 0, TimeSpan.Zero), yOLOTrainingDatasetOptions.LegacyCutoff);
             Assert.Equal(5, yOLOTrainingDatasetOptions.HoldoutDenominator);
             Assert.NotNull(yOLOTrainingDatasetOptions.ExclusionBoundingBoxes);
-            // The template ships the T30 pilot exclusion (DiGi.GIS.WebAPI.UI#83): all 18 test-area boxes with a
+            // The template ships the T30 exclusion: the 18 pilot test-area boxes (DiGi.GIS.WebAPI.UI#83) and the 5 full-study
+            // boxes P19-P23 (DiGi.GIS.WebAPI.UI#93, 2026-12-11), all with a
             // 250 m neighbourhood buffer, so no run can forget to exclude them. The CLASS default stays empty/100 -
             // only the committed template carries the pilot values.
-            Assert.Equal(18, yOLOTrainingDatasetOptions.ExclusionBoundingBoxes.Count);
+            Assert.Equal(23, yOLOTrainingDatasetOptions.ExclusionBoundingBoxes.Count);
             Assert.Equal(250, yOLOTrainingDatasetOptions.ExclusionBuffer);
         }
     }
