@@ -34,7 +34,7 @@
     <!-- Pin above the version Microsoft.Data.Sqlite 10.0.5 resolves to: SQLitePCLRaw.lib.e_sqlite3 2.1.11 carries GHSA-2m69-gcr7-jv3q (NU1903). -->
     <PackageReference Include="SQLitePCLRaw.lib.e_sqlite3" Version="2.1.14" />
     <!-- DiGi.GIS.IO's streaming readers return IAsyncEnumerable<T>, compiled against this package for netstandard2.0; every consumer of the signature re-declares it. -->
-    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.9" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

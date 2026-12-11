@@ -39,7 +39,7 @@
          never reaches this output from NuGet. Without it the copy probed beside DiGi.GIS.IO.dll is the
          netstandard2.0 asset, which defines the interface instead of forwarding it to the framework, and
          every reader call fails with MissingMethodException. -->
-    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.9" />
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
     <!-- SolarCalculator is a NuGet dependency of DiGi.Solar, reached through the DiGi.GIS.PostgreSQL.Solar HintPath
          below; the tray registers the batch solar radiation solve (DiGi.GIS.PostgreSQL#136). -->
     <PackageReference Include="SolarCalculator" Version="3.6.0" />
