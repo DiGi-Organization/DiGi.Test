@@ -173,20 +173,20 @@ namespace DiGi.GLTF.xUnit
         }
 
         /// <summary>
-        /// Gets the bounding box volume of the solid of a <see cref="Classes.View3DObject"/>; equal to its volume for the axis-aligned boxes of these facts.
-        /// <para>The triangulated volume (<c>Mesh3D.GetVolume</c>) is not used: on boolean results it reports 4 for the 12 m³ union although the faces are correct.</para>
+        /// Gets the volume of the solid of a <see cref="Classes.View3DObject"/> from its triangulated mesh.
+        /// <para>The signed volume is returned as it is, so a solid whose faces point inwards fails the positive expectations.</para>
         /// </summary>
         /// <param name="view3DObject">The object.</param>
-        /// <returns>The volume of the bounding box of the solid.</returns>
+        /// <returns>The signed volume of the triangulated solid.</returns>
         private static double Volume(Classes.View3DObject view3DObject)
         {
             Polyhedron? polyhedron = Query.Polyhedron(view3DObject);
             Assert.NotNull(polyhedron);
 
-            BoundingBox3D? boundingBox3D = polyhedron!.GetBoundingBox();
-            Assert.NotNull(boundingBox3D);
+            Mesh3D? mesh3D = DiGi.Geometry.Spatial.Create.Mesh3D(polyhedron);
+            Assert.NotNull(mesh3D);
 
-            return boundingBox3D!.GetVolume();
+            return mesh3D!.GetVolume();
         }
 
         /// <summary>
