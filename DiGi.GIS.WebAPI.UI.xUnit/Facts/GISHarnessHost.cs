@@ -43,7 +43,8 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="Classes.GISHarnessHost.UserAsync(HttpContext, System.Threading.CancellationToken)"/>: no cookie asks nothing and answers null; a token the user service refuses answers null; an accepted token answers the session email as the user, with the token as the tools' credential, asked of <see cref="Constants.Default.UserSessionUri"/> with that bearer token.
+        /// Tests <see cref="Classes.GISHarnessHost.UserAsync(HttpContext, System.Threading.CancellationToken)"/>: no cookie asks nothing and answers null; a token the user service refuses answers null; an accepted token answers the session email as the user, with the token as the tools' credential, asked of <see cref="User.WebAPI.UI.Constants.Default.UserSessionUri"/> with that bearer token.
+        /// <para>A user service that cannot be reached answers null too (fail closed), and a cancellation the caller requested is rethrown rather than read as "not signed in".</para>
         /// </summary>
         [Fact]
         public async Task GISHarnessHost_UserAsync()
@@ -63,8 +64,15 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
             Assert.NotNull(harnessUser);
             Assert.Equal("anna@example.test", harnessUser!.Id);
             Assert.Equal("good-token", harnessUser.Credential);
-            Assert.Equal(Constants.Default.UserSessionUri, scriptedWebApi.Requests[^1].RequestUri?.ToString());
+            Assert.Equal(User.WebAPI.UI.Constants.Default.UserSessionUri, scriptedWebApi.Requests[^1].RequestUri?.ToString());
             Assert.Equal("Bearer good-token", scriptedWebApi.Authorizations[^1]);
+
+            using Classes.GISHarnessHost gISHarnessHost_Down = new(new ScriptedHttpClientFactory(new ScriptedWebApi((httpRequestMessage, body) => throw new HttpRequestException("No connection could be made"))), TimeProvider.System);
+            Assert.Null(await gISHarnessHost_Down.UserAsync(HttpContext_Cookie("good-token")));
+
+            using System.Threading.CancellationTokenSource cancellationTokenSource = new();
+            cancellationTokenSource.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => gISHarnessHost.UserAsync(HttpContext_Cookie("good-token"), cancellationTokenSource.Token));
         }
 
         /// <summary>

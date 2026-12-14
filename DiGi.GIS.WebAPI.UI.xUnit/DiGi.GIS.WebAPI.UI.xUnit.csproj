@@ -94,6 +94,9 @@
     <Reference Include="DiGi.GIS.WebAPI.UI">
       <HintPath>..\..\DiGi.GIS.WebAPI.UI\bin\DiGi.GIS.WebAPI.UI.dll</HintPath>
     </Reference>
+    <Reference Include="DiGi.User.WebAPI.UI">
+      <HintPath>..\..\DiGi.User.WebAPI.UI\bin\DiGi.User.WebAPI.UI.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.GLTF">
       <HintPath>..\..\DiGi.GLTF\bin\DiGi.GLTF.dll</HintPath>
     </Reference>
