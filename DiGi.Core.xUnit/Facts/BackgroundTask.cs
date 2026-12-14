@@ -88,6 +88,26 @@ namespace DiGi.Core.xUnit
             }
         }
 
+        private sealed class TestUnresponsiveBackgroundTask : CancelableBackgroundTask
+        {
+            private readonly int delayMs;
+
+            public TestUnresponsiveBackgroundTask(int delayMs)
+            {
+                this.delayMs = delayMs;
+            }
+
+            protected override async Task<bool> ExecuteAsync(CancellationToken token)
+            {
+                token.ThrowIfCancellationRequested();
+
+                // Deliberately does not tie the delay to the token, so the drain outlives the stop request by a known
+                // margin and StopAsync can be observed returning while the run is still finishing (DiGi.Core#15).
+                await Task.Delay(delayMs, CancellationToken.None);
+                return true;
+            }
+        }
+
         private sealed class TestConfigurableBackgroundTask : BackgroundTask
         {
             public bool ShouldSucceed { get; set; } = true;
@@ -275,11 +295,16 @@ namespace DiGi.Core.xUnit
         {
             TestCancelableBackgroundTask task = new(delayMs: 2000);
 
+            TaskCompletionSource<bool> taskCompletionSource = new();
+            task.Canceled += (object? sender, EventArgs e) => taskCompletionSource.TrySetResult(true);
+
             task.Start();
 
-            // Allow task to run briefly, then stop it - the stop requests cancellation and awaits completion
+            // Allow task to run briefly, then stop it - the stop requests cancellation and returns while the drain continues (DiGi.Core#15)
             await Task.Delay(50);
             await task.StopAsync();
+
+            await taskCompletionSource.Task.WaitAsync(System.TimeSpan.FromSeconds(5));
 
             Assert.Null(task.Exception);
         }
@@ -295,14 +320,19 @@ namespace DiGi.Core.xUnit
             bool canceledFired = false;
             task.Canceled += (s, e) => canceledFired = true;
 
+            TaskCompletionSource<bool> taskCompletionSource = new();
+            task.Canceled += (object? sender, EventArgs e) => taskCompletionSource.TrySetResult(true);
+
             task.Start();
 
             // Allow task to run briefly
             await Task.Delay(50);
             Assert.Equal(CancelableBackgroundTaskStatus.Running, task.CancelableBackgroundTaskStatus);
 
-            // Stop the task (this requests cancellation and awaits task completion)
+            // Stop the task (this requests cancellation and returns while the drain continues in the background)
             await task.StopAsync();
+
+            await taskCompletionSource.Task.WaitAsync(System.TimeSpan.FromSeconds(5));
 
             // A stopped run reports Canceled until the next Start (DiGi.Core#9).
             Assert.False(task.IsRunning);
@@ -348,13 +378,120 @@ namespace DiGi.Core.xUnit
             bool canceledFired = false;
             task.Canceled += (s, e) => canceledFired = true;
 
+            TaskCompletionSource<bool> taskCompletionSource = new();
+            task.Canceled += (object? sender, EventArgs e) => taskCompletionSource.TrySetResult(true);
+
             task.Start();
 
             await Task.Delay(50);
             await task.StopAsync();
 
+            await taskCompletionSource.Task.WaitAsync(System.TimeSpan.FromSeconds(5));
+
             Assert.Null(task.Exception);
             Assert.True(canceledFired);
+        }
+
+        /// <summary>
+        /// Tests that StopAsync returns as soon as cancellation is requested, leaving the drain to finish in the background, and that the run is observable through IsCancelling until it reports Canceled (DiGi.Core#15).
+        /// </summary>
+        [Fact]
+        public async Task CancelableBackgroundTask_Stop_ReturnsPromptly()
+        {
+            TestUnresponsiveBackgroundTask task = new(delayMs: 1000);
+
+            TaskCompletionSource<bool> taskCompletionSource = new();
+            task.Canceled += (object? sender, EventArgs e) => taskCompletionSource.TrySetResult(true);
+
+            task.Start();
+
+            await Task.Delay(50);
+            await task.StopAsync();
+
+            // On the unmodified code StopAsync awaited the drain, so the run was already finished here (DiGi.Core#15).
+            Assert.False(task.IsCompleted);
+            Assert.True(task.IsCancelling);
+            Assert.Equal(CancelableBackgroundTaskStatus.Cancelling, task.CancelableBackgroundTaskStatus);
+
+            await taskCompletionSource.Task.WaitAsync(System.TimeSpan.FromSeconds(5));
+
+            Assert.False(task.IsCancelling);
+            Assert.False(task.IsRunning);
+            Assert.Null(task.Exception);
+            Assert.True(task.IsCanceled);
+            Assert.Equal(CancelableBackgroundTaskStatus.Canceled, task.CancelableBackgroundTaskStatus);
+        }
+
+        /// <summary>
+        /// Tests that a second stop requested while the first one drains is a no-op: Cancelling and Canceled each fire exactly once (DiGi.Core#15).
+        /// </summary>
+        [Fact]
+        public async Task CancelableBackgroundTask_Stop_Twice_IsNoOp()
+        {
+            TestUnresponsiveBackgroundTask task = new(delayMs: 500);
+
+            int cancellingCount = 0;
+            int canceledCount = 0;
+            task.Cancelling += (object? sender, EventArgs e) => Interlocked.Increment(ref cancellingCount);
+            task.Canceled += (object? sender, EventArgs e) => Interlocked.Increment(ref canceledCount);
+
+            TaskCompletionSource<bool> taskCompletionSource = new();
+            task.Canceled += (object? sender, EventArgs e) => taskCompletionSource.TrySetResult(true);
+
+            task.Start();
+
+            await Task.Delay(50);
+            await task.StopAsync();
+            await task.StopAsync();
+
+            // Cancelling is raised synchronously inside the first stop, before the drain can end.
+            Assert.Equal(1, cancellingCount);
+
+            await taskCompletionSource.Task.WaitAsync(System.TimeSpan.FromSeconds(5));
+
+            Assert.Equal(1, canceledCount);
+            Assert.False(task.IsCancelling);
+        }
+
+        /// <summary>
+        /// Tests that stopping a run that already finished on its own is cleanup only: no Canceled event, the status stays Completed and the next run starts normally (DiGi.Core#15).
+        /// </summary>
+        [Fact]
+        public async Task CancelableBackgroundTask_Stop_AfterCompletion_IsNoCanceledEvent()
+        {
+            TestCancelableBackgroundTask task = new(delayMs: 20);
+
+            int canceledCount = 0;
+            task.Canceled += (object? sender, EventArgs e) => canceledCount++;
+
+            task.Start();
+
+            int timeoutMs = 5000;
+            while (!task.IsCompleted && timeoutMs > 0)
+            {
+                await Task.Delay(10);
+                timeoutMs -= 10;
+            }
+
+            Assert.True(task.IsCompleted);
+
+            task.Stop();
+
+            Assert.Equal(0, canceledCount);
+            Assert.Equal(CancelableBackgroundTaskStatus.Completed, task.CancelableBackgroundTaskStatus);
+
+            task.Start();
+
+            timeoutMs = 5000;
+            while (!task.IsCompleted && timeoutMs > 0)
+            {
+                await Task.Delay(10);
+                timeoutMs -= 10;
+            }
+
+            Assert.True(task.IsCompleted);
+            Assert.Equal(0, canceledCount);
+            Assert.Equal(CancelableBackgroundTaskStatus.Completed, task.CancelableBackgroundTaskStatus);
         }
     }
 }
