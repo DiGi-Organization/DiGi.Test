@@ -27,7 +27,7 @@ namespace DiGi.WebAPI.UI.xUnit
                     .OrderBy(x => x.FullName)
             ];
 
-            Assert.Equal(2, types.Count);
+            Assert.Equal(3, types.Count);
 
             foreach (Type type in types)
             {
