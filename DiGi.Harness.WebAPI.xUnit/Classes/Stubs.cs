@@ -63,7 +63,7 @@ namespace DiGi.Harness.WebAPI.xUnit
     }
 
     /// <summary>
-    /// A host that also accepts client tools (<see cref="IHarnessClientToolHost"/>): a fixed user, no server tools, and the declared client tools whose names are on an allowlist (all of them when it is null).
+    /// A host that also offers client tools (<see cref="IHarnessClientToolHost"/>): a fixed user, no server tools, and its own definitions of the client tools, returned for the names a page declares.
     /// </summary>
     public sealed class StubClientToolHost : IHarnessHost, IHarnessClientToolHost
     {
@@ -71,11 +71,11 @@ namespace DiGi.Harness.WebAPI.xUnit
         /// Initializes a new instance of the <see cref="StubClientToolHost"/> class.
         /// </summary>
         /// <param name="harnessUser">The user every request resolves to.</param>
-        /// <param name="names">The accepted client tool names, or null to accept every declared tool.</param>
-        public StubClientToolHost(HarnessUser? harnessUser, IEnumerable<string>? names = null)
+        /// <param name="toolDefinitions">The host's own definitions of its client tools.</param>
+        public StubClientToolHost(HarnessUser? harnessUser, IEnumerable<ToolDefinition> toolDefinitions)
         {
             HarnessUser = harnessUser;
-            Names = names is null ? null : [.. names];
+            ToolDefinitions = [.. toolDefinitions];
         }
 
         /// <summary>
@@ -84,14 +84,14 @@ namespace DiGi.Harness.WebAPI.xUnit
         public HarnessUser? HarnessUser { get; }
 
         /// <summary>
-        /// Gets the accepted client tool names, or null to accept every declared tool.
+        /// Gets the host's own definitions of its client tools.
         /// </summary>
-        public HashSet<string>? Names { get; }
+        public List<ToolDefinition> ToolDefinitions { get; }
 
         /// <summary>
-        /// Gets the definitions the host was offered by the last message.
+        /// Gets the names the page declared with the last message.
         /// </summary>
-        public List<ToolDefinition> Declared { get; } = [];
+        public List<string> Declared { get; } = [];
 
         /// <summary>
         /// Returns <see cref="HarnessUser"/>.
@@ -127,18 +127,18 @@ namespace DiGi.Harness.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Records the declared tools and returns those on <see cref="Names"/>.
+        /// Records the declared names and returns the host's definitions of them.
         /// </summary>
         /// <param name="httpContext">The request.</param>
         /// <param name="harnessUser">The user.</param>
-        /// <param name="toolDefinitions">The declared tools.</param>
-        /// <param name="cancellationToken">The token that cancels the choice.</param>
-        /// <returns>The accepted tools.</returns>
-        public Task<IReadOnlyList<ToolDefinition>> ClientToolsAsync(HttpContext httpContext, HarnessUser harnessUser, IReadOnlyList<ToolDefinition> toolDefinitions, CancellationToken cancellationToken = default)
+        /// <param name="names">The declared names.</param>
+        /// <param name="cancellationToken">The token that cancels the lookup.</param>
+        /// <returns>The host's definitions of the declared names.</returns>
+        public Task<IReadOnlyList<ToolDefinition>> ClientToolsAsync(HttpContext httpContext, HarnessUser harnessUser, IReadOnlyList<string> names, CancellationToken cancellationToken = default)
         {
             Declared.Clear();
-            Declared.AddRange(toolDefinitions);
-            return Task.FromResult<IReadOnlyList<ToolDefinition>>([.. toolDefinitions.Where(x => Names is null || (x.Name is not null && Names.Contains(x.Name)))]);
+            Declared.AddRange(names);
+            return Task.FromResult<IReadOnlyList<ToolDefinition>>([.. ToolDefinitions.Where(x => x.Name is not null && names.Contains(x.Name))]);
         }
     }
 
