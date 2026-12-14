@@ -1,0 +1,157 @@
+using DiGi.User.Classes;
+using System;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Threading.Tasks;
+
+namespace DiGi.User.WebAPI.xUnit
+{
+    public partial class Facts
+    {
+        /// <summary>
+        /// Tests the refusals of <c>user/accesstokens</c>, none of which reach the database: without a session all three verbs answer 401, and so does a personal access token in place of the session (a token can never manage tokens); with a session, a blank or too long name, a lifetime of 0 or above the maximum, an unknown scope, and a revoke without an identifier each answer 400.
+        /// </summary>
+        [Fact]
+        public async Task UserController_AccessTokens_Refusals()
+        {
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+
+            Assert.Equal(HttpStatusCode.Unauthorized, (await userWebAPIHost.HttpClient.GetAsync("user/accesstokens")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 30, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await userWebAPIHost.HttpClient.DeleteAsync($"user/accesstokens?id={Guid.NewGuid()}")).StatusCode);
+
+            SetBearer(userWebAPIHost.HttpClient, Create.UserAccessTokenString());
+            Assert.Equal(HttpStatusCode.Unauthorized, (await userWebAPIHost.HttpClient.GetAsync("user/accesstokens")).StatusCode);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 30, null)).StatusCode);
+
+            SetBearer(userWebAPIHost.HttpClient, userWebAPIHost.SecurityKeyManager.TokenString("xunit.accesstokens.refusals@example.com")!);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "   ", 30, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, new string('a', Constants.AccessToken.NameMaxLength + 1), 30, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Clau\nde", 30, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 0, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", Constants.AccessToken.LifetimeDays_Maximum + 1, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 30, "admin")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await userWebAPIHost.HttpClient.DeleteAsync("user/accesstokens")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await userWebAPIHost.HttpClient.DeleteAsync("user/accesstokens?id=not-a-guid")).StatusCode);
+        }
+
+        /// <summary>
+        /// Tests the personal access token helpers: <see cref="Create.UserAccessTokenString"/> writes the prefix and 256 random bits as unpadded Base64url, different every call; <see cref="Query.AccessTokenHash(string?)"/> is lowercase-hex SHA-256 (the "abc" test vector); <see cref="Query.AccessTokenString(string?)"/> reads only a prefixed bearer value, never a session JWT or another scheme.
+        /// </summary>
+        [Fact]
+        public void AccessToken_Helpers()
+        {
+            string accessTokenString = Create.UserAccessTokenString();
+            Assert.StartsWith(Constants.AccessToken.Prefix, accessTokenString, StringComparison.Ordinal);
+            Assert.Equal(Constants.AccessToken.Prefix.Length + 43, accessTokenString.Length);
+            Assert.Matches("^[A-Za-z0-9_-]+$", accessTokenString[Constants.AccessToken.Prefix.Length..]);
+            Assert.NotEqual(accessTokenString, Create.UserAccessTokenString());
+
+            Assert.Equal("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", Query.AccessTokenHash("abc"));
+            Assert.Null(Query.AccessTokenHash(" "));
+
+            Assert.Equal(accessTokenString, Query.AccessTokenString("Bearer " + accessTokenString));
+            Assert.Equal(accessTokenString, Query.AccessTokenString("bearer  " + accessTokenString + " "));
+            Assert.Null(Query.AccessTokenString("Bearer eyJhbGciOiJIUzI1NiJ9.e30.x"));
+            Assert.Null(Query.AccessTokenString("Basic " + accessTokenString));
+            Assert.Null(Query.AccessTokenString("Bearer " + Constants.AccessToken.Prefix));
+            Assert.Null(Query.AccessTokenString(null));
+        }
+
+        /// <summary>
+        /// Verifies that <see cref="UserAccessToken"/> carries every member through the constructor, a JSON round trip and the copy constructor, revoked and not revoked, and passes <c>SerializationCheck</c>.
+        /// </summary>
+        [Fact]
+        public void UserAccessToken_Serialization()
+        {
+            Guid id = Guid.NewGuid();
+            DateTimeOffset createdAt = new(2026, 12, 14, 10, 0, 0, TimeSpan.Zero);
+            UserAccessToken userAccessToken = new(id, "Claude", "gis.ortoarea.read", createdAt, createdAt.AddDays(90), createdAt.AddDays(1));
+
+            UserAccessToken userAccessToken_Copy = new(userAccessToken);
+            Assert.Equal(id, userAccessToken_Copy.Id);
+            Assert.Equal("Claude", userAccessToken_Copy.Name);
+            Assert.Equal("gis.ortoarea.read", userAccessToken_Copy.Scope);
+            Assert.Equal(createdAt, userAccessToken_Copy.CreatedAt);
+            Assert.Equal(createdAt.AddDays(90), userAccessToken_Copy.ExpiresAt);
+            Assert.Equal(createdAt.AddDays(1), userAccessToken_Copy.RevokedAt);
+
+            UserAccessToken? userAccessToken_Json = new(JsonNode.Parse(Core.Convert.ToSystem_String(userAccessToken)!) as JsonObject);
+            Assert.Equal(id, userAccessToken_Json.Id);
+            Assert.Equal("Claude", userAccessToken_Json.Name);
+            Assert.Equal("gis.ortoarea.read", userAccessToken_Json.Scope);
+            Assert.Equal(createdAt, userAccessToken_Json.CreatedAt);
+            Assert.Equal(createdAt.AddDays(90), userAccessToken_Json.ExpiresAt);
+            Assert.Equal(createdAt.AddDays(1), userAccessToken_Json.RevokedAt);
+
+            Core.xUnit.Query.SerializationCheck(userAccessToken);
+            Core.xUnit.Query.SerializationCheck(new UserAccessToken(id, null, "gis.ortoarea.read", createdAt, createdAt.AddDays(90), null));
+            Assert.Null(new UserAccessToken(new UserAccessToken(id, null, "s", createdAt, createdAt, null)).RevokedAt);
+        }
+
+        /// <summary>
+        /// Tests the whole life of a personal access token through the HTTP routes and the validator other extensions use: a session creates it and sees the secret once; the list shows it without the secret; the validator resolves it to its owner for its scope and refuses another scope; the token itself cannot list tokens; revoking it makes the validator refuse it, and revoking it again or revoking an unknown identifier answers 404.
+        /// <para>Requires a database: returns without asserting when User_PostgreSQL_Main.conf is absent or unreachable.</para>
+        /// <para>Medium test: runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
+        /// </summary>
+        [MediumFact]
+        public async Task UserController_AccessTokens_RoundTrip()
+        {
+            await using UserWebAPITestUser? userWebAPITestUser = await UserWebAPITestUser.CreateAsync();
+            if (userWebAPITestUser is null)
+            {
+                return;
+            }
+
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+
+            string? tokenString = await LoginAsync(userWebAPIHost.HttpClient);
+            Assert.False(string.IsNullOrWhiteSpace(tokenString));
+            SetBearer(userWebAPIHost.HttpClient, tokenString!);
+
+            using HttpResponseMessage httpResponseMessage_Create = await PostAccessTokenAsync(userWebAPIHost.HttpClient, "  xUnit  ", 7, null);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Create.StatusCode);
+            JsonObject? jsonObject_Create = JsonNode.Parse(await httpResponseMessage_Create.Content.ReadAsStringAsync()) as JsonObject;
+            Assert.NotNull(jsonObject_Create);
+            string? accessTokenString = jsonObject_Create["Token"]?.GetValue<string>();
+            Assert.NotNull(accessTokenString);
+            UserAccessToken userAccessToken = new(jsonObject_Create["AccessToken"] as JsonObject);
+            Assert.Equal("xUnit", userAccessToken.Name);
+            Assert.Equal(DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead, userAccessToken.Scope);
+            Assert.InRange((userAccessToken.ExpiresAt - userAccessToken.CreatedAt).TotalDays, 6.99, 7.01);
+
+            using HttpResponseMessage httpResponseMessage_List = await userWebAPIHost.HttpClient.GetAsync("user/accesstokens");
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_List.StatusCode);
+            string json_List = await httpResponseMessage_List.Content.ReadAsStringAsync();
+            Assert.Contains(userAccessToken.Id.ToString(), json_List, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain(accessTokenString, json_List, StringComparison.Ordinal);
+
+            string authorizationHeader = "Bearer " + accessTokenString;
+            Assert.Equal(UserWebAPITestUser.Email, await userWebAPIHost.AccessTokenValidator.EmailAsync(authorizationHeader, DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead));
+            Assert.Null(await userWebAPIHost.AccessTokenValidator.EmailAsync(authorizationHeader, "other.scope"));
+            Assert.Null(await userWebAPIHost.AccessTokenValidator.EmailAsync("Bearer " + tokenString, DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead));
+
+            SetBearer(userWebAPIHost.HttpClient, accessTokenString);
+            Assert.Equal(HttpStatusCode.Unauthorized, (await userWebAPIHost.HttpClient.GetAsync("user/accesstokens")).StatusCode);
+
+            SetBearer(userWebAPIHost.HttpClient, tokenString!);
+            Assert.Equal(HttpStatusCode.OK, (await userWebAPIHost.HttpClient.DeleteAsync($"user/accesstokens?id={userAccessToken.Id}")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await userWebAPIHost.HttpClient.DeleteAsync($"user/accesstokens?id={userAccessToken.Id}")).StatusCode);
+            Assert.Equal(HttpStatusCode.NotFound, (await userWebAPIHost.HttpClient.DeleteAsync($"user/accesstokens?id={Guid.NewGuid()}")).StatusCode);
+
+            Assert.Null(await userWebAPIHost.AccessTokenValidator.EmailAsync(authorizationHeader, DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead));
+        }
+
+        /// <summary>
+        /// Posts a token request to <c>user/accesstokens</c> as JSON.
+        /// </summary>
+        private static async Task<HttpResponseMessage> PostAccessTokenAsync(HttpClient httpClient, string? name, int? days, string? scope)
+        {
+            string json = JsonSerializer.Serialize(new { Name = name, Days = days, Scope = scope });
+            return await httpClient.PostAsync("user/accesstokens", new StringContent(json, Encoding.UTF8, "application/json"));
+        }
+    }
+}

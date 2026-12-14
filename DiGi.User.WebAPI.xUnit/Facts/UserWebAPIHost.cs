@@ -38,6 +38,17 @@ namespace DiGi.User.WebAPI.xUnit
         }
 
         /// <summary>
+        /// Gets the personal access token validator singleton the user extension registers for other extensions' routes.
+        /// </summary>
+        public DiGi.WebAPI.Interfaces.IAccessTokenValidator AccessTokenValidator
+        {
+            get
+            {
+                return webApplication.Services.GetRequiredService<DiGi.WebAPI.Interfaces.IAccessTokenValidator>();
+            }
+        }
+
+        /// <summary>
         /// Builds and starts the in-memory server, wiring authentication, revocation checking and the UserController through Modify.InitializeAsync.
         /// </summary>
         /// <returns>A started <see cref="UserWebAPIHost"/>.</returns>

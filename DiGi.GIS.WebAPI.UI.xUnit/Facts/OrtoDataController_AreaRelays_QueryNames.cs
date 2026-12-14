@@ -25,6 +25,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
             Assert.Equal("/gis/ortoarea/objects", new Uri(Constants.Default.OrtoAreaObjectsUri).AbsolutePath);
             Assert.Equal("/gis/ortoarea/label", new Uri(Constants.Default.OrtoAreaLabelUri).AbsolutePath);
             Assert.Equal("/gis/ortoarea/validationsummary", new Uri(Constants.Default.OrtoAreaValidationSummaryUri).AbsolutePath);
+            Assert.Equal("/gis/ortoarea/labelsexport", new Uri(Constants.Default.OrtoAreaLabelsExportUri).AbsolutePath);
 
             OrtoAreaAction[] areaActions =
             [
@@ -34,6 +35,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
                 OrtoAreaAction.Buildings,
                 OrtoAreaAction.Labels,
                 OrtoAreaAction.ValidationSummary,
+                OrtoAreaAction.Export,
             ];
 
             CultureInfo cultureInfo = CultureInfo.CurrentCulture;

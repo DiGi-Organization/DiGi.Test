@@ -24,6 +24,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
                 OrtoAreaAction.Object,
                 OrtoAreaAction.Label,
                 OrtoAreaAction.ValidationSummary,
+                OrtoAreaAction.Export,
             ];
 
             foreach (OrtoAreaAction areaAction in areaActions)

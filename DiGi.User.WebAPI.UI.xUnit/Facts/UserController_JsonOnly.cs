@@ -38,7 +38,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
 
             const string json_Login = """{"Email":"anna@example.test","Password":"secret"}""";
 
-            foreach (string path in new string[] { "user/login", "user/session/refresh", "user/logout", "user/settings" })
+            foreach (string path in new string[] { "user/login", "user/session/refresh", "user/logout", "user/settings", "user/accesstokens", "user/accesstokens/revoke" })
             {
                 foreach (HttpContent? httpContent in HttpContents_Form())
                 {

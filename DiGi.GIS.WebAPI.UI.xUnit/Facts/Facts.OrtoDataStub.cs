@@ -141,6 +141,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
             Object,
             Label,
             ValidationSummary,
+            Export,
         }
 
         /// <summary>
@@ -218,6 +219,9 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
                 case OrtoAreaAction.ValidationSummary:
                     return ortoDataController.GetAreaValidationSummaryAsync(OrtoAreaX1, OrtoAreaY1, OrtoAreaX2, OrtoAreaY2, OrtoAreaYear, [.. OrtoAreaDatasetKeys]);
 
+                case OrtoAreaAction.Export:
+                    return ortoDataController.GetAreaExportAsync(OrtoAreaX1, OrtoAreaY1, OrtoAreaX2, OrtoAreaY2);
+
                 default:
                     throw new ArgumentOutOfRangeException(nameof(areaAction), areaAction, "Unknown area action.");
             }
@@ -255,6 +259,9 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
 
                 case OrtoAreaAction.ValidationSummary:
                     return "/gis/ortoarea/validationsummary";
+
+                case OrtoAreaAction.Export:
+                    return "/gis/ortoarea/labelsexport";
 
                 default:
                     throw new ArgumentOutOfRangeException(nameof(areaAction), areaAction, "Unknown area action.");
