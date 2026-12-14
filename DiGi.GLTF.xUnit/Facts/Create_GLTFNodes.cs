@@ -19,7 +19,7 @@ namespace DiGi.GLTF.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests <see cref="Create.GLTFNodes(IGeometry3D?, string?, string?, double)"/> and the 2D overload: surfaces are filled, curves (closed polygons included) are outlines, points are points, 2D geometry lands at z = 0, and an unbounded <see cref="Line3D"/> is not drawn.
+        /// Tests <see cref="Create.GLTFNodes(IGeometry3D?, string?, string?, double)"/> and the 2D overload: surfaces are filled, curves (closed polygons included) are outlines, points are points, 2D geometry lands at z = 0, and an unbounded <see cref="Line3D"/> is one segment <see cref="Constants.Default.Line3DLength"/> long centred on its origin, in <see cref="Constants.Default.CurveColor"/> at <see cref="Constants.Default.Line3DOpacity"/>.
         /// </summary>
         [Fact]
         public void Create_GLTFNodes_Geometry()
@@ -56,7 +56,20 @@ namespace DiGi.GLTF.xUnit
             Classes.GLTFNode gLTFNode_Mesh = Assert.Single(GLTF.Create.GLTFNodes(mesh3D, "mesh", null)!);
             Assert.Equal(4, gLTFNode_Mesh.Mesh3D!.TrianglesCount);
 
-            Assert.Null(GLTF.Create.GLTFNodes(new Line3D(new Point3D(0, 0, 0), new Point3D(1, 0, 0)), "line", null));
+            Classes.GLTFNode gLTFNode_Line3D = Assert.Single(GLTF.Create.GLTFNodes(new Line3D(new Point3D(1, 2, 0), new Vector3D(0, 3, 0)), "line", null)!);
+            Assert.Equal("Line3D", gLTFNode_Line3D.Name);
+            Assert.Null(gLTFNode_Line3D.Mesh3D);
+            Assert.Null(gLTFNode_Line3D.PointSets);
+            Classes.GLTFLineSet gLTFLineSet_Line3D = Assert.Single(gLTFNode_Line3D.LineSets!);
+            Segment3D segment3D_Line3D = Assert.Single(gLTFLineSet_Line3D.Segment3Ds!);
+            Assert.Equal(Constants.Default.Line3DLength, segment3D_Line3D.Length, 9);
+            Assert.Equal(1, segment3D_Line3D.Mid()!.X, 9);
+            Assert.Equal(2, segment3D_Line3D.Mid()!.Y, 9);
+            Assert.Equal(0, segment3D_Line3D.Start!.X - segment3D_Line3D.End!.X, 9);
+            Assert.Equal(new Color(Constants.Default.CurveColor), gLTFLineSet_Line3D.Color);
+            Assert.Equal(Constants.Default.Line3DOpacity, gLTFLineSet_Line3D.Opacity, 9);
+
+            Assert.Null(GLTF.Create.GLTFNodes(new Line3D(new Point3D(0, 0, 0), new Vector3D(0, 0, 0)), "line", null));
             Assert.Null(GLTF.Create.GLTFNodes((IGeometry3D?)null, "null", null));
 
             Polygon2D polygon2D = new([new Point2D(0, 0), new Point2D(5, 0), new Point2D(5, 5)]);
@@ -191,7 +204,7 @@ namespace DiGi.GLTF.xUnit
             Assert.Equal(4, drawn["VisualPolygon2D"]);
             Assert.Equal(6, drawn.Count);
             Assert.Equal(2, Assert.Single(gLTFConversionSummary.NotDrawn!)!.Value);
-            Assert.Equal("Line3D", Assert.Single(gLTFConversionSummary.NotDrawn!).Key);
+            Assert.Equal("Plane", Assert.Single(gLTFConversionSummary.NotDrawn!).Key);
             Assert.Equal(2, gLTFConversionSummary.Hidden);
 
             List<Classes.GLTFNode> gLTFNodes = gLTFScene!.Nodes!;
@@ -244,7 +257,7 @@ namespace DiGi.GLTF.xUnit
                 new VisualPolygonalFace3D(new PolygonalFace3D(polygon3D), faceAppearance).ToJsonObject(),
                 new VisualPoint3D(new Point3D(0, 0, 0), pointAppearance_Hidden).ToJsonObject(),
                 new Category("Not geometry").ToJsonObject(),
-                new Line3D(new Point3D(0, 0, 0), new Point3D(1, 0, 0)).ToJsonObject(),
+                Geometry.Spatial.Create.Plane(0)!.ToJsonObject(),
                 visualCollection2D.ToJsonObject(),
             ];
 
