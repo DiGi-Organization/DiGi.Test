@@ -881,6 +881,11 @@
       <BuildDependency Project="../DiGi.User.WebAPI/DiGi.User.WebAPI/DiGi.User.WebAPI.csproj" />
       <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
     </Project>
+    <Project Path="../DiGi.User.WebAPI.UI/DiGi.User.WebAPI.UI/DiGi.User.WebAPI.UI.csproj" />
+    <Project Path="DiGi.User.WebAPI.UI.xUnit/DiGi.User.WebAPI.UI.xUnit.csproj">
+      <BuildDependency Project="../DiGi.User.WebAPI.UI/DiGi.User.WebAPI.UI/DiGi.User.WebAPI.UI.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
   </Folder>
   <Folder Name="/YOLO/">
     <Project Path="../DiGi.GIS.YOLO/DiGi.GIS.YOLO/DiGi.GIS.YOLO.csproj">
