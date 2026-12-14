@@ -49,7 +49,7 @@ namespace DiGi.Harness.WebAPI.xUnit
             return new HarnessConfiguration(enabled, "anthropic", [providerConfiguration], 4, 1000, 30, allowedUserIds);
         }
 
-        private static HarnessChatController Controller(HarnessConfiguration harnessConfiguration, ChatSessionStore chatSessionStore, StubHarnessHost stubHarnessHost, StubHttpClientFactory stubHttpClientFactory, string? body = null)
+        private static HarnessChatController Controller(HarnessConfiguration harnessConfiguration, ChatSessionStore chatSessionStore, Interfaces.IHarnessHost harnessHost, StubHttpClientFactory stubHttpClientFactory, string? body = null)
         {
             DefaultHttpContext defaultHttpContext = new();
             defaultHttpContext.Response.Body = new MemoryStream();
@@ -58,7 +58,7 @@ namespace DiGi.Harness.WebAPI.xUnit
                 defaultHttpContext.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
             }
 
-            return new HarnessChatController(harnessConfiguration, chatSessionStore, stubHarnessHost, stubHttpClientFactory, TimeProvider.System)
+            return new HarnessChatController(harnessConfiguration, chatSessionStore, harnessHost, stubHttpClientFactory, TimeProvider.System)
             {
                 ControllerContext = new ControllerContext { HttpContext = defaultHttpContext },
             };
