@@ -90,8 +90,8 @@ namespace DiGi.WebAPI.UI.xUnit
             Assert.NotNull(gLTFConversionSummary.Drawn);
             Assert.Equal(1, gLTFConversionSummary.Drawn["VisualPolygonal3D"]);
             Assert.Equal(1, gLTFConversionSummary.Drawn["Polygon2D"]);
-            Assert.NotNull(gLTFConversionSummary.NotDrawn);
-            Assert.Equal(1, gLTFConversionSummary.NotDrawn["Line3D"]);
+            Assert.Equal(1, gLTFConversionSummary.Drawn["Line3D"]);
+            Assert.True(gLTFConversionSummary.NotDrawn is null || gLTFConversionSummary.NotDrawn.Count == 0);
             Assert.Equal(1, gLTFConversionSummary.Hidden);
 
             Assert.Equal(1, semaphoreSlim.CurrentCount);
