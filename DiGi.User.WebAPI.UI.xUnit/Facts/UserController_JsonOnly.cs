@@ -17,7 +17,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
         /// <summary>
         /// Tests through the real MVC pipeline (<c>UseTestServer</c>) that every POST action of <see cref="UserController"/> accepts JSON only - the CSRF defence that stands in for an antiforgery token (Coding - AI Assistant, section 3.5).
         /// <para>The three content types an HTML form can send (<c>application/x-www-form-urlencoded</c>, <c>multipart/form-data</c>, <c>text/plain</c>) and a request with no content type at all answer 415, never reach the user service and never touch the cookie. <c>[Consumes]</c> alone lets the last one through (for <c>login</c> as an empty body bound to null), which is why every POST action checks the content type itself.</para>
-        /// <para>With <c>application/json</c> each action runs: <c>login</c> signs in (200, cookie written), <c>session/refresh</c> without a cookie answers 401, <c>logout</c> answers 200 and deletes the cookie.</para>
+        /// <para>With <c>application/json</c> each action runs: <c>login</c> signs in (200, cookie written), <c>session/refresh</c> without a cookie answers 401, <c>logout</c> answers 200 and deletes the cookie, <c>settings</c> with a cookie relays the change (200).</para>
         /// </summary>
         [Fact]
         public async Task UserController_JsonOnly()
@@ -38,7 +38,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
 
             const string json_Login = """{"Email":"anna@example.test","Password":"secret"}""";
 
-            foreach (string path in new string[] { "user/login", "user/session/refresh", "user/logout" })
+            foreach (string path in new string[] { "user/login", "user/session/refresh", "user/logout", "user/settings" })
             {
                 foreach (HttpContent? httpContent in HttpContents_Form())
                 {
@@ -67,6 +67,12 @@ namespace DiGi.User.WebAPI.UI.xUnit
             using HttpResponseMessage httpResponseMessage_Logout = await httpClient.SendAsync(httpRequestMessage_Logout);
             Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Logout.StatusCode);
             Assert.StartsWith($"{Constants.Default.UserTokenCookieName}=;", httpResponseMessage_Logout.Headers.GetValues("Set-Cookie").Single());
+
+            using HttpRequestMessage httpRequestMessage_Settings = new(HttpMethod.Post, "user/settings") { Content = new StringContent("""{"FirstName":"Anna","LastName":"Nowak"}""", Encoding.UTF8, "application/json") };
+            httpRequestMessage_Settings.Headers.Add("Cookie", $"{Constants.Default.UserTokenCookieName}=good-token");
+            using HttpResponseMessage httpResponseMessage_Settings = await httpClient.SendAsync(httpRequestMessage_Settings);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Settings.StatusCode);
+            Assert.Equal(Constants.Default.UserSettingsUri, userServiceStub.Requests[^1].RequestUri?.ToString());
 
             await webApplication.StopAsync();
         }
