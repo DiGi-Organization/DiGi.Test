@@ -125,7 +125,7 @@ namespace DiGi.GLTF.xUnit
 
         /// <summary>
         /// Tests <see cref="Create.Geometry3D"/> for <see cref="Constants.Geometry3DType.Plane"/>.
-        /// <para>Verifies the plane is created from three points and from a point with a normal vector, each with the expected origin.</para>
+        /// <para>Verifies the plane is created from three points and from a point with a normal vector, each with the expected origin. Three points follow the origin, point on X, point in plane order of the <c>create_plane_three_points</c> tool: an asymmetric triangle keeps its first point as the origin (not the centroid) and its X axis towards the second point.</para>
         /// </summary>
         [Fact]
         public void Create_Geometry3D_Plane()
@@ -137,6 +137,19 @@ namespace DiGi.GLTF.xUnit
             Plane plane = Assert.IsType<Plane>(result);
             Assert.NotNull(plane.Origin);
             Assert.Equal(2, plane.Origin!.Z);
+
+            point3Ds = [new Point3D(1, 1, 2), new Point3D(3, 1, 2), new Point3D(2, 5, 2)];
+
+            result = Create.Geometry3D(Constants.Geometry3DType.Plane, point3Ds, null, null, null);
+
+            plane = Assert.IsType<Plane>(result);
+            Assert.Equal(1, plane.Origin!.X, 9);
+            Assert.Equal(1, plane.Origin.Y, 9);
+            Assert.Equal(2, plane.Origin.Z, 9);
+            Assert.Equal(1, plane.AxisX!.X, 9);
+            Assert.Equal(0, plane.AxisX.Y, 9);
+            Assert.Equal(1, plane.AxisY!.Y, 9);
+            Assert.Equal(1, plane.Normal!.Z, 9);
 
             point3Ds = [new Point3D(0, 0, 4)];
             Vector3D vector = new(0, 0, 1);
