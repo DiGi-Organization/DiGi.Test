@@ -845,6 +845,14 @@
     <Project Path="DiGi.UI.Windows.xUnit/DiGi.UI.Windows.xUnit.csproj">
       <BuildDependency Project="../DiGi.UI.Windows/DiGi.UI.Windows/DiGi.UI.Windows.csproj" />
     </Project>
+    <Project Path="../DiGi.UI.WPF/DiGi.UI.WPF/DiGi.UI.WPF.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.IO/DiGi.Core.IO.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+    </Project>
+    <Project Path="DiGi.UI.WPF.xUnit/DiGi.UI.WPF.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.UI.WPF/DiGi.UI.WPF/DiGi.UI.WPF.csproj" />
+    </Project>
   </Folder>
   <Folder Name="/Unit/">
     <Project Path="../DiGi.Unit/DiGi.Unit/DiGi.Unit.csproj">
