@@ -81,7 +81,9 @@ namespace DiGi.GIS.WebAPI.xUnit
                 (typeof(UnitController), nameof(UnitController.GetComplianceAsync), "administrativeArealType"),
                 (typeof(UnitController), nameof(UnitController.GetItemByIdAsync), "id"),
                 (typeof(YearBuiltDataController), nameof(YearBuiltDataController.GetCountByCountyIdAsync), "countyId"),
-                (typeof(YearBuiltDataController), nameof(YearBuiltDataController.GetReferencesByCountyIdAsync), "countyId")
+                (typeof(YearBuiltDataController), nameof(YearBuiltDataController.GetReferencesByCountyIdAsync), "countyId"),
+                // the attribute completeness read of DiGi.GIS.PostgreSQL#160 - the dataset key cannot be defaulted.
+                (typeof(OpenBuildingController), nameof(OpenBuildingController.GetAttributeCompletenessAsync), "datasetKey")
             ];
 
             Assert.NotEmpty(parameters);
@@ -118,7 +120,9 @@ namespace DiGi.GIS.WebAPI.xUnit
                 // the heat-demand summary read of DiGi.GIS.WebAPI#101 - all three selectors are optional.
                 (typeof(BuildingHeatDemandController), nameof(BuildingHeatDemandController.GetSummariesByCountyIdsAsync), "countyIds"),
                 (typeof(BuildingHeatDemandController), nameof(BuildingHeatDemandController.GetSummariesByCountyIdsAsync), "methodVersion"),
-                (typeof(BuildingHeatDemandController), nameof(BuildingHeatDemandController.GetSummariesByCountyIdsAsync), "yearBuiltBounds")
+                (typeof(BuildingHeatDemandController), nameof(BuildingHeatDemandController.GetSummariesByCountyIdsAsync), "yearBuiltBounds"),
+                // the attribute completeness read of DiGi.GIS.PostgreSQL#160 - required by an action guard, not by binding.
+                (typeof(OpenBuildingController), nameof(OpenBuildingController.GetAttributeCompletenessAsync), "countyIds")
             ];
 
             Assert.NotEmpty(parameters);
