@@ -50,7 +50,8 @@ namespace DiGi.Harness.xUnit
         public void HarnessConfiguration()
         {
             ProviderConfiguration providerConfiguration = ProviderConfiguration_Anthropic();
-            Classes.HarnessConfiguration harnessConfiguration = new(true, "anthropic", [providerConfiguration, ProviderConfiguration_Local()], 8, 1000, 60, ["user-1"]);
+            UserProvider userProvider = new("mistral", "Mistral", Protocol.OpenAI, "https://api.mistral.test/v1", "https://console.mistral.test/keys");
+            Classes.HarnessConfiguration harnessConfiguration = new(true, "anthropic", [providerConfiguration, ProviderConfiguration_Local()], 8, 1000, 60, ["user-1"], [userProvider]);
 
             Assert.True(harnessConfiguration.Enabled);
             Assert.Equal("anthropic", harnessConfiguration.DefaultProviderName);
@@ -61,12 +62,21 @@ namespace DiGi.Harness.xUnit
             Assert.Equal(["user-1"], harnessConfiguration.AllowedUserIds!);
 
             Core.xUnit.Query.SerializationCheck(providerConfiguration);
+            Core.xUnit.Query.SerializationCheck(userProvider);
             Core.xUnit.Query.SerializationCheck(harnessConfiguration);
 
             string? json = Core.Convert.ToSystem_String(harnessConfiguration);
             Classes.HarnessConfiguration? harnessConfiguration_Json = Core.Convert.ToDiGi<Classes.HarnessConfiguration>(json)?.FirstOrDefault();
             Assert.NotNull(harnessConfiguration_Json);
             Assert.Equal(Protocol.OpenAI, harnessConfiguration_Json!.Providers![1].Protocol);
+            Assert.Equal("https://console.mistral.test/keys", Assert.Single(harnessConfiguration_Json.UserProviders!).KeyUri);
+
+            UserProvider userProvider_Copy = new(userProvider);
+            Assert.Equal("mistral", userProvider_Copy.Name);
+            Assert.Equal("Mistral", userProvider_Copy.DisplayName);
+            Assert.Equal(Protocol.OpenAI, userProvider_Copy.Protocol);
+            Assert.Equal("https://api.mistral.test/v1", userProvider_Copy.BaseUri);
+            Assert.Equal("https://console.mistral.test/keys", userProvider_Copy.KeyUri);
 
             ProviderConfiguration providerConfiguration_Copy = new(providerConfiguration);
             Assert.Equal(providerConfiguration.Name, providerConfiguration_Copy.Name);
@@ -92,6 +102,8 @@ namespace DiGi.Harness.xUnit
             Assert.Equal(harnessConfiguration.AllowedUserIds!, harnessConfiguration_Copy.AllowedUserIds!);
             Assert.Equal("qwen/qwen3-32b", harnessConfiguration_Copy.Providers![1].Model);
             Assert.NotSame(harnessConfiguration.Providers![0], harnessConfiguration_Copy.Providers[0]);
+            Assert.Equal("mistral", Assert.Single(harnessConfiguration_Copy.UserProviders!).Name);
+            Assert.NotSame(userProvider, harnessConfiguration_Copy.UserProviders![0]);
         }
 
         /// <summary>
@@ -112,6 +124,9 @@ namespace DiGi.Harness.xUnit
                   "Providers": [
                     { "Name": "local", "DisplayName": "LM Studio", "Protocol": "OpenAI", "BaseUri": "http://localhost:1234/v1", "Model": "qwen/qwen3-32b", "Enabled": true },
                     { "Name": "anthropic", "Protocol": "Anthropic", "BaseUri": "https://api.anthropic.com", "Model": "claude-opus-5-5", "KeyEnvironmentVariable": "DIGI_HARNESS_TEST_KEY", "Thinking": true, "Enabled": true }
+                  ],
+                  "UserProviders": [
+                    { "Name": "mistral", "DisplayName": "Mistral", "Protocol": "OpenAI", "BaseUri": "https://api.mistral.test/v1", "KeyUri": "https://console.mistral.test/keys" }
                   ]
                 }
                 """);
@@ -123,6 +138,9 @@ namespace DiGi.Harness.xUnit
             Assert.Equal(Protocol.OpenAI, harnessConfiguration.Providers![0].Protocol);
             Assert.Equal(Protocol.Anthropic, harnessConfiguration.Providers[1].Protocol);
             Assert.True(harnessConfiguration.Providers[1].Thinking);
+            UserProvider userProvider = Assert.Single(harnessConfiguration.UserProviders!);
+            Assert.Equal("mistral", userProvider.Name);
+            Assert.Equal(Protocol.OpenAI, userProvider.Protocol);
 
             Assert.Equal("local", harnessConfiguration.ProviderConfiguration()?.Name);
             Assert.Equal("anthropic", harnessConfiguration.ProviderConfiguration("ANTHROPIC")?.Name);
@@ -149,16 +167,16 @@ namespace DiGi.Harness.xUnit
                 {
                     CultureInfo.CurrentCulture = new CultureInfo(cultureName);
 
-                    Classes.HarnessConfiguration harnessConfiguration_Open = new(true, null, null, 0, 0, 0, null);
+                    Classes.HarnessConfiguration harnessConfiguration_Open = new(true, null, null, 0, 0, 0, null, null);
                     Assert.True(harnessConfiguration_Open.IsAllowed("anyone"));
                     Assert.False(harnessConfiguration_Open.IsAllowed(null));
                     Assert.False(harnessConfiguration_Open.IsAllowed(" "));
 
-                    Classes.HarnessConfiguration harnessConfiguration_List = new(true, null, null, 0, 0, 0, ["Iwona"]);
+                    Classes.HarnessConfiguration harnessConfiguration_List = new(true, null, null, 0, 0, 0, ["Iwona"], null);
                     Assert.True(harnessConfiguration_List.IsAllowed("IWONA"));
                     Assert.False(harnessConfiguration_List.IsAllowed("Ivan"));
 
-                    Classes.HarnessConfiguration harnessConfiguration_Disabled = new(false, null, null, 0, 0, 0, null);
+                    Classes.HarnessConfiguration harnessConfiguration_Disabled = new(false, null, null, 0, 0, 0, null, null);
                     Assert.False(harnessConfiguration_Disabled.IsAllowed("anyone"));
                     Assert.False(((Classes.HarnessConfiguration?)null).IsAllowed("anyone"));
                 }

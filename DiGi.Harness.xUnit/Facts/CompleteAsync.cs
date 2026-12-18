@@ -17,27 +17,37 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="Modify.ReadServerSentEventsAsync(Stream?, Func{ServerSentEvent, CancellationToken, Task}?, CancellationToken)"/>: multi-line data, comments, event names, CRLF line ends, and a last event without a closing blank line.
+        /// Tests <see cref="Modify.ReadServerSentEventsAsync(Stream?, Func{ServerSentEvent, CancellationToken, Task}?, int, long, CancellationToken)"/>: multi-line data, comments, event names, CRLF line ends, a byte order mark, and a last event without a closing blank line, also when every byte arrives alone; and its two limits.
         /// </summary>
         [Fact]
         public async Task ReadServerSentEventsAsync()
         {
-            string text = ": comment\r\nevent: first\r\ndata: line 1\r\ndata: line 2\r\n\r\ndata:{\"a\":1}\n\nevent: empty\n\ndata: last";
-            using MemoryStream memoryStream = new(Encoding.UTF8.GetBytes(text));
+            string text = "\uFEFF: comment\r\nevent: first\r\ndata: line 1\r\ndata: łódź €\r\n\r\ndata:{\"a\":1}\n\nevent: empty\n\ndata: last";
+            byte[] bytes = Encoding.UTF8.GetBytes(text);
 
-            List<ServerSentEvent> serverSentEvents = [];
-            int count = await memoryStream.ReadServerSentEventsAsync((serverSentEvent, cancellationToken) =>
+            using MemoryStream memoryStream = new(bytes);
+            using EndlessStream endlessStream = new(index => text[index].ToString(), bytes.Length);
+            foreach (Stream stream in new Stream[] { memoryStream, endlessStream })
             {
-                serverSentEvents.Add(serverSentEvent);
-                return Task.CompletedTask;
-            });
+                List<ServerSentEvent> serverSentEvents = [];
+                int count = await stream.ReadServerSentEventsAsync((serverSentEvent, cancellationToken) =>
+                {
+                    serverSentEvents.Add(serverSentEvent);
+                    return Task.CompletedTask;
+                }, bytes.Length, bytes.Length);
 
-            Assert.Equal(3, count);
-            Assert.Equal("first", serverSentEvents[0].Name);
-            Assert.Equal("line 1\nline 2", serverSentEvents[0].Data);
-            Assert.Null(serverSentEvents[1].Name);
-            Assert.Equal("{\"a\":1}", serverSentEvents[1].Data);
-            Assert.Equal("last", serverSentEvents[2].Data);
+                Assert.Equal(3, count);
+                Assert.Equal("first", serverSentEvents[0].Name);
+                Assert.Equal("line 1\nłódź €", serverSentEvents[0].Data);
+                Assert.Null(serverSentEvents[1].Name);
+                Assert.Equal("{\"a\":1}", serverSentEvents[1].Data);
+                Assert.Equal("last", serverSentEvents[2].Data);
+            }
+
+            using MemoryStream memoryStream_Event = new(bytes);
+            await Assert.ThrowsAsync<InvalidDataException>(() => memoryStream_Event.ReadServerSentEventsAsync((serverSentEvent, cancellationToken) => Task.CompletedTask, 10));
+            using MemoryStream memoryStream_Bytes = new(bytes);
+            await Assert.ThrowsAsync<InvalidDataException>(() => memoryStream_Bytes.ReadServerSentEventsAsync((serverSentEvent, cancellationToken) => Task.CompletedTask, maxBytes: bytes.Length - 1));
         }
 
         /// <summary>
@@ -129,7 +139,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests the failure categories of <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, CancellationToken)"/>: no answer is <see cref="ErrorCategory.Unavailable"/>, a failure status or an error event is <see cref="ErrorCategory.UpstreamFault"/>, the key never appears in the message, and a requested cancellation is rethrown.
+        /// Tests the failure categories of <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, CancellationToken)"/>: no answer is <see cref="ErrorCategory.Unavailable"/>, a refused key is <see cref="ErrorCategory.KeyRefused"/>, an error event is <see cref="ErrorCategory.UpstreamFault"/>, the key never appears in the message, and a requested cancellation is rethrown.
         /// </summary>
         [Fact]
         public async Task CompleteAsync_Failure()
@@ -148,7 +158,7 @@ namespace DiGi.Harness.xUnit
             Assert.Equal(ErrorCategory.Unavailable, completionResult_Unreachable.ErrorCategory);
 
             CompletionResult completionResult_Status = await httpClient.CompleteAsync(providerConfiguration, body, null, null);
-            Assert.Equal(ErrorCategory.UpstreamFault, completionResult_Status.ErrorCategory);
+            Assert.Equal(ErrorCategory.KeyRefused, completionResult_Status.ErrorCategory);
             Assert.Contains("401", completionResult_Status.ErrorMessage);
             Assert.Contains("invalid x-api-key", completionResult_Status.ErrorMessage);
             Assert.DoesNotContain("sk-test", completionResult_Status.ErrorMessage);

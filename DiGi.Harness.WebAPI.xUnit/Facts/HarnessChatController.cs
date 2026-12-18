@@ -46,7 +46,7 @@ namespace DiGi.Harness.WebAPI.xUnit
         private static HarnessConfiguration HarnessConfiguration_Test(bool enabled = true, IEnumerable<string>? allowedUserIds = null)
         {
             ProviderConfiguration providerConfiguration = new("anthropic", "Claude", Protocol.Anthropic, "https://api.anthropic.test", "claude-opus-5-5", "sk-secret", null, 1000, null, true, false, false, true);
-            return new HarnessConfiguration(enabled, "anthropic", [providerConfiguration], 4, 1000, 30, allowedUserIds);
+            return new HarnessConfiguration(enabled, "anthropic", [providerConfiguration], 4, 1000, 30, allowedUserIds, null);
         }
 
         private static HarnessChatController Controller(HarnessConfiguration harnessConfiguration, ChatSessionStore chatSessionStore, Interfaces.IHarnessHost harnessHost, StubHttpClientFactory stubHttpClientFactory, string? body = null)
