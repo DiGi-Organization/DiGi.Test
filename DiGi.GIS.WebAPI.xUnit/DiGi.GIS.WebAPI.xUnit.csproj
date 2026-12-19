@@ -107,6 +107,15 @@
     <Reference Include="DiGi.Serilog">
       <HintPath>..\..\DiGi.Serilog\bin\DiGi.Serilog.dll</HintPath>
     </Reference>
+    <!-- DiGi.GIS.WebAPI reaches DiGi.User.PostgreSQL by HintPath for the account check of the solar
+         radiation write routes (DiGi.GIS.WebAPI#114), and UserPostgreSQLConverter is typed from DiGi.User:
+         neither reaches this project on its own (Coding - Host Dependencies.md 2). -->
+    <Reference Include="DiGi.User.PostgreSQL">
+      <HintPath>..\..\DiGi.User.PostgreSQL\bin\DiGi.User.PostgreSQL.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.User">
+      <HintPath>..\..\DiGi.User\bin\DiGi.User.dll</HintPath>
+    </Reference>
     <!-- Required only to bind the EPWFile constructor: its optional parameters are typed from this
          assembly, so overload resolution needs it even though no argument here is a Weather type. -->
     <Reference Include="DiGi.Weather">

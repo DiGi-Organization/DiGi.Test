@@ -143,7 +143,7 @@ namespace DiGi.GIS.WebAPI.xUnit
 
                 DateTimeOffset dateTimeOffset_Before = DateTimeOffset.UtcNow.AddSeconds(-1);
 
-                BuildingSolarRadiationController controller = SolarRadiationController(watcher, connectionData_Main, connectionData_Storage, "owner@example.com");
+                BuildingSolarRadiationController controller = await SolarRadiationControllerAsync(watcher, connectionData_Main, connectionData_Storage, "owner@example.com");
                 OkObjectResult okObjectResult = Assert.IsType<OkObjectResult>(await controller.SetSolarRadiationsAsync(jsonArray));
                 Assert.Equal(3, Assert.IsType<int>(okObjectResult.Value));
 
@@ -179,7 +179,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                     ScratchBatchSolarRadiationResult(countyId_SolarRadiation, "XUNIT-SR-MISSING", 990311105L).ToJsonObject(),
                 ];
 
-                BuildingSolarRadiationController controller_Unresolved = SolarRadiationController(watcher, connectionData_Main, connectionData_Storage, "owner@example.com");
+                BuildingSolarRadiationController controller_Unresolved = await SolarRadiationControllerAsync(watcher, connectionData_Main, connectionData_Storage, "owner@example.com");
                 Assert.IsType<NotFoundResult>(await controller_Unresolved.SetSolarRadiationsAsync(jsonArray_Unresolved));
                 Assert.IsType<NoContentResult>(await controller_Unresolved.GetSolarRadiationByBuildingModelIdAsync(990311104L, countyId_SolarRadiation, 50, 1, null));
             }
@@ -213,7 +213,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                     await ExecuteSolarRadiationAsync(npgsqlConnection, $"INSERT INTO {PostgreSQL.Constants.TableName.Building2D} (county_id, reference) VALUES ({countyId_SolarRadiation}, 'XUNIT-SR-I1'), ({countyId_SolarRadiation}, 'XUNIT-SR-I2');");
                 }
 
-                BuildingSolarRadiationController controller = SolarRadiationController(watcher, connectionData_Main, connectionData_Storage, "owner@example.com");
+                BuildingSolarRadiationController controller = await SolarRadiationControllerAsync(watcher, connectionData_Main, connectionData_Storage, "owner@example.com");
 
                 Assert.IsType<OkObjectResult>(await controller.SetSolarRadiationAsync(ScratchRadiusSolarRadiationResult("XUNIT-SR-I1", 990311301L, 0).ToJsonObject()));
 

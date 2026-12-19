@@ -129,7 +129,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             (ConnectionData connectionData_Main, ConnectionData connectionData_Storage) = SolarRadiationTestConnectionDatas();
 
             using GISWebAPIConfigurationFileWatcher watcher = new(SolarRadiationConfigurationFilePath(true));
-            BuildingSolarRadiationController controller = SolarRadiationController(watcher, connectionData_Main, connectionData_Storage, "owner@example.com");
+            BuildingSolarRadiationController controller = await SolarRadiationControllerAsync(watcher, connectionData_Main, connectionData_Storage, "owner@example.com");
 
             await CleanupSolarRadiationScratchAsync(connectionData_Main, connectionData_Storage);
             try
@@ -242,8 +242,9 @@ namespace DiGi.GIS.WebAPI.xUnit
         /// <param name="connectionData_Main">The main test database, or null for no connection.</param>
         /// <param name="connectionData_Storage">The storage test database, or null for no connection.</param>
         /// <param name="email">The email of the signed-in user, or null for an anonymous request.</param>
+        /// <param name="userPostgreSQLConverter">The converter the account gate reads, or null to leave the gate without one, which refuses every write.</param>
         /// <returns>The controller.</returns>
-        private static BuildingSolarRadiationController SolarRadiationController(GISWebAPIConfigurationFileWatcher watcher, ConnectionData? connectionData_Main, ConnectionData? connectionData_Storage, string? email)
+        private static BuildingSolarRadiationController SolarRadiationController(GISWebAPIConfigurationFileWatcher watcher, ConnectionData? connectionData_Main, ConnectionData? connectionData_Storage, string? email, DiGi.User.PostgreSQL.Classes.UserPostgreSQLConverter? userPostgreSQLConverter = null)
         {
             SecurityKeyManager securityKeyManager = new();
             _ = securityKeyManager.Generate();
@@ -255,7 +256,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                 httpContext.Request.Headers.Authorization = "Bearer " + CreateToken(securityKeyManager, email);
             }
 
-            BuildingSolarRadiationController controller = new(watcher, new PostgreSQL.Classes.BuildingSolarRadiationPostgreSQLConverter(connectionData_Storage), new PostgreSQL.Classes.Building2DPostgreSQLConverter(connectionData_Main), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(connectionData_Main), securityKeyManager, tokenRevocationStore);
+            BuildingSolarRadiationController controller = new(watcher, new PostgreSQL.Classes.BuildingSolarRadiationPostgreSQLConverter(connectionData_Storage), new PostgreSQL.Classes.Building2DPostgreSQLConverter(connectionData_Main), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(connectionData_Main), securityKeyManager, tokenRevocationStore, userPostgreSQLConverter);
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
             return controller;
         }
