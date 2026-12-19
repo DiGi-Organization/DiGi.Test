@@ -19,6 +19,10 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.5.1" />
+    <!-- DiGi.Serilog is referenced by HintPath below, so its NuGet dependency does not reach the test
+         host on its own; without it the shared-data-writer fact gets FileNotFoundException from the
+         file sink (Coding - Host Dependencies.md §2). -->
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
       <PrivateAssets>all</PrivateAssets>
@@ -50,6 +54,15 @@
     </Reference>
     <Reference Include="DiGi.PostgreSQL">
       <HintPath>..\..\DiGi.PostgreSQL\bin\DiGi.PostgreSQL.dll</HintPath>
+    </Reference>
+    <!-- DiGi.Serilog and Serilog are reached by HintPath through DiGi.User.PostgreSQL, which does not
+         carry either onward; the fact redirects Settings.LoggerManager.Directory to a temp folder and
+         disposes the cached logger, so both have to be on this project's compile path. -->
+    <Reference Include="DiGi.Serilog">
+      <HintPath>..\..\DiGi.Serilog\bin\DiGi.Serilog.dll</HintPath>
+    </Reference>
+    <Reference Include="Serilog">
+      <HintPath>..\..\DiGi.Serilog\bin\Serilog.dll</HintPath>
     </Reference>
     <Reference Include="DiGi.User">
       <HintPath>..\..\DiGi.User\bin\DiGi.User.dll</HintPath>
