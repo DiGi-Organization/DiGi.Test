@@ -3,8 +3,10 @@ using DiGi.GIS.WebAPI.Classes;
 using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
 using System.Text;
 using System.Threading.Tasks;
 
@@ -75,6 +77,7 @@ namespace DiGi.GIS.WebAPI.xUnit
         /// <summary>
         /// Verifies that a queue entry whose building has moved to a sibling county part is still downloaded, uploaded naming every part of its county, and acknowledged.
         /// <para>Production held 58 648 entries queued under part 25886 (tomaszowski, 1016) whose buildings are now under its sibling 25887. The Building2D fetch is keyed by part and answered 404 for every one of them, so a run showed "Running (0)" for as long as it took to claim them all, and stored nothing. The task now looks a missing entry up by its reference alone, and uploads with every part sharing the county code: a single part id is written verbatim, which would have filed the orthodata under the part the building is not in.</para>
+        /// <para>The script answers the Geoportal with a real, non-blank picture for every year. The download rejects non-image and blank answers and fails the whole series (<c>DiGi.GIS</c> 7db7301), and the task then skips a series with no images instead of storing it (<c>DiGi.GIS.WebAPI</c> eff6363), so an imagery-less answer leaves nothing to upload at all - which is the intended behaviour, and what this fact of 2026-10-24 was written before (DiGi.GIS.WebAPI#115). The year travels in the TIME parameter, so every year shares one WMS path.</para>
         /// </summary>
         [Fact]
         public async Task OrtoDatasFromDatabasePostTask_Building2DMovedToSiblingPart()
@@ -95,6 +98,10 @@ namespace DiGi.GIS.WebAPI.xUnit
                 new() { Id = 5, Code = "0201", Name = "boleslawiecki", AdministrativeArealType = PostgreSQL.Enums.AdministrativeArealType.County }
             ];
             string json_AdministrativeAreal2DReferences = Core.Convert.ToSystem_String(administrativeAreal2DReferences) ?? throw new InvalidOperationException("AdministrativeAreal2DReferences could not be serialized");
+
+            // A real, non-blank picture for every year: the download rejects non-image and blank answers and fails
+            // the whole series otherwise (DiGi.GIS 7db7301), so a stub body would leave nothing to store.
+            byte[] bytes_Imagery = File.ReadAllBytes(Core.xUnit.Query.FilePath(Assembly.GetExecutingAssembly(), "OrtoImage_Warszawa_2023_Content.jpg")!);
 
             ScriptedHttpMessageHandler scriptedHttpMessageHandler = new((path, count) =>
             {
@@ -121,7 +128,16 @@ namespace DiGi.GIS.WebAPI.xUnit
                     return new HttpResponseMessage(HttpStatusCode.OK);
                 }
 
-                // Geoportal imagery: none, which still yields an OrtoDatas for the building.
+                // Geoportal imagery: a real picture for every year. The download rejects non-image and blank
+                // answers and fails the whole series (DiGi.GIS 7db7301); the task then skips a series with no
+                // images instead of storing it (DiGi.GIS.WebAPI eff6363), so an answer of 404 here would leave
+                // no series, no upload and nothing for the assertion below to find. The year travels in the TIME
+                // parameter, so every year shares this one path.
+                if (path.EndsWith("/wss/service/PZGIK/ORTO/WMS/StandardResolutionTime", StringComparison.OrdinalIgnoreCase))
+                {
+                    return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(bytes_Imagery) };
+                }
+
                 return new HttpResponseMessage(HttpStatusCode.NotFound);
             });
 
