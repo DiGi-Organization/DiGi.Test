@@ -78,8 +78,9 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
         /// <param name="ePWFile">The weather file.</param>
         /// <param name="buildingSolarRadiationResult">The stored result, or null for none (204).</param>
         /// <param name="httpStatusCode_Store">The status the save answers.</param>
+        /// <param name="sharedDataWriter">What <c>user/shareddatawriter</c> answers: true or false as a 200 body, or null for a route that fails (500), which the read has to treat as "may not write" (DiGi.GIS.WebAPI.UI#104).</param>
         /// <returns>The scripted API.</returns>
-        private static ScriptedWebApi SolarStoreFixture_ScriptedWebApi(BuildingModel buildingModel, EPWFile ePWFile, GIS.Classes.BuildingSolarRadiationResult? buildingSolarRadiationResult, HttpStatusCode httpStatusCode_Store = HttpStatusCode.OK)
+        private static ScriptedWebApi SolarStoreFixture_ScriptedWebApi(BuildingModel buildingModel, EPWFile ePWFile, GIS.Classes.BuildingSolarRadiationResult? buildingSolarRadiationResult, HttpStatusCode httpStatusCode_Store = HttpStatusCode.OK, bool? sharedDataWriter = true)
         {
             string? json_Model = Core.Convert.ToSystem_String(new List<BuildingModel>() { buildingModel });
             string? json_EPW = Core.Convert.ToSystem_String((Core.Interfaces.ISerializableObject)ePWFile);
@@ -118,6 +119,15 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
                 else if (path.EndsWith("/gis/buildingsolarradiation/setsolarradiation", StringComparison.OrdinalIgnoreCase))
                 {
                     return new HttpResponseMessage(httpStatusCode_Store) { Content = new StringContent(httpStatusCode_Store == HttpStatusCode.OK ? "123" : string.Empty, Encoding.UTF8, "application/json") };
+                }
+                else if (path.EndsWith("/user/shareddatawriter", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (sharedDataWriter is null)
+                    {
+                        return new HttpResponseMessage(HttpStatusCode.InternalServerError) { Content = new StringContent(string.Empty) };
+                    }
+
+                    json = $"{{\"SharedDataWriter\":{(sharedDataWriter.Value ? "true" : "false")}}}";
                 }
 
                 if (json is null)
