@@ -97,6 +97,21 @@ namespace DiGi.UI.Windows.xUnit
 
             public bool IsWindowVisible => Window?.IsVisible == true;
 
+            /// <summary>
+            /// Gets the message the single-instance guard showed, captured instead of a message box.
+            /// </summary>
+            public string? ShownMessage { get; private set; }
+
+            /// <summary>
+            /// Gets a value indicating whether the tray icon was created - the guard runs before it, so a refused or secondary start has none.
+            /// </summary>
+            public bool HasIcon => NotifyIcon is not null;
+
+            /// <summary>
+            /// Gets a value indicating whether the window was created - the guard runs before it, so a refused or secondary start has none.
+            /// </summary>
+            public bool HasWindow => Window is not null;
+
             public void Release()
             {
                 Window?.Hide();
@@ -116,6 +131,11 @@ namespace DiGi.UI.Windows.xUnit
                     ShowInTaskbar = false,
                     ShowActivated = false,
                 };
+            }
+
+            protected override void ShowSingleInstanceMessage(string message)
+            {
+                ShownMessage = message;
             }
         }
     }

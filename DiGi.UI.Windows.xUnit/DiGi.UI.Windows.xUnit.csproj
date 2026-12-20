@@ -40,6 +40,18 @@
     </Reference>
   </ItemGroup>
 
+  <!-- DiGi.UI.Windows reaches DiGi.Serilog by HintPath for the single-instance guard's Error log; a HintPath
+       reference does not carry its NuGet dependencies, so they are re-declared here to reach the test output. -->
+  <ItemGroup>
+    <Reference Include="DiGi.Serilog">
+      <HintPath>..\..\DiGi.Serilog\bin\DiGi.Serilog.dll</HintPath>
+    </Reference>
+    <Reference Include="Serilog">
+      <HintPath>..\..\DiGi.Serilog\bin\Serilog.dll</HintPath>
+    </Reference>
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
