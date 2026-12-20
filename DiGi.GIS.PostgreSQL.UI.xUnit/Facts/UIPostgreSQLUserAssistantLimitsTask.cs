@@ -78,6 +78,14 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
                 Assert.Contains(logLines_New, line => line.Contains("assistant.messagesPerHour") && line.Contains("of \"Platform\" for account everybody") && line.Contains("from none to 120") && line.Contains("reason capacity"));
                 Assert.Contains(logLines_New, line => line.Contains("Assistant limits set, 1 value(s) changed for everybody"));
 
+                // The line carries the time like every log line: it opens with it.
+                string? logLine_First = logLines_New.Find(line => line.Contains("assistant.messagesPerHour"));
+                Assert.NotNull(logLine_First);
+                Assert.Contains("[INF]", logLine_First!);
+                int separatorIndex = logLine_First!.IndexOf(" [", StringComparison.Ordinal);
+                Assert.True(separatorIndex > 0);
+                Assert.True(DateTime.TryParse(logLine_First!.AsSpan(0, separatorIndex), CultureInfo.CurrentCulture, DateTimeStyles.None, out _));
+
                 // One change for one account: the same line with the account id.
                 logLines_Before = LogLines();
                 Assert.True(await uiPostgreSQLUserAssistantLimitsTask.SetLimitsAsync(AssistantSettingSource.Account, email, [("assistant.ownMessagesPerDay", 100)], "first", CancellationToken.None));
