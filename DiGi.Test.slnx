@@ -391,6 +391,7 @@
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
       <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.csproj" />
+      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
       <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
@@ -532,6 +533,18 @@
     <Project Path="DiGi.Math.xUnit/DiGi.Math.xUnit.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="../DiGi.Math/DiGi.Math/DiGi.Math.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+  </Folder>
+  <Folder Name="/Node/">
+    <Project Path="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
+    <Project Path="../DiGi.Node/DiGi.Node/DiGi.Node.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+    </Project>
+    <Project Path="DiGi.Node.xUnit/DiGi.Node.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
+      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
   </Folder>

@@ -1,0 +1,59 @@
+using DiGi.Node.Enums;
+using DiGi.Node.Runtime.Enums;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace DiGi.Node.xUnit
+{
+    public partial class Facts
+    {
+        /// <summary>
+        /// Verifies the name and the number of every enum value: they are stored in the database and sent between versions, so a changed number is a broken contract.
+        /// </summary>
+        /// <param name="type">The enum.</param>
+        /// <param name="expected">The names in the order of their values, separated by spaces, with the number where it does not follow the last one.</param>
+        [Theory]
+        [InlineData(typeof(NodeStatus), "Undefined Removed Pending UpdateRequired WindowsTooOld SandboxCheckFailed CheckingConnection UnavailableJobWaiting Unavailable Paused BusyConnectionDelayed Busy Available")]
+        [InlineData(typeof(NodeState), "Undefined Idle Busy Paused Updating")]
+        [InlineData(typeof(NodeBusyReason), "Undefined BudgetFull OtherWindowsUser LowMemory UserActive OnBattery")]
+        [InlineData(typeof(NodeJobStatus), "Undefined Queued Claimed Running CancelRequested Interrupted AwaitingApproval Succeeded=10 Failed Canceled Expired")]
+        [InlineData(typeof(NodeJobReason), "Undefined User NodeOwner AccessRevoked NodeDeleted LeaseExpired Shutdown Sleep NodeExit Update CompletedElsewhere Timeout Crash PackageRejected LowMemory UserActive HandedBack ApprovalDenied ApprovalExpired AiPaused AccountDeleted PackageDisabled AtMachine GpuUnavailable OutputMismatch OutputLimitExceeded QuotaExceeded StoppedByOperator OnBattery NeverStarted MemoryLimit=30")]
+        [InlineData(typeof(NodeJobTarget), "Undefined Node OwnNodes AnyAccessibleNode")]
+        [InlineData(typeof(NodeAccessRole), "Undefined Owner Member")]
+        [InlineData(typeof(NodeKeyKind), "Undefined Software Tpm")]
+        [InlineData(typeof(NodeFit), "Undefined Fits BelowRecommended DoesNotFit")]
+        [InlineData(typeof(NodeLoadLevel), "Undefined Low Elevated High")]
+        [InlineData(typeof(NodeSandboxMode), "Undefined AppContainer Lpac")]
+        [InlineData(typeof(NodeSettingSource), "Undefined Platform Account User")]
+        [InlineData(typeof(NodeSignatureAlgorithm), "Undefined EcdsaP256Sha256")]
+        [InlineData(typeof(PackageTrust), "Undefined System User")]
+        [InlineData(typeof(PackageKind), "Undefined Step Task Library Tool")]
+        [InlineData(typeof(ScriptLanguage), "Undefined CSharp")]
+        [InlineData(typeof(NodeLogLevel), "Undefined Debug Information Warning Error")]
+        public void Enums_Pinned(Type type, string expected)
+        {
+            List<string> expected_Temp = [];
+            int value = -1;
+            foreach (string text in expected.Split(' '))
+            {
+                string[] parts = text.Split('=');
+                value = parts.Length == 2 ? int.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : value + 1;
+                expected_Temp.Add($"{parts[0]}={value}");
+            }
+
+            Assert.Equal(expected_Temp, Enum.GetValues(type).Cast<object>().Select(x => $"{x}={(int)x}"));
+        }
+
+        /// <summary>
+        /// Verifies that every enum of both assemblies is pinned by <see cref="Enums_Pinned"/>.
+        /// </summary>
+        [Fact]
+        public void Enums_AllPinned()
+        {
+            HashSet<Type> types = [.. typeof(Facts).GetMethod(nameof(Enums_Pinned))!.GetCustomAttributesData().Where(x => x.AttributeType == typeof(InlineDataAttribute)).Select(x => (Type)((IReadOnlyCollection<System.Reflection.CustomAttributeTypedArgument>)x.ConstructorArguments[0].Value!).First().Value!)];
+
+            Assert.Equal([], typeof(NodeStatus).Assembly.GetTypes().Concat(typeof(NodeLogLevel).Assembly.GetTypes()).Where(x => x.IsEnum && !types.Contains(x)).Select(x => x.Name));
+        }
+    }
+}
