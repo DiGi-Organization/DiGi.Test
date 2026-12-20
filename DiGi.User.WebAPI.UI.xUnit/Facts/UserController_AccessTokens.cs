@@ -11,7 +11,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests the personal access token relays of <see cref="UserController"/>: without a cookie each answers 401 and a create without a body or a revoke without an identifier 400, nothing asked either way; with a cookie the list is a GET and the create a POST of <c>{"Name","Days"}</c> to <see cref="Constants.Default.UserAccessTokensUri"/>, the revoke a DELETE of that address with <c>id</c>, each with the cookie token as <c>Bearer</c>; a success body is relayed as JSON, a refusal (409, 404) without its body, an unreachable service as 503.
+        /// Tests the personal access token relays of <see cref="UserController"/>: without a cookie each answers 401 and a create without a body or a revoke without an identifier 400, nothing asked either way; with a cookie the list is a GET and the create a POST of <c>{"Name","Days"}</c> to <see cref="Constants.Default.UserAccessTokensUri"/>, the revoke a DELETE of that address with <c>id</c>, each with the cookie token as <c>Bearer</c>; a parameter that carries a scope relays it as <c>{"Name","Days","Scope"}</c> and one without it keeps the body byte-identical to what the page sent before the scope choice existed, so the service applies its default either way; a success body is relayed as JSON, a refusal (409, 404) without its body, an unreachable service as 503.
         /// </summary>
         [Fact]
         public async Task UserController_AccessTokens()
@@ -49,6 +49,14 @@ namespace DiGi.User.WebAPI.UI.xUnit
             Assert.Equal(HttpMethod.Post, userServiceStub.Requests[^1].Method);
             Assert.Equal(Constants.Default.UserAccessTokensUri, userServiceStub.Requests[^1].RequestUri?.ToString());
             Assert.Equal("""{"Name":"Claude","Days":30}""", userServiceStub.Requests[^1].Body);
+
+            // The scope the page's choice sends reaches the service ("node.read" is the value of
+            // DiGi-Organization/DiGi.User.WebAPI#5's AccessTokenScope.NodeRead, whose assembly this project
+            // does not reference); a parameter without one omits Scope entirely, so the relayed body is the
+            // one above and the service gives the token its default scope, exactly as before the choice existed.
+            UserAccessTokenParameter userAccessTokenParameter_Scope = new() { Name = "Claude", Days = 30, Scope = "node.read" };
+            Assert.IsType<ContentResult>(await UserController_Stub(userServiceStub, HttpContext_User("good-token")).CreateAccessTokenAsync(userAccessTokenParameter_Scope));
+            Assert.Equal("""{"Name":"Claude","Days":30,"Scope":"node.read"}""", userServiceStub.Requests[^1].Body);
 
             Assert.Equal(StatusCodes.Status409Conflict, StatusCode(await UserController_Stub(userServiceStub, HttpContext_User("full-token")).CreateAccessTokenAsync(userAccessTokenParameter)));
 
