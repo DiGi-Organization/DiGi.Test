@@ -165,8 +165,15 @@
     <Reference Include="DiGi.PostgreSQL.Table">
       <HintPath>..\..\DiGi.GIS.PostgreSQL\bin\DiGi.PostgreSQL.Table.dll</HintPath>
     </Reference>
+    <!-- DiGi.Serilog and Serilog are reached by HintPath through DiGi.User.PostgreSQL, which does not
+         carry either onward; the assistant facts redirect Settings.LoggerManager.Directory to a temp
+         folder and dispose the cached logger to read the log lines of a change, so both have to be on
+         this project's compile path (Coding - Host Dependencies.md §2). -->
     <Reference Include="DiGi.Serilog">
       <HintPath>..\..\DiGi.Serilog\bin\DiGi.Serilog.dll</HintPath>
+    </Reference>
+    <Reference Include="Serilog">
+      <HintPath>..\..\DiGi.Serilog\bin\Serilog.dll</HintPath>
     </Reference>
     <Reference Include="DiGi.UI.Windows">
       <HintPath>..\..\DiGi.UI.Windows\bin\DiGi.UI.Windows.dll</HintPath>

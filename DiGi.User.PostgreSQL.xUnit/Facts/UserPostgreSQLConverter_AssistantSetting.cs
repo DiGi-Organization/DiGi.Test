@@ -133,6 +133,8 @@ namespace DiGi.User.PostgreSQL.xUnit
                 Assert.Equal(120, assistantSettingResult.Value);
                 Assert.Equal(AssistantSettingSource.Platform, assistantSettingResult.Source);
                 Assert.Equal(120, assistantSettingResult.Allowed);
+                Assert.Equal(120, assistantSettingResult.PlatformValue);
+                Assert.Null(assistantSettingResult.AccountValue);
                 Assert.Null(assistantSettingResult.OwnValue);
                 Assert.Equal(120, Find(assistantSettingResults: await userPostgreSQLConverter.GetAssistantSettingsAsync(email_Other), key: key_Hour).Value);
 
@@ -141,6 +143,8 @@ namespace DiGi.User.PostgreSQL.xUnit
                 Assert.Equal(30, Find(assistantSettingResults: await userPostgreSQLConverter.GetAssistantSettingsAsync(email), key: key_Hour).Value);
                 Assert.Equal(AssistantSettingSource.Account, Find(assistantSettingResults: await userPostgreSQLConverter.GetAssistantSettingsAsync(email), key: key_Hour).Source);
                 Assert.Equal(30, Find(assistantSettingResults: await userPostgreSQLConverter.GetAssistantSettingsAsync(email), key: key_Hour).Allowed);
+                Assert.Equal(120, Find(assistantSettingResults: await userPostgreSQLConverter.GetAssistantSettingsAsync(email), key: key_Hour).PlatformValue);
+                Assert.Equal(30, Find(assistantSettingResults: await userPostgreSQLConverter.GetAssistantSettingsAsync(email), key: key_Hour).AccountValue);
                 Assert.Equal(120, Find(assistantSettingResults: await userPostgreSQLConverter.GetAssistantSettingsAsync(email_Other), key: key_Hour).Value);
 
                 // ... and above it: the account's value stands in place of the one for everybody.

@@ -24,13 +24,15 @@ namespace DiGi.User.PostgreSQL.xUnit
 
             Core.xUnit.Query.SerializationCheck(assistantSettingDefinition);
 
-            AssistantSettingResult assistantSettingResult = new("assistant.ownMessagesPerDay", 120, AssistantSettingSource.User, 200, 120, 200, 0, 5000);
+            AssistantSettingResult assistantSettingResult = new("assistant.ownMessagesPerDay", 120, AssistantSettingSource.User, 200, 200, null, 120, 200, 0, 5000);
             foreach (AssistantSettingResult assistantSettingResult_Copy in new AssistantSettingResult[] { new(assistantSettingResult), new(JsonNode.Parse(Core.Convert.ToSystem_String(assistantSettingResult)!) as JsonObject) })
             {
                 Assert.Equal("assistant.ownMessagesPerDay", assistantSettingResult_Copy.Key);
                 Assert.Equal(120, assistantSettingResult_Copy.Value);
                 Assert.Equal(AssistantSettingSource.User, assistantSettingResult_Copy.Source);
                 Assert.Equal(200, assistantSettingResult_Copy.Allowed);
+                Assert.Equal(200, assistantSettingResult_Copy.PlatformValue);
+                Assert.Null(assistantSettingResult_Copy.AccountValue);
                 Assert.Equal(120, assistantSettingResult_Copy.OwnValue);
                 Assert.Equal(200, assistantSettingResult_Copy.DefaultValue);
                 Assert.Equal(0, assistantSettingResult_Copy.Minimum);
@@ -39,9 +41,11 @@ namespace DiGi.User.PostgreSQL.xUnit
 
             Core.xUnit.Query.SerializationCheck(assistantSettingResult);
 
-            AssistantSettingResult assistantSettingResult_Empty = new("assistant.maxOwnModels", 10, AssistantSettingSource.Undefined, 10, null, 10, 1, 50);
+            AssistantSettingResult assistantSettingResult_Empty = new("assistant.maxOwnModels", 10, AssistantSettingSource.Undefined, 10, null, null, null, 10, 1, 50);
             Core.xUnit.Query.SerializationCheck(assistantSettingResult_Empty);
             Assert.Null(new AssistantSettingResult(assistantSettingResult_Empty).OwnValue);
+            Assert.Null(new AssistantSettingResult(assistantSettingResult_Empty).PlatformValue);
+            Assert.Null(new AssistantSettingResult(assistantSettingResult_Empty).AccountValue);
             Assert.Null(new AssistantSettingResult(JsonNode.Parse(Core.Convert.ToSystem_String(assistantSettingResult_Empty)!) as JsonObject).OwnValue);
 
             DateTimeOffset day = new(2026, 12, 20, 0, 0, 0, TimeSpan.Zero);

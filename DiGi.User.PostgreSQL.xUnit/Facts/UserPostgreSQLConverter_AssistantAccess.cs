@@ -26,7 +26,7 @@ namespace DiGi.User.PostgreSQL.xUnit
         }
 
         /// <summary>
-        /// Tests the assistant access of an account over the life of a database that predates it: before the migration every account reads as Off; the migration gives the existing owner every model and everybody else Off; an owner switched off stays off when the migration runs again; a new account and an unknown one are Off, also a new owner until it is set; a stored value nobody knows reads as Off; Undefined and unknown values cannot be stored; and a change leaves the level and the names alone.
+        /// Tests the assistant access of an account over the life of a database that predates it: before the migration every account reads as Off; the migration gives the existing owner every model and everybody else Off; an owner switched off stays off when the migration runs again; a new account and an unknown one are Off, also a new owner until it is set; a stored value nobody knows reads as Off; the list answers the stored values, so an account nobody has chosen a value for yet is Undefined in it; Undefined and unknown values cannot be stored; and a change leaves the level and the names alone.
         /// <para>Runs against a throwaway database name that is dropped either side of the run. Requires a database: returns without asserting when User_PostgreSQL_Main.conf is absent or unreachable.</para>
         /// <para>Medium test: runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
         /// </summary>
@@ -98,6 +98,11 @@ namespace DiGi.User.PostgreSQL.xUnit
                 Assert.NotNull(assistantAccesses);
                 Assert.Equal(3, assistantAccesses.Count);
                 Assert.Contains(new KeyValuePair<string, AssistantAccess>(email, AssistantAccess.OwnModels), assistantAccesses);
+                Assert.Contains(new KeyValuePair<string, AssistantAccess>(email_Owner, AssistantAccess.Off), assistantAccesses);
+
+                // The list answers the stored values: an account nobody has chosen a value for yet is
+                // Undefined in it, so the tray can name the accounts still without a value.
+                Assert.Contains(new KeyValuePair<string, AssistantAccess>(email_New, AssistantAccess.Undefined), assistantAccesses);
 
                 await ExecuteAsync("UPDATE users SET assistant_access = 9;");
                 Assert.Equal(AssistantAccess.Off, await userPostgreSQLConverter.GetAssistantAccessAsync(email));

@@ -115,6 +115,53 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
         }
 
         /// <summary>
+        /// Verifies the list of the accounts still without a value in <see cref="PostgreSQLUserAssistantAccessWindow"/>: an account nobody has chosen a value for yet is named there with the count, an account with a value is not, and choosing a value for one - <see cref="AssistantAccess.Off"/> included - takes it out at once and becomes a change, while an untouched one stays in the list and writes nothing. An account without a value starts with no selection at all.
+        /// </summary>
+        [Fact]
+        public void PostgreSQLUserAssistantAccessWindow_WithoutValue()
+        {
+            List<int>? indexes_Opened = null;
+            string? withoutValue_Opened = null;
+            string? withoutValue_ChosenOff = null;
+            string? withoutValue_ChosenAll = null;
+            List<KeyValuePair<string, AssistantAccess>>? changes_Untouched = null;
+            List<KeyValuePair<string, AssistantAccess>>? changes_ChosenOff = null;
+
+            Exception? exception = RunSTA(() =>
+            {
+                PostgreSQLUserAssistantAccessWindow postgreSQLUserAssistantAccessWindow = new([new("a@example.com", AssistantAccess.Undefined), new("b@example.com", AssistantAccess.Off), new("c@example.com", AssistantAccess.Undefined)]);
+                List<ComboBox> comboBoxes = [.. postgreSQLUserAssistantAccessWindow.StackPanel_Users.Children.OfType<DockPanel>().Select(x => x.Children.OfType<ComboBox>().Single())];
+
+                // An account without a value starts with no selection: a value counts as chosen only when the
+                // operator picks one, and an untouched row writes nothing.
+                indexes_Opened = [.. comboBoxes.Select(x => x.SelectedIndex)];
+                withoutValue_Opened = postgreSQLUserAssistantAccessWindow.TextBlock_WithoutValue.Text;
+                changes_Untouched = postgreSQLUserAssistantAccessWindow.Changes;
+
+                // The choice Off takes an account out of the list like any other choice, and becomes a change.
+                comboBoxes[0].SelectedIndex = 0;
+                withoutValue_ChosenOff = postgreSQLUserAssistantAccessWindow.TextBlock_WithoutValue.Text;
+                changes_ChosenOff = postgreSQLUserAssistantAccessWindow.Changes;
+
+                comboBoxes[2].SelectedIndex = 2;
+                withoutValue_ChosenAll = postgreSQLUserAssistantAccessWindow.TextBlock_WithoutValue.Text;
+            });
+
+            Assert.Null(exception);
+            Assert.Equal([-1, 0, -1], indexes_Opened!);
+            Assert.Contains("2 account(s) still without a value", withoutValue_Opened!);
+            Assert.Contains("a@example.com", withoutValue_Opened!);
+            Assert.Contains("c@example.com", withoutValue_Opened!);
+            Assert.DoesNotContain("b@example.com", withoutValue_Opened!);
+            Assert.Empty(changes_Untouched!);
+            Assert.Contains("1 account(s) still without a value", withoutValue_ChosenOff!);
+            Assert.Contains("c@example.com", withoutValue_ChosenOff!);
+            Assert.DoesNotContain("a@example.com", withoutValue_ChosenOff!);
+            Assert.Equal([new("a@example.com", AssistantAccess.Off)], changes_ChosenOff!);
+            Assert.Equal(string.Empty, withoutValue_ChosenAll!);
+        }
+
+        /// <summary>
         /// Tests that the assistant access task is offered on the server tab where a user database is named, and nowhere else.
         /// </summary>
         [Fact]
