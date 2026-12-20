@@ -155,6 +155,35 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
+        /// Tests that a configuration file written before the <c>UserProviders</c> section existed still loads: the section is optional, an absent one answers nothing to iterate over rather than a failure, and the file's own settings come through unchanged. Every host that has not added the section yet has to keep working (DiGi-Organization/DiGi.Harness.WebAPI#4).
+        /// </summary>
+        [Fact]
+        public void Create_HarnessConfiguration_WithoutUserProviders()
+        {
+            string? directory = Core.xUnit.Query.ReportsDirectory(Assembly.GetExecutingAssembly());
+            Assert.NotNull(directory);
+
+            string path = Path.Combine(directory!, "Harness_NoUserProviders.json");
+            File.WriteAllText(path, """
+                {
+                  "Enabled": true,
+                  "DefaultProviderName": "local",
+                  "MaxToolIterations": 5,
+                  "Providers": [
+                    { "Name": "local", "DisplayName": "LM Studio", "Protocol": "OpenAI", "BaseUri": "http://localhost:1234/v1", "Model": "qwen/qwen3-32b", "Enabled": true }
+                  ]
+                }
+                """);
+
+            Classes.HarnessConfiguration harnessConfiguration = Create.HarnessConfiguration(path);
+            Assert.True(harnessConfiguration.Enabled);
+            Assert.Equal(5, harnessConfiguration.MaxToolIterations);
+            Assert.Equal("local", harnessConfiguration.ProviderConfiguration()?.Name);
+            Assert.Single(harnessConfiguration.Providers!);
+            Assert.True(harnessConfiguration.UserProviders is null || harnessConfiguration.UserProviders.Count == 0);
+        }
+
+        /// <summary>
         /// Tests <see cref="Query.IsAllowed(Classes.HarnessConfiguration?, string?)"/>, <see cref="Query.IsUsable(ProviderConfiguration?)"/> and <see cref="Query.ApiKey(ProviderConfiguration?)"/>, including the deny-by-default answers and a second pass under <c>pl-PL</c>.
         /// </summary>
         [Fact]

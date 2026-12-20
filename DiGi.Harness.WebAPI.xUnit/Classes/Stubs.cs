@@ -163,7 +163,19 @@ namespace DiGi.Harness.WebAPI.xUnit
         /// <param name="body">The body.</param>
         public void Enqueue(string body)
         {
-            stubHttpMessageHandler.Bodies.Enqueue(body);
+            stubHttpMessageHandler.Answers.Enqueue((HttpStatusCode.OK, body, "text/event-stream"));
+        }
+
+        /// <summary>
+        /// Queues a failure answer of a model provider with the status it failed with, which is what the harness
+        /// turns into an error category: 401 for <c>KeyRefused</c>, 429 for <c>LimitReached</c>, 500 and above for
+        /// <c>UpstreamFault</c> (<c>Query.ErrorCategory</c>).
+        /// </summary>
+        /// <param name="httpStatusCode">The status the provider answers with.</param>
+        /// <param name="body">The error body it answers with.</param>
+        public void Enqueue(HttpStatusCode httpStatusCode, string body)
+        {
+            stubHttpMessageHandler.Answers.Enqueue((httpStatusCode, body, "application/json"));
         }
 
         /// <summary>
@@ -188,7 +200,7 @@ namespace DiGi.Harness.WebAPI.xUnit
 
         private sealed class StubHttpMessageHandler : HttpMessageHandler
         {
-            public Queue<string> Bodies { get; } = new();
+            public Queue<(HttpStatusCode StatusCode, string Body, string MediaType)> Answers { get; } = new();
 
             public int Count { get; private set; }
 
@@ -198,8 +210,10 @@ namespace DiGi.Harness.WebAPI.xUnit
             {
                 Count++;
                 Requests.Add(request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken));
-                Assert.True(Bodies.Count != 0, "Unexpected model request.");
-                return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(Bodies.Dequeue(), Encoding.UTF8, "text/event-stream") };
+                Assert.True(Answers.Count != 0, "Unexpected model request.");
+
+                (HttpStatusCode httpStatusCode, string body, string mediaType) = Answers.Dequeue();
+                return new HttpResponseMessage(httpStatusCode) { Content = new StringContent(body, Encoding.UTF8, mediaType) };
             }
         }
     }
