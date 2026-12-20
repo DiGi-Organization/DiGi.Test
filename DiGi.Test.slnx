@@ -547,6 +547,11 @@
       <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
+    <Project Path="DiGi.Node.PostgreSQL.xUnit/DiGi.Node.PostgreSQL.xUnit.csproj">
+      <BuildDependency Project="../DiGi.PostgreSQL/DiGi.PostgreSQL/DiGi.PostgreSQL.csproj" />
+      <BuildDependency Project="../DiGi.User.PostgreSQL/DiGi.User.PostgreSQL/DiGi.User.PostgreSQL.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
   </Folder>
   <Folder Name="/OSM/">
     <Project Path="../DiGi.OSM/DiGi.OSM/DiGi.OSM.csproj">
