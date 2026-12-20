@@ -37,10 +37,16 @@ namespace DiGi.User.WebAPI.UI.xUnit
             /// </summary>
             public List<(HttpMethod Method, Uri? RequestUri, string? Authorization, string? Body)> Requests { get; } = [];
 
+            /// <summary>
+            /// Gets the <c>CF-Connecting-IP</c> of every request received, in order; null for a request without one.
+            /// </summary>
+            public List<string?> ClientAddresses { get; } = [];
+
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 string? body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
                 Requests.Add((request.Method, request.RequestUri, request.Headers.Authorization?.ToString(), body));
+                ClientAddresses.Add(request.Headers.TryGetValues("CF-Connecting-IP", out IEnumerable<string>? values) ? string.Join(", ", values) : null);
                 return respond(request, body);
             }
         }
