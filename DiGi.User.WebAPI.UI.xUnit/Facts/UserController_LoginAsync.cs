@@ -81,14 +81,18 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="UserController.Login(string?)"/>: a local <c>returnUrl</c> is kept, an absolute or protocol-relative one is replaced by the site root, so the sign-in page cannot redirect to another site.
+        /// Tests <see cref="UserController.Login(string?)"/>: a local <c>returnUrl</c> - a tab address with its query string included - is kept, while a scheme, a host, the protocol-relative <c>//</c> and the backslash <c>/\</c> forms are replaced by the site root, so the sign-in page cannot redirect to another site.
         /// </summary>
         [Fact]
         public void UserController_Login_ReturnUrl()
         {
             Assert.Equal("/view3d?x=1", ReturnUrl("/view3d?x=1"));
+            Assert.Equal("/settings/nodes", ReturnUrl("/settings/nodes"));
+            Assert.Equal("/settings/nodes/pair?code=abc", ReturnUrl("/settings/nodes/pair?code=abc"));
             Assert.Equal("/", ReturnUrl("https://example.org/"));
             Assert.Equal("/", ReturnUrl("//example.org/"));
+            Assert.Equal("/", ReturnUrl("/\\example.org/"));
+            Assert.Equal("/", ReturnUrl("example.org"));
             Assert.Equal("/", ReturnUrl(null));
         }
 

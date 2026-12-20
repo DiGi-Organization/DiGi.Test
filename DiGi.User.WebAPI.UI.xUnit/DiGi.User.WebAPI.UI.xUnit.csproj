@@ -1,4 +1,6 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<!-- The Razor SDK compiles the fixture views under Views/ into this assembly, so a TestServer host can serve them
+     the way a real host serves its own: as compiled items beside the ones DiGi.User.WebAPI.UI ships (D50). -->
+<Project Sdk="Microsoft.NET.Sdk.Razor">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -7,6 +9,7 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <Nullable>enable</Nullable>
+    <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
 
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>

@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>@ViewData["Title"]</title>
+</head>
+<body>
+    @* The marker the facts look for: proof that the host's layout wraps a view shipped by DiGi.User.WebAPI.UI. *@
+    <header id="test-layout">DIGI-TEST-LAYOUT</header>
+
+    @RenderBody()
+
+    @await RenderSectionAsync("Scripts", required: false)
+</body>
+</html>

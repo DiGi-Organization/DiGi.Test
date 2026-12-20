@@ -54,7 +54,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="UserController.Settings"/>: without a session cookie the visitor is sent to the sign-in page, which returns to <c>/settings</c>; with one the settings view is shown. Nothing is asked of the service either way - the page fills itself from <c>user/me</c>.
+        /// Tests <see cref="UserController.Settings"/>: it answers a 302 to the Account tab for everybody, signed in or not, so the navigation link <c>~/settings</c> and every bookmark keep working while the sign-in check moved to the tab actions. Nothing is asked of the service either way - the pages fill themselves from <c>user/me</c>.
         /// </summary>
         [Fact]
         public void UserController_Settings()
@@ -62,9 +62,11 @@ namespace DiGi.User.WebAPI.UI.xUnit
             UserServiceStub userServiceStub = new((httpRequestMessage, body) => new HttpResponseMessage(HttpStatusCode.OK));
 
             RedirectResult redirectResult = Assert.IsType<RedirectResult>(UserController_Settings_Page(userServiceStub, null));
-            Assert.Equal("/login?returnUrl=%2Fsettings", redirectResult.Url);
+            Assert.Equal("/settings/account", redirectResult.Url);
 
-            Assert.IsType<ViewResult>(UserController_Settings_Page(userServiceStub, "good-token"));
+            RedirectResult redirectResult_SignedIn = Assert.IsType<RedirectResult>(UserController_Settings_Page(userServiceStub, "good-token"));
+            Assert.Equal("/settings/account", redirectResult_SignedIn.Url);
+
             Assert.Empty(userServiceStub.Requests);
         }
 
