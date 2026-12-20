@@ -73,7 +73,7 @@ namespace DiGi.User.PostgreSQL.xUnit
         }
 
         /// <summary>
-        /// Tests the effective value of the assistant settings over a database: every key without a row gives its default; the case table of 24 §8 - the value for everybody, the operator's value for one account below and above that, the user's own stricter value, the user's value above the allowed one (refused), an unknown key (refused) and a value outside the range (refused); each end of every range is accepted and one step beyond is refused at the level of everybody, at the level of one account and at the level of the user; a stored value outside the range reads as the nearest end and is logged at Error; every change leaves one log line with the key, the source, the account id, the old and the new value and the time; deleting the account removes its rows and leaves the value for everybody; and a table that cannot be read gives an error, not a default.
+        /// Tests the effective value of the assistant settings over a database: every key without a row gives its default; the case table of 24 §8 - the value for everybody, the operator's value for one account below and above that, the user's own stricter value, the user's value above the allowed one (refused), an unknown key (refused) and a value outside the range (refused); each end of every range is accepted and one step beyond is refused at the level of everybody, at the level of one account and at the level of the user, and two writes to one level are one row under the unique key; a stored value outside the range reads as the nearest end and is logged at Error; every change leaves one log line with the key, the source, the account id, the old and the new value and the time; deleting the account removes its rows and leaves the value for everybody; and a table that cannot be read gives an error, not a default.
         /// <para>Runs against a throwaway database name that is dropped either side of the run. Requires a database: returns without asserting when User_PostgreSQL_Main.conf is absent or unreachable.</para>
         /// <para>Medium test: runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
         /// </summary>
@@ -202,6 +202,10 @@ namespace DiGi.User.PostgreSQL.xUnit
                     Assert.Equal(AssistantSettingChange.Done, await userPostgreSQLConverter.SetAssistantSettingAsync(assistantSettingDefinition.Key, AssistantSettingSource.Platform, null, assistantSettingDefinition.Maximum, null));
                     Assert.Equal(AssistantSettingChange.OutOfRange, await userPostgreSQLConverter.SetAssistantSettingAsync(assistantSettingDefinition.Key, AssistantSettingSource.Platform, null, assistantSettingDefinition.Minimum - 1, null));
                     Assert.Equal(AssistantSettingChange.OutOfRange, await userPostgreSQLConverter.SetAssistantSettingAsync(assistantSettingDefinition.Key, AssistantSettingSource.Platform, null, assistantSettingDefinition.Maximum + 1, null));
+
+                    // The two writes above are one row, not two: the value for everybody has no account, and
+                    // the unique key matches its NULL to itself on the insert-or-add.
+                    Assert.Equal("1", await ScalarAsync($"SELECT count(*) FROM {Constants.TableName.AssistantSetting} WHERE user_id IS NULL AND key = '{assistantSettingDefinition.Key}';"));
 
                     Assert.Equal(AssistantSettingChange.Done, await userPostgreSQLConverter.ResetAssistantSettingAsync(assistantSettingDefinition.Key, AssistantSettingSource.Platform, null, null));
                 }
