@@ -1,5 +1,6 @@
 using DiGi.User.Classes;
 using System;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Text;
@@ -34,6 +35,7 @@ namespace DiGi.User.WebAPI.xUnit
             Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 0, null)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", Constants.AccessToken.LifetimeDays_Maximum + 1, null)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 30, "admin")).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 30, "node.run")).StatusCode);   // deferred to DiGi-Organization/DiGi.User.WebAPI#9
             Assert.Equal(HttpStatusCode.BadRequest, (await userWebAPIHost.HttpClient.DeleteAsync("user/accesstokens")).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await userWebAPIHost.HttpClient.DeleteAsync("user/accesstokens?id=not-a-guid")).StatusCode);
         }
@@ -143,6 +145,66 @@ namespace DiGi.User.WebAPI.xUnit
             Assert.Equal(HttpStatusCode.NotFound, (await userWebAPIHost.HttpClient.DeleteAsync($"user/accesstokens?id={Guid.NewGuid()}")).StatusCode);
 
             Assert.Null(await userWebAPIHost.AccessTokenValidator.EmailAsync(authorizationHeader, DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead));
+        }
+
+        /// <summary>
+        /// Tests creating and using a personal access token of scope <see cref="DiGi.WebAPI.Constants.AccessTokenScope.NodeRead"/>: a session creates it, the list shows it with that scope, and the validator resolves it for <see cref="DiGi.WebAPI.Constants.AccessTokenScope.NodeRead"/> while refusing it for <see cref="DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead"/> - and the other way round for a token created without a scope, which stays an <see cref="DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead"/> token.
+        /// <para>Requires a database: returns without asserting when User_PostgreSQL_Main.conf is absent or unreachable.</para>
+        /// <para>Medium test: runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
+        /// </summary>
+        [MediumFact]
+        public async Task UserController_AccessTokens_NodeRead()
+        {
+            await using UserWebAPITestUser? userWebAPITestUser = await UserWebAPITestUser.CreateAsync();
+            if (userWebAPITestUser is null)
+            {
+                return;
+            }
+
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+
+            string? sessionToken = await LoginAsync(userWebAPIHost.HttpClient);
+            Assert.False(string.IsNullOrWhiteSpace(sessionToken));
+            SetBearer(userWebAPIHost.HttpClient, sessionToken!);
+
+            (string accessTokenString_NodeRead, UserAccessToken userAccessToken_NodeRead) = await CreateAccessTokenAsync(userWebAPIHost.HttpClient, "xUnit node.read", DiGi.WebAPI.Constants.AccessTokenScope.NodeRead);
+            Assert.Equal(DiGi.WebAPI.Constants.AccessTokenScope.NodeRead, userAccessToken_NodeRead.Scope);
+
+            using HttpResponseMessage httpResponseMessage_List = await userWebAPIHost.HttpClient.GetAsync("user/accesstokens");
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_List.StatusCode);
+            JsonArray? jsonArray = JsonNode.Parse(await httpResponseMessage_List.Content.ReadAsStringAsync()) as JsonArray;
+            Assert.NotNull(jsonArray);
+            JsonObject? jsonObject_Listed = jsonArray.OfType<JsonObject>().FirstOrDefault(jsonObject => string.Equals(jsonObject["Id"]?.GetValue<string>(), userAccessToken_NodeRead.Id.ToString(), StringComparison.OrdinalIgnoreCase));
+            Assert.NotNull(jsonObject_Listed);
+            Assert.Equal(DiGi.WebAPI.Constants.AccessTokenScope.NodeRead, jsonObject_Listed["Scope"]?.GetValue<string>());
+
+            string authorizationHeader_NodeRead = "Bearer " + accessTokenString_NodeRead;
+            Assert.Equal(UserWebAPITestUser.Email, await userWebAPIHost.AccessTokenValidator.EmailAsync(authorizationHeader_NodeRead, DiGi.WebAPI.Constants.AccessTokenScope.NodeRead));
+            Assert.Null(await userWebAPIHost.AccessTokenValidator.EmailAsync(authorizationHeader_NodeRead, DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead));
+
+            (string accessTokenString_OrtoAreaRead, UserAccessToken userAccessToken_OrtoAreaRead) = await CreateAccessTokenAsync(userWebAPIHost.HttpClient, "xUnit ortoarea", null);
+            Assert.Equal(DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead, userAccessToken_OrtoAreaRead.Scope);
+
+            string authorizationHeader_OrtoAreaRead = "Bearer " + accessTokenString_OrtoAreaRead;
+            Assert.Equal(UserWebAPITestUser.Email, await userWebAPIHost.AccessTokenValidator.EmailAsync(authorizationHeader_OrtoAreaRead, DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead));
+            Assert.Null(await userWebAPIHost.AccessTokenValidator.EmailAsync(authorizationHeader_OrtoAreaRead, DiGi.WebAPI.Constants.AccessTokenScope.NodeRead));
+        }
+
+        /// <summary>
+        /// Posts a token request to <c>user/accesstokens</c> and returns the secret it answers once with, and the stored description.
+        /// </summary>
+        private static async Task<(string AccessTokenString, UserAccessToken UserAccessToken)> CreateAccessTokenAsync(HttpClient httpClient, string name, string? scope)
+        {
+            using HttpResponseMessage httpResponseMessage = await PostAccessTokenAsync(httpClient, name, 30, scope);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+
+            JsonObject? jsonObject = JsonNode.Parse(await httpResponseMessage.Content.ReadAsStringAsync()) as JsonObject;
+            Assert.NotNull(jsonObject);
+
+            string? accessTokenString = jsonObject["Token"]?.GetValue<string>();
+            Assert.NotNull(accessTokenString);
+
+            return (accessTokenString!, new UserAccessToken(jsonObject["AccessToken"] as JsonObject));
         }
 
         /// <summary>
