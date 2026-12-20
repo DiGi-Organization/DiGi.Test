@@ -68,6 +68,22 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 Assert.Equal(retryAfter, defaultHttpContext.Response.Headers["Retry-After"].ToString());
                 Assert.Null(SetCookie_UserToken(defaultHttpContext.Response));
             }
+
+            // A correct password during the limit is forwarded exactly as the service answered it: the relay
+            // validates nothing itself and reports no success of its own - the service's 429 is the page's 429.
+            UserServiceStub userServiceStub_Correct = new((request, body) =>
+            {
+                HttpResponseMessage httpResponseMessage = UserServiceJson(HttpStatusCode.TooManyRequests, string.Empty);
+                httpResponseMessage.Headers.TryAddWithoutValidation("Retry-After", "60");
+                return httpResponseMessage;
+            });
+
+            DefaultHttpContext defaultHttpContext_Correct = HttpContext_User(null);
+            IActionResult actionResult_Correct = await UserController_Stub(userServiceStub_Correct, defaultHttpContext_Correct).LoginAsync(new UserLoginParameter { Email = "anna@example.test", Password = "the-correct-password" });
+
+            Assert.Equal(429, StatusCode(actionResult_Correct));
+            Assert.Equal("60", defaultHttpContext_Correct.Response.Headers["Retry-After"].ToString());
+            Assert.Null(SetCookie_UserToken(defaultHttpContext_Correct.Response));
         }
     }
 }
