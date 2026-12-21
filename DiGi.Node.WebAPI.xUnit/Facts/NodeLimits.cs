@@ -61,6 +61,27 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.False(nodePairingLimiter_Server.TryStartPairing("addr-last", out bool serverLimitReached_Yes));
             Assert.True(serverLimitReached_Yes);
 
+            // Refused starts are counted nowhere: one address that keeps trying does not use up the budget of all.
+            NodePairingLimiter nodePairingLimiter_Flood = new(null, testTimeProvider);
+            for (int i = 0; i < DiGi.Node.Constants.Limit.PairingStartsAllAddressesPerHour * 2; i++)
+            {
+                nodePairingLimiter_Flood.TryStartPairing("203.0.113.7", out _);
+            }
+
+            Assert.True(nodePairingLimiter_Flood.TryStartPairing("198.51.100.9", out bool serverLimitReached_Flood));
+            Assert.False(serverLimitReached_Flood);
+
+            // Approvals running at the same time take their attempts first, so no more than the limit of them run.
+            NodePairingLimiter nodePairingLimiter_Reserve = new(null, testTimeProvider);
+            for (int i = 0; i < DiGi.Node.Constants.Limit.PairingApprovalsPerAccountPerHour; i++)
+            {
+                Assert.Null(nodePairingLimiter_Reserve.ReserveApproval(7));
+            }
+
+            Assert.NotNull(nodePairingLimiter_Reserve.ReserveApproval(7));
+            nodePairingLimiter_Reserve.ReleaseApproval(7);
+            Assert.Null(nodePairingLimiter_Reserve.ReserveApproval(7));
+
             // A device code polled sooner than every five seconds is asked to slow down.
             NodePairingLimiter nodePairingLimiter_Poll = new(null, testTimeProvider);
             Assert.Null(nodePairingLimiter_Poll.RecordPoll("hash-1"));

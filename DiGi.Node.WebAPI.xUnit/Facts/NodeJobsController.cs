@@ -447,6 +447,205 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
+        /// Proves that a job which may not run again is never handed back to a tray that lost its worker (16 §3): <c>resume</c> with <c>workerAlive: false</c> answers 409 rather than a token, and the job stays <c>Expired</c>.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_ResumeOfAJobThatMayNotRunAgain()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken, 26100);
+
+            byte[] content = [1, 2, 3, 4];
+            (Guid packageId, _) = await InsertTestPackageAsync(npgsqlConnection, content, null, false);
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+
+            NodeJobClaimResult nodeJobClaimResult = await ClaimAsync(nodeWebAPIHost, sessionToken);
+
+            using HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/resume", sessionToken, new NodeJobResumeRequest(nodeJobClaimResult.ClaimId, false));
+            Assert.Equal(HttpStatusCode.Conflict, httpResponseMessage.StatusCode);
+            Assert.Equal(((int)NodeJobStatus.Expired).ToString(System.Globalization.CultureInfo.InvariantCulture), await ScalarAsync(npgsqlConnection, $"SELECT status FROM node.job WHERE id = '{jobId}'"));
+        }
+
+        /// <summary>
+        /// Proves the kill switch of <c>Node.json</c> (04 §5): a claim answers 204 and the waiting job stays <c>Queued</c>.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_SwitchedOffClaimsNothing()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken, 26100);
+
+            byte[] content = [1, 2, 3, 4];
+            (Guid packageId, _) = await InsertTestPackageAsync(npgsqlConnection, content, null, false);
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+
+            string path = Path.Combine(Path.GetDirectoryName(typeof(DiGi.Node.WebAPI.Modify).Assembly.Location)!, DiGi.Node.WebAPI.Constants.FileName.NodeConfiguration);
+            try
+            {
+                await File.WriteAllTextAsync(path, "{ \"Enabled\": false }");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));
+
+                using HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, "node/jobs/claim", sessionToken, null);
+                Assert.Equal(HttpStatusCode.NoContent, httpResponseMessage.StatusCode);
+            }
+            finally
+            {
+                await File.WriteAllTextAsync(path, "{ \"Enabled\": true }");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(2));
+            }
+
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT status FROM node.job WHERE id = '{jobId}'"));
+        }
+
+        /// <summary>
+        /// Proves that invalid input is named as such (04 §1): a <c>complete</c> without a result, with a result that is not JSON or that <c>jsonb</c> cannot hold, and an <c>abandon</c> without a reason answer 400; a result of more than 1 MiB in UTF-8, though of fewer characters, answers 413.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_InvalidInput()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken, 26100);
+
+            byte[] content = [1, 2, 3, 4];
+            (Guid packageId, _) = await InsertTestPackageAsync(npgsqlConnection, content, null, false);
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+
+            Guid claimId = (await ClaimAsync(nodeWebAPIHost, sessionToken)).ClaimId;
+
+            string route = $"node/jobs/{jobId}/complete";
+            using HttpResponseMessage httpResponseMessage_Missing = await PostJsonAsync(nodeWebAPIHost, route, sessionToken, new NodeJobCompleteRequest(claimId, null, null, null));
+            using HttpResponseMessage httpResponseMessage_NotJson = await PostJsonAsync(nodeWebAPIHost, route, sessionToken, new NodeJobCompleteRequest(claimId, "{", null, null));
+            using HttpResponseMessage httpResponseMessage_Nul = await PostJsonAsync(nodeWebAPIHost, route, sessionToken, new NodeJobCompleteRequest(claimId, "{\"a\": \"\\u0000\"}", null, null));
+            using HttpResponseMessage httpResponseMessage_Reason = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/abandon", sessionToken, new NodeJobAbandonRequest(claimId, NodeJobReason.Undefined, true, null));
+            Assert.Equal(
+                (HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest),
+                (httpResponseMessage_Missing.StatusCode, httpResponseMessage_NotJson.StatusCode, httpResponseMessage_Nul.StatusCode, httpResponseMessage_Reason.StatusCode));
+
+            string resultJson = $"\"{new string('\u00e9', (DiGi.Node.Constants.Limit.ResultJsonBytes / 2) + 1)}\"";
+            using HttpResponseMessage httpResponseMessage_TooLarge = await PostJsonAsync(nodeWebAPIHost, route, sessionToken, new NodeJobCompleteRequest(claimId, resultJson, null, null));
+            Assert.Equal(HttpStatusCode.RequestEntityTooLarge, httpResponseMessage_TooLarge.StatusCode);
+        }
+
+        /// <summary>
+        /// Proves the limits of 04 §4 on progress: a report sooner than 2 s after the last one answers 429, and a checkpoint sooner than 30 s after the stored one is ignored while the report itself is taken.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_ProgressRateLimits()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken, 26100);
+
+            byte[] content = [1, 2, 3, 4];
+            (Guid packageId, _) = await InsertTestPackageAsync(npgsqlConnection, content, null, false);
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+
+            Guid claimId = (await ClaimAsync(nodeWebAPIHost, sessionToken)).ClaimId;
+
+            string route = $"node/jobs/{jobId}/progress";
+            using HttpResponseMessage httpResponseMessage_First = await PostJsonAsync(nodeWebAPIHost, route, sessionToken, new NodeJobProgressRequest(claimId, 1, 1, 3, null, null, "{\"tile\": 1}", 1, null, null));
+            using HttpResponseMessage httpResponseMessage_TooEarly = await PostJsonAsync(nodeWebAPIHost, route, sessionToken, new NodeJobProgressRequest(claimId, 2, 2, 3, null, null, null, 0, null, null));
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.job SET claimed_at = claimed_at - interval '3 seconds' WHERE id = '{jobId}'");
+            using HttpResponseMessage httpResponseMessage_Later = await PostJsonAsync(nodeWebAPIHost, route, sessionToken, new NodeJobProgressRequest(claimId, 3, 3, 3, null, null, "{\"tile\": 2}", 2, null, null));
+            Assert.Equal(
+                (HttpStatusCode.OK, HttpStatusCode.TooManyRequests, HttpStatusCode.OK),
+                (httpResponseMessage_First.StatusCode, httpResponseMessage_TooEarly.StatusCode, httpResponseMessage_Later.StatusCode));
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT checkpoint_seq FROM node.job WHERE id = '{jobId}'"));
+            Assert.Equal("3", await ScalarAsync(npgsqlConnection, $"SELECT progress_seq FROM node.job WHERE id = '{jobId}'"));
+        }
+
+        /// <summary>
+        /// Proves that what a machine sends never makes a job route fail with 500: a claim that is not an id answers 400, measures that cannot be read are stored as null whatever type they name, and the character NUL is dropped from the texts of a failure.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_HostileBodies()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken, 26100);
+
+            byte[] content = [1, 2, 3, 4];
+            (Guid packageId, _) = await InsertTestPackageAsync(npgsqlConnection, content, null, false);
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+
+            Guid claimId = (await ClaimAsync(nodeWebAPIHost, sessionToken)).ClaimId;
+
+            using HttpResponseMessage httpResponseMessage_ClaimId = await PostTextAsync(nodeWebAPIHost, $"node/jobs/{jobId}/start", sessionToken, "{\"ClaimId\": \"abc\"}");
+            Assert.Equal(HttpStatusCode.BadRequest, httpResponseMessage_ClaimId.StatusCode);
+
+            string body_Complete = $"{{\"ClaimId\": \"{claimId}\", \"ResultJson\": \"1\", \"Measures\": {{\"_type\": \"DiGi.Node.Classes.NodeJob,DiGi.Node\", \"PeakMemoryMiB\": \"abc\", \"RunSeconds\": 2.5}}}}";
+            using HttpResponseMessage httpResponseMessage_Complete = await PostTextAsync(nodeWebAPIHost, $"node/jobs/{jobId}/complete", sessionToken, body_Complete);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Complete.StatusCode);
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.job_claim WHERE id = '{claimId}' AND peak_memory_mib IS NULL AND run_seconds = 2.5"));
+
+            Guid jobId_Failed = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+            Guid claimId_Failed = (await ClaimAsync(nodeWebAPIHost, sessionToken)).ClaimId;
+
+            string body_Fail = $"{{\"ClaimId\": \"{claimId_Failed}\", \"ErrorType\": \"E\\u0000\", \"Message\": \"a\\u0000b\", \"Measures\": 5}}";
+            using HttpResponseMessage httpResponseMessage_Fail = await PostTextAsync(nodeWebAPIHost, $"node/jobs/{jobId_Failed}/fail", sessionToken, body_Fail);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Fail.StatusCode);
+            Assert.Equal("ab", await ScalarAsync(npgsqlConnection, $"SELECT error_message FROM node.job WHERE id = '{jobId_Failed}'"));
+        }
+
+        /// <summary>
         /// Sends the heartbeat that makes a machine claim-ready: the runtime API, the budget and the specification with the given Windows build that the claim filters on (04 §3, 05 §4). The call must answer 200.
         /// </summary>
         /// <param name="nodeWebAPIHost">The running host.</param>
@@ -571,6 +770,21 @@ namespace DiGi.Node.WebAPI.xUnit
         private static async Task<HttpResponseMessage> PostJsonAsync(NodeWebAPIHost nodeWebAPIHost, string route, string sessionToken, DiGi.Core.Interfaces.ISerializableObject? serializableObject)
         {
             using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, route) { Content = Json(serializableObject) };
+            httpRequestMessage.Headers.Authorization = new("Bearer", sessionToken);
+            return await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
+        }
+
+        /// <summary>
+        /// Sends a body exactly as written, for the requests the classes of the protocol cannot express.
+        /// </summary>
+        /// <param name="nodeWebAPIHost">The running host.</param>
+        /// <param name="route">The route to call.</param>
+        /// <param name="sessionToken">The session token of the machine.</param>
+        /// <param name="body">The JSON text of the body.</param>
+        /// <returns>The answer, which the caller holds in a using block.</returns>
+        private static async Task<HttpResponseMessage> PostTextAsync(NodeWebAPIHost nodeWebAPIHost, string route, string sessionToken, string body)
+        {
+            using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, route) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
             httpRequestMessage.Headers.Authorization = new("Bearer", sessionToken);
             return await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
         }

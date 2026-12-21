@@ -205,6 +205,24 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
+        /// Proves that a value of the wrong kind on the anonymous routes of a machine is a bad request and not a server error.
+        /// <para>The body is refused before the database is asked, so the fact runs without the test database of D12.</para>
+        /// </summary>
+        [Fact]
+        public async Task NodeSessionController_WrongKindIsABadRequest()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+
+            string[] paths = ["node/session/challenge", "node/session", "node/nodes/self/remove"];
+            foreach (string path in paths)
+            {
+                using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, path) { Content = new StringContent("{\"NodeId\":\"abc\"}", System.Text.Encoding.UTF8, "application/json") };
+                using HttpResponseMessage httpResponseMessage = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
+                Assert.Equal(HttpStatusCode.BadRequest, httpResponseMessage.StatusCode);
+            }
+        }
+
+        /// <summary>
         /// Asks the server for a fresh session challenge of a machine; the call must answer 200.
         /// </summary>
         /// <param name="nodeWebAPIHost">The running host.</param>

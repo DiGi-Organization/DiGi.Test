@@ -504,6 +504,127 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
+        /// Proves that "Stop now" reaches the machine through its heartbeat (04 §5.1): a stopped job goes straight to <c>Canceled</c> without a cancel request, so it is answered only to the machine that lists it as held, with the reason <c>StoppedByOperator</c>; before the stop the same list is answered with no cancellation.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeHeartbeatController_StoppedHeldJobIsCancelled()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken, 26100);
+
+            (Guid packageId, string _) = await InsertTestPackageAsync(npgsqlConnection, Guid.NewGuid().ToByteArray(), null, false);
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+            NodeJobClaimResult nodeJobClaimResult = await ClaimAsync(nodeWebAPIHost, sessionToken);
+            Assert.Equal(jobId, nodeJobClaimResult.JobId);
+
+            NodeHeldJob nodeHeldJob = new(jobId, nodeJobClaimResult.ClaimId);
+            NodeHeartbeatResult nodeHeartbeatResult_Running = await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0", null, null, null, [nodeHeldJob]);
+            Assert.Empty(nodeHeartbeatResult_Running.NodeJobCancellations ?? []);
+
+            NodeStopResult nodeStopResult = await DiGi.Node.PostgreSQL.Modify.StopNodePackageAsync(npgsqlConnection, packageId, "The fact proves that a stop reaches the heartbeat.");
+            Assert.Equal(NodeTransitionOutcome.Done, nodeStopResult.Outcome);
+
+            NodeHeartbeatResult nodeHeartbeatResult_Stopped = await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0", null, null, null, [nodeHeldJob]);
+            NodeJobCancellation nodeJobCancellation = Assert.Single(nodeHeartbeatResult_Stopped.NodeJobCancellations ?? []);
+            Assert.Equal(jobId, nodeJobCancellation.JobId);
+            Assert.Equal(NodeJobReason.StoppedByOperator, nodeJobCancellation.Reason);
+
+            // A machine that no longer lists the job has nothing left to stop.
+            NodeHeartbeatResult nodeHeartbeatResult_Dropped = await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0");
+            Assert.Empty(nodeHeartbeatResult_Dropped.NodeJobCancellations ?? []);
+        }
+
+        /// <summary>
+        /// Proves that a standing condition does not make a machine ask in a loop (04 §3.3): a tray below the minimum version that lets its heartbeat be held 2 seconds is answered only when the hold ends, with <c>Code</c> <c>UpdateRequired</c>.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeHeartbeatController_StandingConditionIsHeld()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+
+            string path = Path.Combine(Path.GetDirectoryName(typeof(DiGi.Node.WebAPI.Modify).Assembly.Location)!, DiGi.Node.WebAPI.Constants.FileName.NodeConfiguration);
+            try
+            {
+                await File.WriteAllTextAsync(path, "{ \"Enabled\": true, \"MinimumVersion\": \"99.0.0\" }");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));
+
+                Stopwatch stopwatch = Stopwatch.StartNew();
+                using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, "node/heartbeat?wait=2") { Content = Json(NewHeartbeatRequest("0.1.0")) };
+                httpRequestMessage.Headers.Authorization = new("Bearer", sessionToken);
+                using HttpResponseMessage httpResponseMessage = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
+                stopwatch.Stop();
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+                NodeHeartbeatResult? nodeHeartbeatResult = Core.Convert.ToDiGi<NodeHeartbeatResult>(await httpResponseMessage.Content.ReadAsStringAsync())?.FirstOrDefault();
+                Assert.NotNull(nodeHeartbeatResult);
+                Assert.Equal(DiGi.Node.Constants.NodeErrorCode.UpdateRequired, nodeHeartbeatResult!.Code);
+                Assert.True(stopwatch.Elapsed >= TimeSpan.FromSeconds(1.5), $"The answer arrived {stopwatch.Elapsed} after the request.");
+            }
+            finally
+            {
+                await File.WriteAllTextAsync(path, "{ \"Enabled\": true }");
+                File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(2));
+            }
+        }
+
+        /// <summary>
+        /// Proves that a display name outside the rule of the machine name (04 §2.1 rule 2) - a control character, or more than 100 characters - does not fail the heartbeat: it is dropped, and the machine name is used.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeHeartbeatController_InvalidDisplayNameIsDropped()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+
+            string[] displayNames = ["Stu\0dio", new string('a', 101)];
+            foreach (string displayName in displayNames)
+            {
+                NodeHeartbeatRequest nodeHeartbeatRequest = new("0.1.0", null, null, null, null, displayName, NodeState.Idle, NodeBusyReason.Undefined, true, null, null, null, null, null, null, null, null, null, null);
+                using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, "node/heartbeat?wait=0") { Content = Json(nodeHeartbeatRequest) };
+                httpRequestMessage.Headers.Authorization = new("Bearer", sessionToken);
+                using HttpResponseMessage httpResponseMessage = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+                NodeHeartbeatResult? nodeHeartbeatResult = Core.Convert.ToDiGi<NodeHeartbeatResult>(await httpResponseMessage.Content.ReadAsStringAsync())?.FirstOrDefault();
+                Assert.NotNull(nodeHeartbeatResult);
+                Assert.Equal("Laptop", nodeHeartbeatResult!.DisplayName);
+
+                DiGi.Node.Classes.Node? node = await nodeWebAPIHost.Converter.NodeAsync(nodeId);
+                Assert.NotNull(node);
+                Assert.Null(node!.DisplayName);
+            }
+        }
+
+        /// <summary>
         /// Builds the smallest heartbeat a tray could send: its application version and an idle, sandboxed machine.
         /// </summary>
         /// <param name="appVersion">The tray version the report announces.</param>
@@ -522,10 +643,11 @@ namespace DiGi.Node.WebAPI.xUnit
         /// <param name="specificationHash">The specification hash the report carries, or null.</param>
         /// <param name="nodeSpecification">The specification the report carries, or null.</param>
         /// <param name="nodeHeartbeatSettings">The local settings the report carries, or null.</param>
+        /// <param name="nodeHeldJobs">The jobs the report lists as held, or null.</param>
         /// <returns>The answer.</returns>
-        private static async Task<NodeHeartbeatResult> HeartbeatAsync(NodeWebAPIHost nodeWebAPIHost, string sessionToken, string? appVersion, string? specificationHash = null, NodeSpecification? nodeSpecification = null, NodeHeartbeatSettings? nodeHeartbeatSettings = null)
+        private static async Task<NodeHeartbeatResult> HeartbeatAsync(NodeWebAPIHost nodeWebAPIHost, string sessionToken, string? appVersion, string? specificationHash = null, NodeSpecification? nodeSpecification = null, NodeHeartbeatSettings? nodeHeartbeatSettings = null, NodeHeldJob[]? nodeHeldJobs = null)
         {
-            NodeHeartbeatRequest nodeHeartbeatRequest = new(appVersion, null, null, null, null, null, NodeState.Idle, NodeBusyReason.Undefined, true, null, null, null, null, specificationHash, nodeSpecification, null, null, null, nodeHeartbeatSettings);
+            NodeHeartbeatRequest nodeHeartbeatRequest = new(appVersion, null, null, null, null, null, NodeState.Idle, NodeBusyReason.Undefined, true, nodeHeldJobs, null, null, null, specificationHash, nodeSpecification, null, null, null, nodeHeartbeatSettings);
             using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, "node/heartbeat?wait=0") { Content = Json(nodeHeartbeatRequest) };
             httpRequestMessage.Headers.Authorization = new("Bearer", sessionToken);
             using HttpResponseMessage httpResponseMessage = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);

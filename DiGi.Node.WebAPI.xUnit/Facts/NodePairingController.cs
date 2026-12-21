@@ -6,6 +6,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 
 namespace DiGi.Node.WebAPI.xUnit
@@ -272,6 +273,76 @@ namespace DiGi.Node.WebAPI.xUnit
             {
                 await File.WriteAllTextAsync(path, "{ \"Enabled\": true }");
             }
+        }
+
+        /// <summary>
+        /// Proves that a body of the node protocol cannot choose what is built from it (D1, 07 T9): a type named by the sender is replaced by the declared one, a value of the wrong kind is refused instead of failing while it is read, and a control character in any text is refused.
+        /// </summary>
+        [Fact]
+        public void NodeRequestJsonObject_RefusesWhatTheContractDoesNotDeclare()
+        {
+            JsonObject jsonObject = (JsonObject)JsonNode.Parse("{\"MachineName\":\"Laptop\",\"Hardware\":{\"_type\":\"DiGi.Node.Classes.NodeConsent,DiGi.Node\",\"MemoryMiB\":8}}")!;
+            JsonObject? jsonObject_Request = Query.RequestJsonObject(jsonObject, typeof(NodePairingRequest));
+            Assert.NotNull(jsonObject_Request);
+            Assert.Equal(8, new NodePairingRequest(jsonObject_Request).Hardware!.MemoryMiB);
+
+            string[] texts =
+            [
+                "{\"Hardware\":5}",
+                "{\"Hardware\":{\"Gpus\":5}}",
+                "{\"Hardware\":{\"MemoryMiB\":\"many\"}}",
+                "{\"OsVersion\":\"a\\u0000b\"}",
+                "{\"Hardware\":{\"OsVersion\":\"a\\u0000b\"}}",
+                "{\"MachineName\":\"a\",\"MachineName\":\"b\"}",
+            ];
+
+            foreach (string text in texts)
+            {
+                Assert.Null(Query.RequestJsonObject((JsonObject)JsonNode.Parse(text)!, typeof(NodePairingRequest)));
+            }
+
+            Assert.Null(Query.RequestJsonObject((JsonObject)JsonNode.Parse("{\"NodeId\":\"abc\"}")!, typeof(NodeSessionRequest)));
+        }
+
+        /// <summary>
+        /// Proves that the ten minutes of a pairing are the time to approve it (04 §2.1 rule 4): a pairing approved in time still answers its machine id when the first poll comes after the expiry.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodePairingController_ApprovedPairingAnswersAfterTheExpiry()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            string token = TokenString(nodeWebAPIHost.SecurityKeyManager, nodeUser.Email, DateTimeOffset.UtcNow)!;
+            using ECDsa eCDsa = NewNodeKey();
+
+            NodePairingRequest nodePairingRequest = new("Laptop", null, null, null, PublicKeyOf(eCDsa), NodeKeyKind.Software);
+            using HttpRequestMessage httpRequestMessage_Start = new(HttpMethod.Post, "node/pairings") { Content = Json(nodePairingRequest) };
+            using HttpResponseMessage httpResponseMessage_Start = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage_Start);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Start.StatusCode);
+            NodePairingResult? nodePairingResult = Core.Convert.ToDiGi<NodePairingResult>(await httpResponseMessage_Start.Content.ReadAsStringAsync())?.FirstOrDefault();
+            Assert.NotNull(nodePairingResult);
+            string deviceCode = nodePairingResult!.DeviceCode!;
+
+            NodePairingApproveRequest nodePairingApproveRequest = new(nodePairingResult.UserCode, null, null);
+            using HttpRequestMessage httpRequestMessage_Approve = new(HttpMethod.Post, "node/user/pairings/approve") { Content = Json(nodePairingApproveRequest) };
+            httpRequestMessage_Approve.Headers.Authorization = new("Bearer", token);
+            using HttpResponseMessage httpResponseMessage_Approve = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage_Approve);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Approve.StatusCode);
+
+            await ExecuteAsync(npgsqlConnection, "UPDATE node.pairing SET expires_at = now() - interval '1 minute'");
+
+            NodePairingTokenRequest nodePairingTokenRequest = new(deviceCode, SignatureOf(eCDsa, DiGi.Node.Query.PairingSignatureBytes(deviceCode)));
+            using HttpRequestMessage httpRequestMessage_Poll = new(HttpMethod.Post, "node/pairings/token") { Content = Json(nodePairingTokenRequest) };
+            using HttpResponseMessage httpResponseMessage_Poll = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage_Poll);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Poll.StatusCode);
         }
 
         /// <summary>

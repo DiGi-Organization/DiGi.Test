@@ -74,6 +74,69 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
+        /// Proves two edges of the rotation of 04 §2.1 rule 6: a rotation to the current key is refused, because it would only restart the 30-day clock, and a pending key that waited longer than seven days opens no session until it is registered again, which starts its waiting anew and lets it confirm.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeKeyController_SameKeyAndLapsedPendingKey()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            using ECDsa eCDsa_New = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+
+            // The current key is not a new key.
+            string challenge_Same = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            byte[]? bytes_Same = DiGi.Node.Query.KeyRotationSignatureBytes(nodeId, challenge_Same, PublicKeyOf(eCDsa));
+            NodeKeyRotateRequest nodeKeyRotateRequest_Same = new(PublicKeyOf(eCDsa), NodeKeyKind.Software, challenge_Same, SignatureOf(eCDsa, bytes_Same), SignatureOf(eCDsa, bytes_Same));
+            using HttpRequestMessage httpRequestMessage_Same = new(HttpMethod.Post, "node/key/rotate") { Content = Json(nodeKeyRotateRequest_Same) };
+            httpRequestMessage_Same.Headers.Authorization = new("Bearer", sessionToken);
+            using HttpResponseMessage httpResponseMessage_Same = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage_Same);
+            Assert.Equal(HttpStatusCode.BadRequest, httpResponseMessage_Same.StatusCode);
+
+            string challenge = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            byte[]? bytes = DiGi.Node.Query.KeyRotationSignatureBytes(nodeId, challenge, PublicKeyOf(eCDsa_New));
+            NodeKeyRotateRequest nodeKeyRotateRequest = new(PublicKeyOf(eCDsa_New), NodeKeyKind.Software, challenge, SignatureOf(eCDsa, bytes), SignatureOf(eCDsa_New, bytes));
+            using HttpRequestMessage httpRequestMessage_Rotate = new(HttpMethod.Post, "node/key/rotate") { Content = Json(nodeKeyRotateRequest) };
+            httpRequestMessage_Rotate.Headers.Authorization = new("Bearer", sessionToken);
+            using HttpResponseMessage httpResponseMessage_Rotate = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage_Rotate);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Rotate.StatusCode);
+
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.node SET pending_since = now() - interval '8 days' WHERE id = '{nodeId}'");
+
+            // The lapsed key opens nothing.
+            string challenge_Lapsed = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            NodeSessionRequest nodeSessionRequest = new(nodeId, challenge_Lapsed, SignatureOf(eCDsa_New, DiGi.Node.Query.SessionSignatureBytes(nodeId, challenge_Lapsed)));
+            using HttpRequestMessage httpRequestMessage_Session = new(HttpMethod.Post, "node/session") { Content = Json(nodeSessionRequest) };
+            using HttpResponseMessage httpResponseMessage_Session = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage_Session);
+            Assert.Equal(HttpStatusCode.Unauthorized, httpResponseMessage_Session.StatusCode);
+
+            // Registered again, it waits anew and confirms.
+            string challenge_Again = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            byte[]? bytes_Again = DiGi.Node.Query.KeyRotationSignatureBytes(nodeId, challenge_Again, PublicKeyOf(eCDsa_New));
+            NodeKeyRotateRequest nodeKeyRotateRequest_Again = new(PublicKeyOf(eCDsa_New), NodeKeyKind.Software, challenge_Again, SignatureOf(eCDsa, bytes_Again), SignatureOf(eCDsa_New, bytes_Again));
+            using HttpRequestMessage httpRequestMessage_Again = new(HttpMethod.Post, "node/key/rotate") { Content = Json(nodeKeyRotateRequest_Again) };
+            httpRequestMessage_Again.Headers.Authorization = new("Bearer", sessionToken);
+            using HttpResponseMessage httpResponseMessage_Again = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage_Again);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Again.StatusCode);
+
+            string sessionToken_New = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa_New);
+            using HttpRequestMessage httpRequestMessage_Confirm = new(HttpMethod.Post, "node/key/rotate/confirm") { Content = new StringContent("{}", System.Text.Encoding.UTF8, "application/json") };
+            httpRequestMessage_Confirm.Headers.Authorization = new("Bearer", sessionToken_New);
+            using HttpResponseMessage httpResponseMessage_Confirm = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage_Confirm);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Confirm.StatusCode);
+        }
+
+        /// <summary>
         /// Proves the pairing-start limit of 04 §8: the one test address may start ten pairings in an hour, each answers 200, and the eleventh answers 429 <c>RateLimited</c> with a Retry-After of 3600 seconds.
         /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
         /// </summary>
