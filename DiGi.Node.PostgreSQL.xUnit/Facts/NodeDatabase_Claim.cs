@@ -271,7 +271,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Guid nodeId_Preferred = await InsertReadyNodeAsync(npgsqlConnection, nodeUser);
             Guid packageId = await InsertTestPackageAsync(npgsqlConnection);
             NodeJob nodeJob = TestNodeJob(nodeUser, packageId);
-            Assert.Equal(NodeInsertOutcome.Inserted, (await npgsqlConnection.InsertNodeJobAsync(nodeJob, NodeJobCreator.User, nodeId_Preferred, null)).Outcome);
+            Assert.Equal(NodeInsertOutcome.Inserted, (await npgsqlConnection.InsertNodeJobAsync(nodeJob, NodeJobCreator.User, [nodeId_Preferred], null)).Outcome);
 
             // The head start: only the preferred machine, whatever the other one's age.
             await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET preferred_until = now() + interval '1 minute'; UPDATE {TableName.Node} SET created_at = now() - interval '25 hours'; UPDATE {TableName.NodeAccess} SET accepted_at = now() - interval '25 hours';");

@@ -1,0 +1,277 @@
+using DiGi.Node.Classes;
+using DiGi.Node.Enums;
+using DiGi.Node.PostgreSQL.Enums;
+using Microsoft.AspNetCore.Mvc.ActionConstraints;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Npgsql;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+
+namespace DiGi.Node.WebAPI.xUnit
+{
+    public partial class Facts
+    {
+        /// <summary>
+        /// Proves the table of 04 §6.1 on every <c>node/user/</c> route MVC finds in the controllers, so a new route cannot open unnoticed. A personal access token of every scope of <c>AccessTokenScope</c> is refused with 401 everywhere except the routes the table lists for <c>node.read</c>, which answer 200 to that one scope; no credential, a machine session and a job token are refused everywhere; and a <c>Bearer</c> user session alone, without cookie or relay, is accepted everywhere.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeUserRoutes_CredentialsPerScope()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            if (!nodeWebAPIHost.HasDatabase)
+            {
+                return;
+            }
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            // The node.read rows of 04 §6.1, the only list of them; routes of later stages are listed too.
+            HashSet<string> routes_NodeRead =
+            [
+                "GET node/user/nodes",
+                "GET node/user/nodes/{id}/fit",
+                "GET node/user/packages",
+                "GET node/user/packages/{id}/fit",
+                "GET node/user/jobs",
+                "GET node/user/jobs/{id}",
+                "GET node/user/events",
+                "GET node/user/workflows/definitions",
+                "GET node/user/workflows",
+                "GET node/user/workflows/{id}",
+                "GET node/user/setups",
+            ];
+
+            List<(string Method, string Route)> routes = [];
+            foreach (ActionDescriptor actionDescriptor in nodeWebAPIHost.ActionDescriptors)
+            {
+                string? template = actionDescriptor.AttributeRouteInfo?.Template;
+                if (template is null || !template.StartsWith("node/user/", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                List<string> methods = [.. (actionDescriptor.ActionConstraints ?? []).OfType<HttpMethodActionConstraint>().SelectMany(x => x.HttpMethods)];
+                Assert.True(methods.Count != 0, $"{actionDescriptor.DisplayName} takes every method.");
+
+                // "{id:guid}" is written "{id}" in the table.
+                string route = Regex.Replace(template, @":[^}]+\}", "}");
+                routes.AddRange(methods.Select(x => (x, route)));
+            }
+
+            // The routes of stage 6 are there; without them the sweep would prove nothing.
+            string[] routes_Required =
+            [
+                "GET node/user/nodes",
+                "GET node/user/nodes/{id}/fit",
+                "GET node/user/packages",
+                "GET node/user/packages/{id}/fit",
+                "GET node/user/jobs",
+                "GET node/user/jobs/{id}",
+                "POST node/user/jobs",
+                "POST node/user/jobs/{id}/cancel",
+                "POST node/user/jobs/{id}/rerun",
+            ];
+            Assert.Empty(routes_Required.Except(routes.Select(x => $"{x.Method} {x.Route}")));
+
+            // Real things of the account, so that a route that accepts the caller answers 200 and not 404.
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken_Node = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            Guid packageId = await InsertUserRoutePackageAsync(npgsqlConnection, "RoutesFact", "1.0.0", null, null, null, null);
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+
+            string Path(string route)
+            {
+                string result = route.StartsWith("node/user/nodes/", StringComparison.Ordinal) ? route.Replace("{id}", nodeId.ToString())
+                    : route.StartsWith("node/user/packages/", StringComparison.Ordinal) ? route.Replace("{id}", packageId.ToString())
+                    : route.StartsWith("node/user/jobs/", StringComparison.Ordinal) ? route.Replace("{id}", jobId.ToString())
+                    : route;
+
+                // A parameter of a route the fact has no thing for gets an id nobody has.
+                return Regex.Replace(result, @"\{[^}]+\}", Guid.NewGuid().ToString());
+            }
+
+            List<string> scopes = [.. typeof(DiGi.WebAPI.Constants.AccessTokenScope).GetFields(BindingFlags.Public | BindingFlags.Static).Where(x => x.IsLiteral).Select(x => (string)x.GetRawConstantValue()!)];
+            Assert.Contains(DiGi.WebAPI.Constants.AccessTokenScope.NodeRead, scopes);
+            Assert.True(scopes.Count >= 2, "The fact needs a second scope, to prove that another scope is refused.");
+
+            List<(string Name, string? Token, bool Reads)> credentials =
+            [
+                .. scopes.Select(x => ($"token {x}", (string?)nodeWebAPIHost.AccessTokenValidator.Issue(nodeUser.Email!, x), x == DiGi.WebAPI.Constants.AccessTokenScope.NodeRead)),
+                ("no credential", null, false),
+                ("machine session", sessionToken_Node, false),
+                ("job token", "digi_job_" + Guid.NewGuid().ToString("N"), false),
+            ];
+
+            // Refusals first: none of them may change anything.
+            List<string> mismatches = [];
+            foreach ((string method, string route) in routes)
+            {
+                foreach ((string name, string? token, bool reads) in credentials)
+                {
+                    bool accepted = reads && routes_NodeRead.Contains($"{method} {route}");
+                    using HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, new HttpMethod(method), Path(route), token);
+                    if (httpResponseMessage.StatusCode != (accepted ? HttpStatusCode.OK : HttpStatusCode.Unauthorized))
+                    {
+                        mismatches.Add($"{method} {route} with {name}: {(int)httpResponseMessage.StatusCode}");
+                    }
+                }
+            }
+
+            // The session alone opens every route; reads go first, so no write has changed what they read.
+            string sessionToken_User = SessionOf(nodeWebAPIHost, nodeUser);
+            foreach ((string method, string route) in routes.OrderBy(x => x.Method == "GET" ? 0 : 1))
+            {
+                using HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, new HttpMethod(method), Path(route), sessionToken_User);
+                bool refused = httpResponseMessage.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden || (int)httpResponseMessage.StatusCode >= 500;
+                if (refused || (routes_NodeRead.Contains($"{method} {route}") && httpResponseMessage.StatusCode != HttpStatusCode.OK))
+                {
+                    mismatches.Add($"{method} {route} with the user session: {(int)httpResponseMessage.StatusCode}");
+                }
+            }
+
+            Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
+        }
+
+        /// <summary>
+        /// Mints a fresh user session of an account.
+        /// </summary>
+        /// <param name="nodeWebAPIHost">The running host.</param>
+        /// <param name="nodeUser">The account.</param>
+        /// <returns>The session token.</returns>
+        private static string SessionOf(NodeWebAPIHost nodeWebAPIHost, NodeUser nodeUser)
+        {
+            return TokenString(nodeWebAPIHost.SecurityKeyManager, nodeUser.Email, DateTimeOffset.UtcNow)!;
+        }
+
+        /// <summary>
+        /// Sends one request of a user route with a <c>Bearer</c> credential and nothing else; every method but GET carries a JSON body.
+        /// </summary>
+        /// <param name="nodeWebAPIHost">The running host.</param>
+        /// <param name="httpMethod">The method.</param>
+        /// <param name="route">The route to call.</param>
+        /// <param name="token">The credential, or null for none.</param>
+        /// <param name="serializableObject">The body, or null for an empty object.</param>
+        /// <param name="subject">The value of the subject header, or null for no header.</param>
+        /// <returns>The answer, which the caller holds in a using block.</returns>
+        private static async Task<HttpResponseMessage> SendUserAsync(NodeWebAPIHost nodeWebAPIHost, HttpMethod httpMethod, string route, string? token, DiGi.Core.Interfaces.ISerializableObject? serializableObject = null, string? subject = null)
+        {
+            using HttpRequestMessage httpRequestMessage = new(httpMethod, route);
+            if (httpMethod != HttpMethod.Get)
+            {
+                httpRequestMessage.Content = serializableObject is null ? new StringContent("{}", System.Text.Encoding.UTF8, "application/json") : Json(serializableObject);
+            }
+
+            if (token is not null)
+            {
+                httpRequestMessage.Headers.Authorization = new("Bearer", token);
+            }
+
+            if (subject is not null)
+            {
+                httpRequestMessage.Headers.Add(DiGi.Node.Constants.HeaderName.Subject, subject);
+            }
+
+            return await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
+        }
+
+        /// <summary>
+        /// Reads the one object of an answer; the answer must have the given status.
+        /// </summary>
+        /// <typeparam name="T">The type of the object.</typeparam>
+        /// <param name="httpResponseMessage">The answer.</param>
+        /// <param name="httpStatusCode">The status the answer must have.</param>
+        /// <returns>The object.</returns>
+        private static async Task<T> ReadAsync<T>(HttpResponseMessage httpResponseMessage, HttpStatusCode httpStatusCode = HttpStatusCode.OK) where T : DiGi.Core.Interfaces.ISerializableObject
+        {
+            string text = await httpResponseMessage.Content.ReadAsStringAsync();
+            Assert.True(httpResponseMessage.StatusCode == httpStatusCode, $"{(int)httpResponseMessage.StatusCode} instead of {(int)httpStatusCode}: {text}");
+            List<T>? result = Core.Convert.ToDiGi<T>(text);
+            Assert.NotNull(result);
+            return result![0];
+        }
+
+        /// <summary>
+        /// Adds a package for the user-route facts: a task with a memory limit of 256 MiB; a system package, or a user package when an owner is given.
+        /// </summary>
+        /// <param name="npgsqlConnection">The open connection.</param>
+        /// <param name="name">The name of the script.</param>
+        /// <param name="version">The version of the script.</param>
+        /// <param name="parametersJson">The parameter schema, or null.</param>
+        /// <param name="capability">The one capability the script asks for, or null.</param>
+        /// <param name="packageRequirements">The requirements, or null.</param>
+        /// <param name="nodeUser">The owner of a user package, or null for a system package.</param>
+        /// <returns>The id of the package.</returns>
+        private static async Task<Guid> InsertUserRoutePackageAsync(NpgsqlConnection npgsqlConnection, string name, string version, string? parametersJson, string? capability, PackageRequirements? packageRequirements, NodeUser? nodeUser)
+        {
+            Guid packageId = Guid.NewGuid();
+            byte[] content = packageId.ToByteArray();
+            string[]? capabilities = capability is null ? null : [capability];
+            PackageManifest packageManifest = new(name, version, nodeUser is null ? PackageTrust.System : PackageTrust.User, PackageKind.Task, 1, null, null, null, capabilities, NodeSandboxMode.Undefined, parametersJson, null, null, packageRequirements, null, new PackageLimits(null, 256, null, null));
+            NodeInsertOutcome nodeInsertOutcome = await DiGi.Node.PostgreSQL.Modify.InsertNodePackageAsync(
+                npgsqlConnection,
+                packageId,
+                packageManifest,
+                System.Convert.ToHexStringLower(SHA256.HashData(content)),
+                [1],
+                NodeSignatureAlgorithm.EcdsaP256Sha256,
+                content,
+                null,
+                nodeUser,
+                NodePackageCreator.Pipeline,
+                null);
+            Assert.Equal(NodeInsertOutcome.Inserted, nodeInsertOutcome);
+            return packageId;
+        }
+
+        /// <summary>
+        /// Pairs a machine of the account and sends the heartbeat that makes it claim-ready and available.
+        /// </summary>
+        /// <param name="nodeWebAPIHost">The running host.</param>
+        /// <param name="nodeUser">The owner.</param>
+        /// <returns>The machine and its session.</returns>
+        private static async Task<(Guid NodeId, string SessionToken)> PairClaimableMachineAsync(NodeWebAPIHost nodeWebAPIHost, NodeUser nodeUser)
+        {
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken, 26100);
+            return (nodeId, sessionToken);
+        }
+
+        /// <summary>
+        /// Makes a machine and every grant on it older than the 24 hours a wider target asks for.
+        /// </summary>
+        /// <param name="npgsqlConnection">The open connection.</param>
+        /// <param name="nodeId">The machine.</param>
+        /// <returns>A task that represents the asynchronous operation.</returns>
+        private static async Task AgeMachineAsync(NpgsqlConnection npgsqlConnection, Guid nodeId)
+        {
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.node SET created_at = created_at - interval '25 hours' WHERE id = '{nodeId}'");
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.node_access SET accepted_at = accepted_at - interval '25 hours' WHERE node_id = '{nodeId}'");
+        }
+
+        /// <summary>
+        /// Gives an account a member grant on a machine of another one, old enough and approved at the machine, the way sharing will store it.
+        /// </summary>
+        /// <param name="npgsqlConnection">The open connection.</param>
+        /// <param name="nodeId">The machine.</param>
+        /// <param name="nodeUser">The member.</param>
+        /// <param name="allowUserPackages">Whether the member's own scripts may run on it.</param>
+        /// <returns>A task that represents the asynchronous operation.</returns>
+        private static async Task ShareMachineAsync(NpgsqlConnection npgsqlConnection, Guid nodeId, NodeUser nodeUser, bool allowUserPackages)
+        {
+            await ExecuteAsync(npgsqlConnection, $"INSERT INTO node.node_access (id, node_id, user_id, email, role, allow_user_packages, approved_at_node, accepted_at) VALUES ('{Guid.NewGuid()}', '{nodeId}', {nodeUser.UserId}, '{nodeUser.Email}', {(int)NodeAccessRole.Member}, {(allowUserPackages ? "true" : "false")}, now(), now() - interval '25 hours')");
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.node SET accept_shared_jobs = true, created_at = created_at - interval '25 hours' WHERE id = '{nodeId}'");
+        }
+    }
+}

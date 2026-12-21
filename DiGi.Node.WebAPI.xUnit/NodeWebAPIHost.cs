@@ -1,9 +1,12 @@
 using DiGi.Node.PostgreSQL.Classes;
 using DiGi.WebAPI.Classes;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc.Abstractions;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net.Http;
 using System.Threading.Tasks;
@@ -18,7 +21,7 @@ namespace DiGi.Node.WebAPI.xUnit
     {
         private readonly WebApplication webApplication;
 
-        private NodeWebAPIHost(WebApplication webApplication, HttpClient httpClient, TestUserDirectory testUserDirectory, NodePostgreSQLConverter nodePostgreSQLConverter, SecurityKeyManager securityKeyManager, DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal nodeHeartbeatSignal, bool hasDatabase)
+        private NodeWebAPIHost(WebApplication webApplication, HttpClient httpClient, TestUserDirectory testUserDirectory, NodePostgreSQLConverter nodePostgreSQLConverter, SecurityKeyManager securityKeyManager, DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal nodeHeartbeatSignal, TestAccessTokenValidator testAccessTokenValidator, bool hasDatabase)
         {
             this.webApplication = webApplication;
             HttpClient = httpClient;
@@ -26,6 +29,7 @@ namespace DiGi.Node.WebAPI.xUnit
             Converter = nodePostgreSQLConverter;
             SecurityKeyManager = securityKeyManager;
             HeartbeatSignal = nodeHeartbeatSignal;
+            AccessTokenValidator = testAccessTokenValidator;
             HasDatabase = hasDatabase;
         }
 
@@ -53,6 +57,16 @@ namespace DiGi.Node.WebAPI.xUnit
         /// Gets the heartbeat signal of the host, the same instance the controllers wake a held heartbeat through.
         /// </summary>
         public DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal HeartbeatSignal { get; }
+
+        /// <summary>
+        /// Gets the validator the facts issue their personal access tokens with.
+        /// </summary>
+        public TestAccessTokenValidator AccessTokenValidator { get; }
+
+        /// <summary>
+        /// Gets the actions MVC found in the controllers of the host, each with its route.
+        /// </summary>
+        public IReadOnlyList<ActionDescriptor> ActionDescriptors => webApplication.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
 
         /// <summary>
         /// Gets the answer whether a test database is configured, so a fact that needs one skips instead of failing.
@@ -84,12 +98,15 @@ namespace DiGi.Node.WebAPI.xUnit
             SecurityKeyManager securityKeyManager = new();
             securityKeyManager.Add(new SecurityKey());
 
+            TestAccessTokenValidator testAccessTokenValidator = new();
+
             // Registrations after InitializeAsync win over its fail-closed ones, as another extension's would.
             webApplicationBuilder.Services.AddSingleton(nodePostgreSQLConverter);
             webApplicationBuilder.Services.AddSingleton(testUserDirectory);
             webApplicationBuilder.Services.AddSingleton<DiGi.Node.Interfaces.IUserDirectory>(testUserDirectory);
             webApplicationBuilder.Services.AddSingleton(securityKeyManager);
             webApplicationBuilder.Services.AddSingleton(new TokenRevocationStore());
+            webApplicationBuilder.Services.AddSingleton<DiGi.WebAPI.Interfaces.IAccessTokenValidator>(testAccessTokenValidator);
 
             IMvcBuilder mvcBuilder = webApplicationBuilder.Services.AddControllers();
             _ = mvcBuilder.AddApplicationPart(typeof(Classes.NodeReleaseController).Assembly);
@@ -102,7 +119,7 @@ namespace DiGi.Node.WebAPI.xUnit
 
             HttpClient httpClient = webApplication.GetTestClient();
             DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal nodeHeartbeatSignal = webApplication.Services.GetRequiredService<DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal>();
-            return new NodeWebAPIHost(webApplication, httpClient, testUserDirectory, nodePostgreSQLConverter, securityKeyManager, nodeHeartbeatSignal, hasDatabase);
+            return new NodeWebAPIHost(webApplication, httpClient, testUserDirectory, nodePostgreSQLConverter, securityKeyManager, nodeHeartbeatSignal, testAccessTokenValidator, hasDatabase);
 
             static (NodePostgreSQLConverter, bool) CreateConverter()
             {
