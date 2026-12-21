@@ -1,0 +1,123 @@
+using DiGi.Node.PostgreSQL.Classes;
+using DiGi.WebAPI.Classes;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using System;
+using System.IO;
+using System.Net.Http;
+using System.Threading.Tasks;
+
+namespace DiGi.Node.WebAPI.xUnit
+{
+    /// <summary>
+    /// Wraps an in-memory server hosting the DiGi.Node.WebAPI controllers, wired through the same Modify.InitializeAsync that the deployed extension host invokes.
+    /// <para>The database is the second test database of D12 (<c>DiGi.Test/user files/Node_WebAPI_PostgreSQL_Test.conf</c>), so the route facts do not collide with the DiGi.Node.PostgreSQL facts. Without that file the host carries a converter with no connection and every database fact skips.</para>
+    /// </summary>
+    internal sealed class NodeWebAPIHost : IAsyncDisposable
+    {
+        private readonly WebApplication webApplication;
+
+        private NodeWebAPIHost(WebApplication webApplication, HttpClient httpClient, TestUserDirectory testUserDirectory, NodePostgreSQLConverter nodePostgreSQLConverter, SecurityKeyManager securityKeyManager, bool hasDatabase)
+        {
+            this.webApplication = webApplication;
+            HttpClient = httpClient;
+            UserDirectory = testUserDirectory;
+            Converter = nodePostgreSQLConverter;
+            SecurityKeyManager = securityKeyManager;
+            HasDatabase = hasDatabase;
+        }
+
+        /// <summary>
+        /// Gets the HTTP client wired to the in-memory server.
+        /// </summary>
+        public HttpClient HttpClient { get; }
+
+        /// <summary>
+        /// Gets the user directory the facts create their accounts in.
+        /// </summary>
+        public TestUserDirectory UserDirectory { get; }
+
+        /// <summary>
+        /// Gets the database converter of the host; it carries no connection when no test database is configured.
+        /// </summary>
+        public NodePostgreSQLConverter Converter { get; }
+
+        /// <summary>
+        /// Gets the security key manager whose keys sign and validate the user sessions of the in-memory server.
+        /// </summary>
+        public SecurityKeyManager SecurityKeyManager { get; }
+
+        /// <summary>
+        /// Gets the answer whether a test database is configured, so a fact that needs one skips instead of failing.
+        /// </summary>
+        public bool HasDatabase { get; }
+
+        /// <summary>
+        /// Builds and starts the in-memory server: the services of Modify.InitializeAsync, the test database, the user directory and the controllers.
+        /// </summary>
+        /// <returns>A started <see cref="NodeWebAPIHost"/>.</returns>
+        public static async Task<NodeWebAPIHost> CreateAsync()
+        {
+            string? directory_Extension = Path.GetDirectoryName(typeof(Modify).Assembly.Location);
+
+            // The committed Node.json switches the service off; the route facts run against one that is on. It is
+            // written beside the extension assembly, where NodeServiceState reads it.
+            if (!string.IsNullOrWhiteSpace(directory_Extension))
+            {
+                await File.WriteAllTextAsync(Path.Combine(directory_Extension, "Node.json"), "{ \"Enabled\": true }");
+            }
+
+            WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();
+            webApplicationBuilder.WebHost.UseTestServer();
+
+            await webApplicationBuilder.Services.InitializeAsync();
+
+            (NodePostgreSQLConverter nodePostgreSQLConverter, bool hasDatabase) = CreateConverter();
+            TestUserDirectory testUserDirectory = new();
+            SecurityKeyManager securityKeyManager = new();
+            securityKeyManager.Add(new SecurityKey());
+
+            // Registrations after InitializeAsync win over its fail-closed ones, as another extension's would.
+            webApplicationBuilder.Services.AddSingleton(nodePostgreSQLConverter);
+            webApplicationBuilder.Services.AddSingleton(testUserDirectory);
+            webApplicationBuilder.Services.AddSingleton<DiGi.Node.Interfaces.IUserDirectory>(testUserDirectory);
+            webApplicationBuilder.Services.AddSingleton(securityKeyManager);
+            webApplicationBuilder.Services.AddSingleton(new TokenRevocationStore());
+
+            IMvcBuilder mvcBuilder = webApplicationBuilder.Services.AddControllers();
+            _ = mvcBuilder.AddApplicationPart(typeof(Classes.NodeReleaseController).Assembly);
+
+            WebApplication webApplication = webApplicationBuilder.Build();
+            _ = webApplication.UseAuthentication();
+            _ = webApplication.UseAuthorization();
+            _ = webApplication.MapControllers();
+            await webApplication.StartAsync();
+
+            HttpClient httpClient = webApplication.GetTestClient();
+            return new NodeWebAPIHost(webApplication, httpClient, testUserDirectory, nodePostgreSQLConverter, securityKeyManager, hasDatabase);
+
+            static (NodePostgreSQLConverter, bool) CreateConverter()
+            {
+                string? directory_UserFiles = Core.xUnit.Query.UserFilesDirectory(typeof(NodeWebAPIHost).Assembly);
+                string? path = string.IsNullOrWhiteSpace(directory_UserFiles) ? null : Path.Combine(directory_UserFiles, "Node_WebAPI_PostgreSQL_Test.conf");
+                if (path is null || !File.Exists(path) || DiGi.PostgreSQL.Create.PostgreSQLConfigurationFile(path) is not DiGi.PostgreSQL.Classes.PostgreSQLConfigurationFile postgreSQLConfigurationFile || DiGi.PostgreSQL.Create.ConnectionData(postgreSQLConfigurationFile) is not DiGi.PostgreSQL.Classes.ConnectionData connectionData)
+                {
+                    return (new NodePostgreSQLConverter(null), false);
+                }
+
+                return (new NodePostgreSQLConverter(connectionData), true);
+            }
+        }
+
+        /// <summary>
+        /// Shuts down and disposes the in-memory server and its client.
+        /// </summary>
+        /// <returns>A <see cref="ValueTask"/> representing the asynchronous operation.</returns>
+        public async ValueTask DisposeAsync()
+        {
+            HttpClient.Dispose();
+            await webApplication.DisposeAsync();
+        }
+    }
+}
