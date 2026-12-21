@@ -33,6 +33,15 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
+        /// Adds an account that exists in another directory, as the user database of a restarted host still holds it.
+        /// </summary>
+        /// <param name="nodeUser">The account.</param>
+        public void Add(NodeUser nodeUser)
+        {
+            nodeUsers[nodeUser.UserId] = nodeUser;
+        }
+
+        /// <summary>
         /// Removes an account, as a deleted account would disappear.
         /// </summary>
         /// <param name="userId">The account.</param>

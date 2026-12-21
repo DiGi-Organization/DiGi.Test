@@ -24,6 +24,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
             TableName.Setting,
             TableName.ServiceStop,
             TableName.OrphanedAccount,
+            TableName.Alarm,
         ];
 
         /// <summary>

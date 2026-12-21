@@ -1,4 +1,5 @@
 using DiGi.Core.Interfaces;
+using DiGi.Node.Classes;
 using DiGi.Node.WebAPI.Classes;
 using System;
 using System.IO;
@@ -71,7 +72,7 @@ namespace DiGi.Node.WebAPI.xUnit
         {
             string directory = TemporaryDirectory();
             File.WriteAllText(Path.Combine(directory, Constants.FileName.NodeConfiguration), "{ \"Enabled\": true, \"OperatorUserIds\": [3, 7], \"MinimumWindowsBuild\": 26100, \"MinimumVersion\": \"0.1.0\", \"NextMinimumVersion\": \"0.2.0\", \"NextMinimumVersionAt\": \"2027-01-15T00:00:00+00:00\", \"ProblemReportAddress\": \"problems@example.test\", \"ReleasesDirectory\": \"releases\" }");
-            File.WriteAllText(Path.Combine(directory, Constants.FileName.NodeAdminConfiguration), "{ \"Enabled\": true, \"Key\": \"test-key\" }");
+            File.WriteAllText(Path.Combine(directory, Constants.FileName.NodeAdminConfiguration), "{ \"Enabled\": true, \"Key\": \"test-key\", \"ReleaseKeys\": [ { \"KeyId\": \"release\", \"PublicKey\": \"AAAA\" } ] }");
 
             NodeConfiguration nodeConfiguration = Create.NodeConfiguration(directory);
             Assert.True(nodeConfiguration.Enabled);
@@ -86,6 +87,8 @@ namespace DiGi.Node.WebAPI.xUnit
             NodeAdminConfiguration nodeAdminConfiguration = Create.NodeAdminConfiguration(directory);
             Assert.True(nodeAdminConfiguration.Enabled);
             Assert.Equal("test-key", nodeAdminConfiguration.Key);
+            PackageKey packageKey = Assert.Single(nodeAdminConfiguration.ReleaseKeys ?? []);
+            Assert.Equal("release", packageKey.KeyId);
         }
 
         /// <summary>
@@ -95,7 +98,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public void Configuration_RoundTrip()
         {
             NodeConfiguration nodeConfiguration = new(true, [3, 7], "problems@example.test", 26100, "0.1.0", "0.2.0", new DateTimeOffset(2027, 1, 15, 0, 0, 0, TimeSpan.Zero), "releases");
-            NodeAdminConfiguration nodeAdminConfiguration = new(true, "test-key");
+            NodeAdminConfiguration nodeAdminConfiguration = new(true, "test-key", [new PackageKey("release", "AAAA")]);
 
             foreach (ISerializableObject serializableObject in new ISerializableObject[] { nodeConfiguration, nodeAdminConfiguration })
             {
@@ -115,6 +118,7 @@ namespace DiGi.Node.WebAPI.xUnit
             NodeAdminConfiguration nodeAdminConfiguration_Copy = new(nodeAdminConfiguration);
             Assert.True(nodeAdminConfiguration_Copy.Enabled);
             Assert.Equal("test-key", nodeAdminConfiguration_Copy.Key);
+            Assert.Equal("release", Assert.Single(nodeAdminConfiguration_Copy.ReleaseKeys ?? []).KeyId);
         }
 
         private static string TemporaryDirectory()

@@ -69,6 +69,16 @@ namespace DiGi.Node.WebAPI.xUnit
         public DiGi.Node.WebAPI.Classes.NodeSettingCache SettingCache => webApplication.Services.GetRequiredService<DiGi.Node.WebAPI.Classes.NodeSettingCache>();
 
         /// <summary>
+        /// Gets the settings of the running service, the same instance the routes read and raise their operator alarms through.
+        /// </summary>
+        public DiGi.Node.WebAPI.Classes.NodeServiceState ServiceState => webApplication.Services.GetRequiredService<DiGi.Node.WebAPI.Classes.NodeServiceState>();
+
+        /// <summary>
+        /// Gets the pairing counters of the host, the same instance the pairing routes count against.
+        /// </summary>
+        public DiGi.Node.WebAPI.Classes.NodePairingLimiter PairingLimiter => webApplication.Services.GetRequiredService<DiGi.Node.WebAPI.Classes.NodePairingLimiter>();
+
+        /// <summary>
         /// Gets the actions MVC found in the controllers of the host, each with its route.
         /// </summary>
         public IReadOnlyList<ActionDescriptor> ActionDescriptors => webApplication.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
