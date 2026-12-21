@@ -64,6 +64,11 @@ namespace DiGi.Node.WebAPI.xUnit
         public TestAccessTokenValidator AccessTokenValidator { get; }
 
         /// <summary>
+        /// Gets the settings for everybody that the host keeps in memory, the same instance the controllers renew after a change.
+        /// </summary>
+        public DiGi.Node.WebAPI.Classes.NodeSettingCache SettingCache => webApplication.Services.GetRequiredService<DiGi.Node.WebAPI.Classes.NodeSettingCache>();
+
+        /// <summary>
         /// Gets the actions MVC found in the controllers of the host, each with its route.
         /// </summary>
         public IReadOnlyList<ActionDescriptor> ActionDescriptors => webApplication.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
@@ -76,8 +81,9 @@ namespace DiGi.Node.WebAPI.xUnit
         /// <summary>
         /// Builds and starts the in-memory server: the services of Modify.InitializeAsync, the test database, the user directory and the controllers.
         /// </summary>
+        /// <param name="nodeAdminConfiguration">The key of the operator routes the host runs with, or null for the committed one, which denies every operator request.</param>
         /// <returns>A started <see cref="NodeWebAPIHost"/>.</returns>
-        public static async Task<NodeWebAPIHost> CreateAsync()
+        public static async Task<NodeWebAPIHost> CreateAsync(DiGi.Node.WebAPI.Classes.NodeAdminConfiguration? nodeAdminConfiguration = null)
         {
             string? directory_Extension = Path.GetDirectoryName(typeof(Modify).Assembly.Location);
 
@@ -107,6 +113,10 @@ namespace DiGi.Node.WebAPI.xUnit
             webApplicationBuilder.Services.AddSingleton(securityKeyManager);
             webApplicationBuilder.Services.AddSingleton(new TokenRevocationStore());
             webApplicationBuilder.Services.AddSingleton<DiGi.WebAPI.Interfaces.IAccessTokenValidator>(testAccessTokenValidator);
+            if (nodeAdminConfiguration is not null)
+            {
+                webApplicationBuilder.Services.AddSingleton(nodeAdminConfiguration);
+            }
 
             IMvcBuilder mvcBuilder = webApplicationBuilder.Services.AddControllers();
             _ = mvcBuilder.AddApplicationPart(typeof(Classes.NodeReleaseController).Assembly);

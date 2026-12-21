@@ -78,6 +78,11 @@ namespace DiGi.Node.WebAPI.xUnit
                 "POST node/user/jobs",
                 "POST node/user/jobs/{id}/cancel",
                 "POST node/user/jobs/{id}/rerun",
+                "GET node/user/events",
+                "GET node/user/events/summary",
+                "POST node/user/events/read",
+                "GET node/user/notifications/preferences",
+                "POST node/user/notifications/preferences",
             ];
             Assert.Empty(routes_Required.Except(routes.Select(x => $"{x.Method} {x.Route}")));
 
