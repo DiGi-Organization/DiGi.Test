@@ -86,7 +86,7 @@ namespace DiGi.User.PostgreSQL.xUnit
         }
 
         /// <summary>
-        /// Tests the storage of the AI models users connect: without the table the list is empty and every change answers not found; a cloud connection returns exactly the encrypted key it was given and notes the use; a key on an own computer and a cloud connection without one are refused by the database; a name is unique within an account without regard to case and free for another account; a used identifier is refused; a change of the name keeps the test result and the key, a change of the model or the key clears the result; an account has at most one default, and a failed change of it leaves the old one; another account matches nothing; ten concurrent additions do not pass the limit; and deleting the user deletes the connections.
+        /// Tests the storage of the AI models users connect: without the table the list is empty and every change answers not found; a cloud connection returns exactly the encrypted key it was given and notes the use; a key on an own computer and a cloud connection without one are refused by the database; a name is unique within an account without regard to case and free for another account; a used identifier is refused; a change of the name keeps the test result and the key, a change of the model or the key clears the result; a status write changes only what it is given and a key version that is not higher refuses the whole call; an account has at most one default, and a failed change of it leaves the old one; another account matches nothing; ten concurrent additions do not pass the limit; and deleting the user deletes the connections.
         /// <para>Runs against a throwaway database name that is dropped either side of the run. Requires a database: returns without asserting when User_PostgreSQL_Main.conf is absent or unreachable.</para>
         /// <para>Medium test: runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
         /// </summary>
@@ -181,6 +181,47 @@ namespace DiGi.User.PostgreSQL.xUnit
                 Assert.Null(userModel_Read.TestedAt);
                 Assert.Equal(userModelKey_New.Encrypted, (await userPostgreSQLConverter.UseUserModelKeyAsync(email, userModel.Id))?.Encrypted);
                 Assert.Equal(UserModelChange.NameTaken, await userPostgreSQLConverter.UpdateUserModelAsync(email, userModel.Id, "STUDIO", "claude-haiku-5-5", null, null));
+
+                // The status write changes only what it is given: the time of the last use leaves the result alone, a
+                // result leaves the time alone, and a newer key - unlike an update - leaves the result standing.
+                DateTimeOffset used = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
+                Assert.Equal(UserModelChange.Done, await userPostgreSQLConverter.SetUserModelStatusAsync(email, userModel.Id, null, used, null, null));
+                userModel_Read = await ReadAsync(userModel.Id);
+                Assert.Equal(used, userModel_Read.LastUsedAt);
+                Assert.Equal(UserModelTestResult.Undefined, userModel_Read.TestResult);
+                Assert.Null(userModel_Read.TestedAt);
+
+                Assert.Equal(UserModelChange.Done, await userPostgreSQLConverter.SetUserModelStatusAsync(email, userModel.Id, UserModelTestResult.Works, null, null, null));
+                userModel_Read = await ReadAsync(userModel.Id);
+                Assert.Equal(UserModelTestResult.Works, userModel_Read.TestResult);
+                Assert.NotNull(userModel_Read.TestedAt);
+                Assert.Equal(used, userModel_Read.LastUsedAt);
+
+                UserModelKey userModelKey_Status = new(System.Convert.ToBase64String(new byte[] { 1, 1 }), System.Convert.ToBase64String(new byte[] { 2 }), 4);
+                Assert.Equal(UserModelChange.Done, await userPostgreSQLConverter.SetUserModelStatusAsync(email, userModel.Id, null, null, userModelKey_Status, "new4"));
+                userModel_Read = await ReadAsync(userModel.Id);
+                Assert.Equal("new4", userModel_Read.KeyHint);
+                Assert.Equal(UserModelTestResult.Works, userModel_Read.TestResult);
+                Assert.NotNull(userModel_Read.TestedAt);
+
+                // A key version that is not higher refuses the whole call, test result and time included.
+                Assert.Equal(UserModelChange.KeyVersionNotHigher, await userPostgreSQLConverter.SetUserModelStatusAsync(email, userModel.Id, UserModelTestResult.KeyRefused, used.AddDays(1), userModelKey_Status, "evil"));
+                Assert.Equal(UserModelChange.KeyVersionNotHigher, await userPostgreSQLConverter.SetUserModelStatusAsync(email, userModel.Id, null, null, userModelKey_New, "old3"));
+                userModel_Read = await ReadAsync(userModel.Id);
+                Assert.Equal("new4", userModel_Read.KeyHint);
+                Assert.Equal(UserModelTestResult.Works, userModel_Read.TestResult);
+                Assert.Equal(used, userModel_Read.LastUsedAt);
+
+                // An empty status changes nothing and answers done; a key belongs to a cloud connection only.
+                Assert.Equal(UserModelChange.Done, await userPostgreSQLConverter.SetUserModelStatusAsync(email, userModel.Id, null, null, null, null));
+                Assert.Equal("new4", (await ReadAsync(userModel.Id)).KeyHint);
+                Assert.Equal(UserModelChange.KeyVersionNotHigher, await userPostgreSQLConverter.SetUserModelStatusAsync(email, userModel_Computer.Id, null, null, userModelKey_Status, "new4"));
+
+                Assert.Equal(UserModelChange.NotFound, await userPostgreSQLConverter.SetUserModelStatusAsync(email, Guid.NewGuid(), UserModelTestResult.Works, null, null, null));
+                Assert.Equal(UserModelChange.NotFound, await userPostgreSQLConverter.SetUserModelStatusAsync(email_Other, userModel.Id, UserModelTestResult.Works, null, null, null));
+                Assert.Equal(UserModelChange.Undefined, await userPostgreSQLConverter.SetUserModelStatusAsync(email, Guid.Empty, UserModelTestResult.Works, null, null, null));
+                Assert.Equal(UserModelChange.Undefined, await userPostgreSQLConverter.SetUserModelStatusAsync(email, userModel.Id, UserModelTestResult.Undefined, null, null, null));
+                Assert.Equal(4, (await userPostgreSQLConverter.UseUserModelKeyAsync(email, userModel.Id))?.Version);
 
                 // One default at most; a failed change leaves the old one.
                 Assert.True(await userPostgreSQLConverter.SetUserModelDefaultAsync(email, userModel.Id, true));

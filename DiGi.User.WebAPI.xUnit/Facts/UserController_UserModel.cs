@@ -13,7 +13,7 @@ namespace DiGi.User.WebAPI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests who may call the <c>user/models</c> routes and <c>user/assistantaccess</c>; no refusal reaches the database. Without a session and with a personal access token every route answers 401. With the header of an AI model every route but the list answers 403 <c>NotForModels</c>, also from a fresh session. A session that is not fresh - signed in too long ago, or before the time was recorded - gets 403 <c>SessionNotFresh</c> on the four routes that change a connection.
+        /// Tests who may call the <c>user/models</c> routes and <c>user/assistantaccess</c>; no refusal reaches the database. Without a session and with a personal access token every route answers 401. With the header of an AI model every route answers 403 <c>NotForModels</c>, the list included, also from a fresh session. A session that is not fresh - signed in too long ago, or before the time was recorded - gets 403 <c>SessionNotFresh</c> on the four routes that change a connection.
         /// </summary>
         [Fact]
         public async Task UserController_Models_WhoMayCall()
@@ -31,12 +31,11 @@ namespace DiGi.User.WebAPI.xUnit
             ];
             (HttpMethod HttpMethod, string Path, object? Body)[] requests_Session =
             [
-                (HttpMethod.Post, $"{path}/test", new { TestResult = 1 }),
+                (HttpMethod.Post, $"{path}/status", new { TestResult = 1 }),
                 (HttpMethod.Get, $"{path}/secret", null),
             ];
             (HttpMethod HttpMethod, string Path, object? Body)[] requests_Read =
             [
-                (HttpMethod.Get, "user/models", null),
                 (HttpMethod.Get, "user/assistantaccess", null),
             ];
             (HttpMethod HttpMethod, string Path, object? Body)[] requests = [.. requests_Fresh, .. requests_Session, .. requests_Read];
@@ -63,7 +62,7 @@ namespace DiGi.User.WebAPI.xUnit
 
             SetBearer(httpClient, userWebAPIHost.SecurityKeyManager.TokenString("xunit.models.who@example.com", DateTimeOffset.UtcNow)!);
             httpClient.DefaultRequestHeaders.Add(Constants.Session.SubjectHeaderName, "Assistant");
-            (HttpMethod HttpMethod, string Path, object? Body)[] requests_Subject = [.. requests_Fresh, .. requests_Session];
+            (HttpMethod HttpMethod, string Path, object? Body)[] requests_Subject = [.. requests_Fresh, .. requests_Session, (HttpMethod.Get, "user/models", null)];
             foreach ((HttpMethod httpMethod, string path_Request, object? body) in requests_Subject)
             {
                 await AssertForbiddenAsync(await SendAsync(httpMethod, path_Request, body), "NotForModels");
@@ -82,7 +81,7 @@ namespace DiGi.User.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Tests the values the <c>user/models</c> routes refuse with 400 before the database is reached: a missing or empty identifier, a blank, too long or multi-line name, a missing or too long model, an unknown kind, a cloud service without a name or a key or with a machine, an own computer without a machine or with a key or a service, every malformed part of an encrypted key, a hint that shows more than four characters, and an unknown test result.
+        /// Tests the values the <c>user/models</c> routes refuse with 400 before the database is reached: a missing or empty identifier, a blank, too long or multi-line name, a missing or too long model, an unknown kind, a cloud service without a name or a key or with a machine, an own computer without a machine or with a key or a service, every malformed part of an encrypted key, a hint that shows more than four characters, an unknown test result, and a status key missing its nonce. Every <c>POST</c> route of the group also refuses a body that is not JSON with 415.
         /// </summary>
         [Fact]
         public async Task UserController_Models_InvalidValues()
@@ -145,9 +144,15 @@ namespace DiGi.User.WebAPI.xUnit
                 Assert.True(httpResponseMessage_Update.StatusCode == HttpStatusCode.BadRequest, $"update {httpResponseMessage_Update.StatusCode}: {json}");
             }
 
-            foreach (object body in new object[] { new { }, new { TestResult = 0 }, new { TestResult = 6 } })
+            foreach (object body in new object[] { new { TestResult = 0 }, new { TestResult = 6 }, new { Key = new { Encrypted = encrypted, Version = 1, Hint = "x7Qa" } } })
             {
-                Assert.Equal(HttpStatusCode.BadRequest, (await SendModelAsync(httpClient, HttpMethod.Post, $"user/models/{id}/test", body)).StatusCode);
+                Assert.Equal(HttpStatusCode.BadRequest, (await SendModelAsync(httpClient, HttpMethod.Post, $"user/models/{id}/status", body)).StatusCode);
+            }
+
+            foreach (string path in new[] { "user/models", $"user/models/{id}/update", $"user/models/{id}/default", $"user/models/{id}/status" })
+            {
+                using HttpResponseMessage httpResponseMessage = await httpClient.PostAsync(path, new StringContent("hello", Encoding.UTF8, "text/plain"));
+                Assert.Equal(HttpStatusCode.UnsupportedMediaType, httpResponseMessage.StatusCode);
             }
 
             Assert.Equal(HttpStatusCode.BadRequest, (await SendModelAsync(httpClient, HttpMethod.Delete, "user/models", null)).StatusCode);
@@ -207,15 +212,15 @@ namespace DiGi.User.WebAPI.xUnit
                 Assert.Equal(1, userModelKey.Version);
             }
 
-            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/test", new { TestResult = (int)UserModelTestResult.Works }));
-            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/default", null));
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/status", new { TestResult = (int)UserModelTestResult.Works }));
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/default", new { }));
             userModel = Parse(await httpClient.GetStringAsync("user/models"));
             Assert.True(userModel.IsDefault);
             Assert.Equal(UserModelTestResult.Works, userModel.TestResult);
             Assert.NotNull(userModel.TestedAt);
             Assert.NotNull(userModel.LastUsedAt);
 
-            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/default?isdefault=false", null));
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/default?isdefault=false", new { }));
             Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/update", new { Name = "Renamed", Model = "claude-haiku-5-5", Key = new { Encrypted = encrypted, Nonce = nonce, Version = 2, Hint = "new1" } }));
             userModel = Parse(await httpClient.GetStringAsync("user/models"));
             Assert.False(userModel.IsDefault);
@@ -236,8 +241,8 @@ namespace DiGi.User.WebAPI.xUnit
             async Task AssertNotFoundAsync()
             {
                 Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(HttpMethod.Post, $"user/models/{id}/update", new { Name = "Mine", Model = "m" }));
-                Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(HttpMethod.Post, $"user/models/{id}/default", null));
-                Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(HttpMethod.Post, $"user/models/{id}/test", new { TestResult = 1 }));
+                Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(HttpMethod.Post, $"user/models/{id}/default", new { }));
+                Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(HttpMethod.Post, $"user/models/{id}/status", new { TestResult = 1 }));
                 Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(HttpMethod.Get, $"user/models/{id}/secret", null));
                 Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(HttpMethod.Delete, $"user/models?id={id}", null));
             }
@@ -256,6 +261,139 @@ namespace DiGi.User.WebAPI.xUnit
             static UserModel Parse(string json)
             {
                 return new UserModel(Assert.Single(JsonNode.Parse(json)!.AsArray()) as JsonObject);
+            }
+        }
+
+        /// <summary>
+        /// Tests the status route of a connection after a real sign-in: a status carrying only the time of the last use changes nothing but that time; one carrying only a test result stores it and the time it was made; one carrying a newer key replaces the key and its hint while the test result survives; a key whose version is not higher than the stored one is refused with 409 and changes nothing; an empty body changes nothing; and another account gets 404.
+        /// <para>Requires a database: returns without asserting when User_PostgreSQL_Main.conf is absent or unreachable.</para>
+        /// <para>Medium test: runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
+        /// </summary>
+        [MediumFact]
+        public async Task UserController_Models_Status()
+        {
+            await using UserWebAPITestUser? userWebAPITestUser = await UserWebAPITestUser.CreateAsync();
+            if (userWebAPITestUser is null)
+            {
+                return;
+            }
+
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+            HttpClient httpClient = userWebAPIHost.HttpClient;
+
+            string? tokenString = await LoginAsync(httpClient);
+            Assert.False(string.IsNullOrWhiteSpace(tokenString));
+            SetBearer(httpClient, tokenString!);
+
+            Guid id = Guid.NewGuid();
+            object body_Create = new { Id = id, Kind = 1, Name = "Status Claude", Provider = "Anthropic", Model = "claude-opus-5-5", Key = new { Encrypted = System.Convert.ToBase64String(new byte[40]), Nonce = System.Convert.ToBase64String(new byte[12]), Version = 1, Hint = "x7Qa" } };
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, "user/models", body_Create));
+
+            UserModel userModel = Parse(await httpClient.GetStringAsync("user/models"));
+            Assert.Equal(id, userModel.Id);
+
+            DateTimeOffset used = new(2026, 12, 21, 12, 0, 0, TimeSpan.Zero);
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/status", new { Used = used }));
+            userModel = Parse(await httpClient.GetStringAsync("user/models"));
+            Assert.Equal(used, userModel.LastUsedAt);
+            Assert.Equal(UserModelTestResult.Undefined, userModel.TestResult);
+            Assert.Null(userModel.TestedAt);
+
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/status", new { TestResult = (int)UserModelTestResult.Works }));
+            userModel = Parse(await httpClient.GetStringAsync("user/models"));
+            Assert.Equal(UserModelTestResult.Works, userModel.TestResult);
+            Assert.NotNull(userModel.TestedAt);
+            Assert.Equal(used, userModel.LastUsedAt);
+
+            string encrypted = System.Convert.ToBase64String([.. Guid.NewGuid().ToByteArray(), .. Guid.NewGuid().ToByteArray()]);
+            string nonce = System.Convert.ToBase64String(Guid.NewGuid().ToByteArray()[..Constants.UserModel.KeyNonceByteCount]);
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/status", new { Key = new { Encrypted = encrypted, Nonce = nonce, Version = 2, Hint = "new1" } }));
+            userModel = Parse(await httpClient.GetStringAsync("user/models"));
+            Assert.Equal("new1", userModel.KeyHint);
+            Assert.Equal(UserModelTestResult.Works, userModel.TestResult);
+            Assert.NotNull(userModel.TestedAt);
+
+            using (HttpResponseMessage httpResponseMessage_Secret = await httpClient.GetAsync($"user/models/{id}/secret"))
+            {
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Secret.StatusCode);
+                UserModelKey userModelKey = new(JsonNode.Parse(await httpResponseMessage_Secret.Content.ReadAsStringAsync()) as JsonObject);
+                Assert.Equal(encrypted, userModelKey.Encrypted);
+                Assert.Equal(2, userModelKey.Version);
+            }
+
+            await AssertKeyVersionRefusedAsync(id, encrypted, nonce, 2);
+            await AssertKeyVersionRefusedAsync(id, encrypted, nonce, 1);
+
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, $"user/models/{id}/status", new { }));
+            userModel = Parse(await httpClient.GetStringAsync("user/models"));
+            Assert.Equal("new1", userModel.KeyHint);
+            Assert.Equal(UserModelTestResult.Works, userModel.TestResult);
+
+            SetBearer(httpClient, userWebAPIHost.SecurityKeyManager.TokenString("xunit.models.status.other@example.com", DateTimeOffset.UtcNow)!);
+            Assert.Equal(HttpStatusCode.NotFound, await StatusAsync(HttpMethod.Post, $"user/models/{id}/status", new { TestResult = (int)UserModelTestResult.Works }));
+
+            async Task AssertKeyVersionRefusedAsync(Guid id_Connection, string encrypted_Key, string nonce_Key, int version)
+            {
+                using HttpResponseMessage httpResponseMessage = await SendModelAsync(httpClient, HttpMethod.Post, $"user/models/{id_Connection}/status", new { Key = new { Encrypted = encrypted_Key, Nonce = nonce_Key, Version = version, Hint = "new1" } });
+                Assert.Equal(HttpStatusCode.Conflict, httpResponseMessage.StatusCode);
+                Assert.Contains("KeyVersionNotHigher", await httpResponseMessage.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+
+                UserModel userModel = Parse(await httpClient.GetStringAsync("user/models"));
+                Assert.Equal("new1", userModel.KeyHint);
+                Assert.Equal(UserModelTestResult.Works, userModel.TestResult);
+            }
+
+            async Task<HttpStatusCode> StatusAsync(HttpMethod httpMethod, string path, object? body)
+            {
+                using HttpResponseMessage httpResponseMessage = await SendModelAsync(httpClient, httpMethod, path, body);
+                return httpResponseMessage.StatusCode;
+            }
+
+            static UserModel Parse(string json)
+            {
+                return new UserModel(Assert.Single(JsonNode.Parse(json)!.AsArray()) as JsonObject);
+            }
+        }
+
+        /// <summary>
+        /// Tests the limit on the number of connections an account may hold: ten added one by one all answer 200, an eleventh is refused with 409 <c>LimitReached</c>, and after the account's <c>assistant.maxOwnModels</c> setting is raised the eleventh is accepted.
+        /// <para>Requires a database: returns without asserting when User_PostgreSQL_Main.conf is absent or unreachable.</para>
+        /// <para>Medium test: runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
+        /// </summary>
+        [MediumFact]
+        public async Task UserController_Models_Limit()
+        {
+            await using UserWebAPITestUser? userWebAPITestUser = await UserWebAPITestUser.CreateAsync();
+            if (userWebAPITestUser is null)
+            {
+                return;
+            }
+
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+            HttpClient httpClient = userWebAPIHost.HttpClient;
+
+            string? tokenString = await LoginAsync(httpClient);
+            Assert.False(string.IsNullOrWhiteSpace(tokenString));
+            SetBearer(httpClient, tokenString!);
+
+            for (int index = 1; index <= 10; index++)
+            {
+                Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, "user/models", CloudBody($"Model {index}")));
+            }
+
+            using (HttpResponseMessage httpResponseMessage = await SendModelAsync(httpClient, HttpMethod.Post, "user/models", CloudBody("Model 11")))
+            {
+                Assert.Equal(HttpStatusCode.Conflict, httpResponseMessage.StatusCode);
+                Assert.Contains("LimitReached", await httpResponseMessage.Content.ReadAsStringAsync(), StringComparison.Ordinal);
+            }
+
+            Assert.Equal(AssistantSettingChange.Done, await userWebAPITestUser.UserPostgreSQLConverter.SetAssistantSettingAsync(Constants.AssistantSetting.MaxOwnModels, AssistantSettingSource.Account, UserWebAPITestUser.Email, 15, "xunit"));
+            Assert.Equal(HttpStatusCode.OK, await StatusAsync(HttpMethod.Post, "user/models", CloudBody("Model 11")));
+
+            async Task<HttpStatusCode> StatusAsync(HttpMethod httpMethod, string path, object? body)
+            {
+                using HttpResponseMessage httpResponseMessage = await SendModelAsync(httpClient, httpMethod, path, body);
+                return httpResponseMessage.StatusCode;
             }
         }
 
