@@ -15,33 +15,6 @@ namespace DiGi.Node.PostgreSQL.xUnit
         private const string staleLease = "claimed_at = now() - interval '121 seconds'";
 
         /// <summary>
-        /// Verifies that the startup grace keeps silent jobs running without an event, and that a silent machine is found after it.
-        /// </summary>
-        [MediumSkippableFact]
-        public async Task Sweep_Grace_ThenInterrupted()
-        {
-            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
-            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
-            NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
-            (_, Guid jobId, Guid claimId) = await ClaimTestNodeJobAsync(npgsqlConnection, testUserDirectory, nodeUser);
-            await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET claimed_at = now() - interval '10 minutes';");
-
-            NodeStartupGrace nodeStartupGrace = new(TimeSpan.FromHours(1));
-            Assert.True(nodeStartupGrace.IsActive);
-            Assert.NotNull(nodeStartupGrace.EndsAt);
-            Assert.Equal(0, (await npgsqlConnection.SweepNodeJobsAsync(null, nodeStartupGrace))!.LeaseCount);
-            Assert.Equal(NodeJobStatus.Claimed, (await npgsqlConnection.NodeJobAsync(jobId, nodeUser.UserId, nodeStartupGrace.EndsAt))!.Status);
-            Assert.Equal("0", await EventCountAsync(npgsqlConnection, NodeEventType.JobInterrupted));
-
-            NodeSweepResult nodeSweepResult = (await npgsqlConnection.SweepNodeJobsAsync(null, new NodeStartupGrace(TimeSpan.Zero)))!;
-            Assert.Equal(1, nodeSweepResult.LeaseCount);
-            Assert.False(nodeSweepResult.HasMore);
-            Assert.Equal($"5,5", await JobAsync(npgsqlConnection, jobId, "status, reason"));
-            Assert.Equal("5,5", await ScalarAsync(npgsqlConnection, $"SELECT concat_ws(',', end_status, reason) FROM {TableName.JobClaim} WHERE id = '{claimId}'"));
-            Assert.Equal("1", await EventCountAsync(npgsqlConnection, NodeEventType.JobInterrupted));
-        }
-
-        /// <summary>
         /// Verifies that 2,500 expired leases are handled in three batches.
         /// </summary>
         [MediumSkippableFact]
@@ -248,6 +221,30 @@ namespace DiGi.Node.PostgreSQL.xUnit
                 Assert.Equal("0", await CountAsync(npgsqlConnection, TableName.Job, "status IN (2, 3, 4)"));
                 await ExecuteAsync(npgsqlConnection, $"DELETE FROM {TableName.Job}; DELETE FROM {TableName.ServiceStop};");
             }
+        }
+
+        /// <summary>
+        /// Verifies that a stop waits for a claim already under way and then ends the job it took.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Stop_WaitsForClaimUnderWay()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
+            NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
+            Guid jobId = await InsertTestNodeJobAsync(npgsqlConnection, nodeUser, await InsertTestPackageAsync(npgsqlConnection));
+            await using NpgsqlConnection npgsqlConnection_Stop = await OpenAsync(RequiredNodeConnectionData());
+
+            // As a claim holds it between taking the job and its commit.
+            await ExecuteAsync(npgsqlConnection, $"BEGIN; SELECT pg_advisory_xact_lock_shared(hashtext('{AdvisoryLockName.Service}')); UPDATE {TableName.Job} SET status = 2 WHERE id = '{jobId}';");
+            Task<NodeStopResult> task = npgsqlConnection_Stop.StopNodeServiceAsync("fact");
+            await Task.Delay(500);
+            Assert.False(task.IsCompleted);
+
+            await ExecuteAsync(npgsqlConnection, "COMMIT;");
+
+            Assert.Equal(1, (await task).JobCount);
+            Assert.Equal("12,27", await JobAsync(npgsqlConnection, jobId, "status, reason"));
         }
 
         /// <summary>

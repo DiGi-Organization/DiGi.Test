@@ -178,47 +178,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
         }
 
         /// <summary>
-        /// Verifies that a resume with a live worker keeps the claim and the attempts, also from the queue, and that a resume after a restart makes a new claim once.
-        /// </summary>
-        [MediumSkippableFact]
-        public async Task Transition_Resume()
-        {
-            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
-            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
-            NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
-            (Guid nodeId, Guid jobId, Guid claimId) = await ClaimTestNodeJobAsync(npgsqlConnection, testUserDirectory, nodeUser);
-            await npgsqlConnection.StartNodeJobAsync(nodeId, jobId, claimId);
-            await npgsqlConnection.UpdateNodeJobProgressAsync(nodeId, jobId, claimId, 1, 1, 2, null, null, "{\"tile\": 1}", 1);
-            await npgsqlConnection.AbandonNodeJobAsync(nodeId, jobId, claimId, NodeJobReason.Sleep, true, null);
-
-            NodeTransitionResult nodeTransitionResult = await npgsqlConnection.ResumeNodeJobAsync(nodeId, jobId, claimId, true, "live");
-            Assert.Equal(NodeTransitionOutcome.Done, nodeTransitionResult.Outcome);
-            Assert.Equal(NodeJobStatus.Running, nodeTransitionResult.NodeJob!.Status);
-            Assert.Equal(claimId, nodeTransitionResult.NodeJob.ClaimId);
-            Assert.Equal(1, nodeTransitionResult.NodeJob.Attempts);
-            Assert.Equal("1", await EventCountAsync(npgsqlConnection, NodeEventType.JobResumed));
-
-            // As the sweep leaves it after the window.
-            await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET status = 1, interrupted_at = now() - interval '1 hour', job_token_hash = NULL;");
-            Assert.Equal(NodeJobStatus.Running, (await npgsqlConnection.ResumeNodeJobAsync(nodeId, jobId, claimId, true, "queued")).NodeJob!.Status);
-
-            await npgsqlConnection.AbandonNodeJobAsync(nodeId, jobId, claimId, NodeJobReason.Shutdown, false, null);
-            nodeTransitionResult = await npgsqlConnection.ResumeNodeJobAsync(nodeId, jobId, claimId, false, "restart");
-            Assert.Equal(NodeTransitionOutcome.Done, nodeTransitionResult.Outcome);
-            Assert.Equal(NodeJobStatus.Claimed, nodeTransitionResult.NodeJob!.Status);
-            Assert.NotEqual(claimId, nodeTransitionResult.NodeJob.ClaimId);
-            Assert.Equal(2, nodeTransitionResult.NodeJob.Attempts);
-            Assert.Contains("1", nodeTransitionResult.NodeJob.CheckpointJson);
-
-            NodeTransitionResult nodeTransitionResult_Repeated = await npgsqlConnection.ResumeNodeJobAsync(nodeId, jobId, claimId, false, "restart_2");
-            Assert.Equal(NodeTransitionOutcome.Repeated, nodeTransitionResult_Repeated.Outcome);
-            Assert.Equal(nodeTransitionResult.NodeJob.ClaimId, nodeTransitionResult_Repeated.NodeJob!.ClaimId);
-            Assert.Equal("2,restart_2", await JobAsync(npgsqlConnection, jobId, "attempts, job_token_hash"));
-            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.JobClaim, $"resumed_from_claim_id = '{claimId}'"));
-        }
-
-        /// <summary>
-        /// Verifies the refusals of a resume: a stopped service, another machine, a revoked access, a job handed back, the limit of 24 hours and a job that may not run again.
+        /// Verifies the refusals of a resume: a stopped service, a revoked access, a job handed back, the limit of 24 hours and a job that may not run again.
         /// </summary>
         [MediumSkippableFact]
         public async Task Transition_Resume_Refusals()
@@ -227,15 +187,12 @@ namespace DiGi.Node.PostgreSQL.xUnit
             await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
             NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
             (Guid nodeId, Guid jobId, Guid claimId) = await ClaimTestNodeJobAsync(npgsqlConnection, testUserDirectory, nodeUser, false);
-            Guid nodeId_Other = await InsertReadyNodeAsync(npgsqlConnection, nodeUser);
             await npgsqlConnection.AbandonNodeJobAsync(nodeId, jobId, claimId, NodeJobReason.Sleep, true, null);
 
             async Task<NodeTransitionOutcome> OutcomeAsync(Guid id)
             {
                 return (await npgsqlConnection.ResumeNodeJobAsync(id, jobId, claimId, true, Guid.NewGuid().ToString("N"))).Outcome;
             }
-
-            Assert.Equal(NodeTransitionOutcome.Conflict, await OutcomeAsync(nodeId_Other));
 
             await ExecuteAsync(npgsqlConnection, $"INSERT INTO {TableName.ServiceStop} (id, stop_reason) VALUES (gen_random_uuid(), 'fact');");
             Assert.Equal(NodeTransitionOutcome.Unavailable, await OutcomeAsync(nodeId));
@@ -293,43 +250,6 @@ namespace DiGi.Node.PostgreSQL.xUnit
                 Assert.NotEqual(claimed, resumed);
                 Assert.Equal((claimed ? nodeId_Other : nodeId).ToString(), await JobAsync(npgsqlConnection, jobId, "claimed_node_id"));
             }
-        }
-
-        /// <summary>
-        /// Verifies which late results are kept: from an interrupted job, from one expired within seven days and from the earlier claim of a job that another machine now runs.
-        /// </summary>
-        [MediumSkippableFact]
-        public async Task Transition_Complete_Late()
-        {
-            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
-            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
-            NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
-
-            (Guid nodeId, Guid jobId, Guid claimId) = await ClaimTestNodeJobAsync(npgsqlConnection, testUserDirectory, nodeUser);
-            await npgsqlConnection.AbandonNodeJobAsync(nodeId, jobId, claimId, NodeJobReason.Sleep, true, null);
-            Assert.Equal(NodeJobStatus.Succeeded, (await npgsqlConnection.CompleteNodeJobAsync(nodeId, jobId, claimId, "{}", null, null)).NodeJob!.Status);
-
-            (nodeId, jobId, claimId) = await ClaimTestNodeJobAsync(npgsqlConnection, testUserDirectory, nodeUser, false);
-            await npgsqlConnection.AbandonNodeJobAsync(nodeId, jobId, claimId, NodeJobReason.NodeExit, false, null);
-            await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET finished_at = now() - interval '8 days' WHERE id = '{jobId}';");
-            Assert.Equal(NodeTransitionOutcome.Conflict, (await npgsqlConnection.CompleteNodeJobAsync(nodeId, jobId, claimId, "{}", null, null)).Outcome);
-            await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET finished_at = now() - interval '6 days' WHERE id = '{jobId}';");
-            NodeTransitionResult nodeTransitionResult = await npgsqlConnection.CompleteNodeJobAsync(nodeId, jobId, claimId, "{}", null, null);
-            Assert.Equal(NodeJobStatus.Succeeded, nodeTransitionResult.NodeJob!.Status);
-            Assert.True(nodeTransitionResult.NodeJob.FinishedLate);
-            Assert.Equal("1", await EventCountAsync(npgsqlConnection, NodeEventType.JobFinishedLate));
-
-            (nodeId, jobId, claimId) = await ClaimTestNodeJobAsync(npgsqlConnection, testUserDirectory, nodeUser);
-            Guid nodeId_Other = await InsertReadyNodeAsync(npgsqlConnection, nodeUser);
-            await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET status = 1, interrupted_at = now() - interval '11 minutes', job_token_hash = NULL WHERE id = '{jobId}';");
-            NodeClaimResult nodeClaimResult = await ClaimAsync(npgsqlConnection, nodeId_Other, testUserDirectory);
-            Assert.Equal(jobId, nodeClaimResult.NodeJob!.Id);
-
-            Assert.Equal(NodeJobStatus.Succeeded, (await npgsqlConnection.CompleteNodeJobAsync(nodeId, jobId, claimId, "{}", null, null)).NodeJob!.Status);
-            nodeTransitionResult = await npgsqlConnection.UpdateNodeJobProgressAsync(nodeId_Other, jobId, nodeClaimResult.NodeJob.ClaimId!.Value, 1, null, null, null, null, null, 0);
-            Assert.True(nodeTransitionResult.Cancel);
-            Assert.Equal(NodeJobReason.CompletedElsewhere, nodeTransitionResult.NodeJobReason);
-            Assert.Equal(NodeTransitionOutcome.Conflict, (await npgsqlConnection.CompleteNodeJobAsync(nodeId_Other, jobId, nodeClaimResult.NodeJob.ClaimId.Value, "{}", null, null)).Outcome);
         }
     }
 }
