@@ -28,7 +28,7 @@ namespace DiGi.Node.xUnit
         {
             HashSet<Type> types = [.. ContractTypes.Cast<object[]>().Select(x => (Type)x[0])];
 
-            Assert.Superset(new HashSet<Type> { typeof(Classes.Node), typeof(NodeJob), typeof(PackageManifest), typeof(NodeTaskResult), typeof(NodeSpecification), typeof(CpuSpecification), typeof(GpuSpecification), typeof(BenchmarkSpecification), typeof(PackageRequirements), typeof(NodeFitResult), typeof(NodeSettingDefinition), typeof(NodeSettingResult), typeof(NodeJobMeasures) }, types);
+            Assert.Superset(new HashSet<Type> { typeof(Classes.Node), typeof(NodeJob), typeof(PackageManifest), typeof(NodeTaskResult), typeof(NodeSpecification), typeof(CpuSpecification), typeof(GpuSpecification), typeof(BenchmarkSpecification), typeof(PackageRequirements), typeof(NodeFitResult), typeof(NodeSettingDefinition), typeof(NodeSettingResult), typeof(NodeJobMeasures), typeof(NodeUser) }, types);
         }
 
         /// <summary>

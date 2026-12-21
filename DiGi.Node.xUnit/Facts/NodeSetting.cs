@@ -1,5 +1,6 @@
 using DiGi.Node.Classes;
 using DiGi.Node.Enums;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -79,6 +80,65 @@ namespace DiGi.Node.xUnit
             Assert.Null(Query.NodeSettingResult("jobs.unknown", 1, 1, 1));
             Assert.Null(Query.NodeSettingResult("JOBS.MAXACTIVE", 1, 1, 1));
             Assert.Null(Query.NodeSettingResult((string?)null, 1, 1, 1));
+        }
+
+        /// <summary>
+        /// Verifies which stored value of a level counts: the new one from its start on, the one before until then, and none where the level had or has none.
+        /// </summary>
+        /// <param name="value">The stored value, or null for a reset.</param>
+        /// <param name="previousValue">The value before the change, or null when there was none.</param>
+        /// <param name="seconds">The start of the change in seconds from the time of reading.</param>
+        /// <param name="expected">The value that counts.</param>
+        [Theory]
+        [InlineData(30, 90, -1, 30)]
+        [InlineData(30, 90, 0, 30)]
+        [InlineData(30, 90, 1, 90)]
+        [InlineData(null, 90, -1, null)]
+        [InlineData(null, 90, 1, 90)]
+        [InlineData(30, null, 1, null)]
+        public void NodeSettingValue_Cases(int? value, int? previousValue, int seconds, int? expected)
+        {
+            DateTimeOffset now = new(2026, 12, 21, 10, 0, 0, TimeSpan.Zero);
+
+            Assert.Equal(expected, Query.NodeSettingValue(value, previousValue, now.AddSeconds(seconds), now));
+        }
+
+        /// <summary>
+        /// Verifies the two pairs of settings that depend on each other: equal values are allowed, one above the other is named with it, and a missing value is the default.
+        /// </summary>
+        /// <param name="key">The key of the first value.</param>
+        /// <param name="value">The first value.</param>
+        /// <param name="key_Other">The key of the second value, or null when there is only one.</param>
+        /// <param name="value_Other">The second value.</param>
+        /// <param name="expected">The keys of the broken pair separated by a space, or null when none is broken.</param>
+        [Theory]
+        [InlineData("retention.outputDays", 90, "retention.jobDays", 90, null)]
+        [InlineData("retention.outputDays", 91, "retention.jobDays", 90, "retention.outputDays retention.jobDays")]
+        [InlineData("retention.outputDays", 91, null, 0, "retention.outputDays retention.jobDays")]
+        [InlineData("retention.jobDays", 30, null, 0, "retention.outputDays retention.jobDays")]
+        [InlineData("workflows.maxRunning", 6, "jobs.maxActive", 5, "workflows.maxRunning jobs.maxActive")]
+        [InlineData("jobs.maxActive", 4, null, 0, "workflows.maxRunning jobs.maxActive")]
+        [InlineData("jobs.maxActive", 5, null, 0, null)]
+        [InlineData("jobs.maxPerHour", 1, null, 0, null)]
+        public void NodeSettingConflict_Pairs(string key, int value, string? key_Other, int value_Other, string? expected)
+        {
+            Dictionary<string, long> values = new() { [key] = value };
+            if (key_Other is not null)
+            {
+                values[key_Other] = value_Other;
+            }
+
+            Assert.Equal(expected?.Split(' '), Query.NodeSettingConflict(values));
+        }
+
+        /// <summary>
+        /// Verifies that no values break no pair and that the defaults of the design break none.
+        /// </summary>
+        [Fact]
+        public void NodeSettingConflict_Defaults()
+        {
+            Assert.Null(Query.NodeSettingConflict(null));
+            Assert.Null(Query.NodeSettingConflict(new Dictionary<string, long>()));
         }
     }
 }

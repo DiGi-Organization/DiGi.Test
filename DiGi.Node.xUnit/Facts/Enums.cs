@@ -31,6 +31,11 @@ namespace DiGi.Node.xUnit
         [InlineData(typeof(PackageKind), "Undefined Step Task Library Tool")]
         [InlineData(typeof(ScriptLanguage), "Undefined CSharp")]
         [InlineData(typeof(NodeLogLevel), "Undefined Debug Information Warning Error")]
+        [InlineData(typeof(NodeEventType), "Undefined NodePaired NodeRemoved JobCreated JobStarted JobInterrupted JobResumed JobMoved JobHandedBack JobSucceeded JobFailed JobCanceled JobExpired JobFinishedLate JobResultUnused JobDeletionUpcoming SettingChanged RetentionShortened")]
+        [InlineData(typeof(NodeEventSeverity), "Undefined Info Notice Warning Decision Security")]
+        [InlineData(typeof(NodeEventActor), "Undefined User Assistant AccessToken NodeOwner Member Node System")]
+        [InlineData(typeof(NodeJobCreator), "Undefined User Assistant AccessToken")]
+        [InlineData(typeof(NodePackageCreator), "Undefined Pipeline User Assistant")]
         public void Enums_Pinned(Type type, string expected)
         {
             List<string> expected_Temp = [];
