@@ -27,6 +27,16 @@ namespace DiGi.Node.PostgreSQL.xUnit
                 return null;
             }
 
+            // The facts delete rows, so a test conf that names the host's database is refused here as well as by its own fact.
+            string? directory_Workspace = Directory.GetParent(directory_UserFiles)?.Parent?.FullName;
+            Assert.False(string.IsNullOrWhiteSpace(directory_Workspace), "The workspace folder could not be resolved.");
+
+            string path_Host = Path.Combine(directory_Workspace!, "DiGi.Node", "user files", "Node_PostgreSQL_Main.conf");
+            if (TryReadEndpoint(path_Host, out string? host_Host, out int port_Host, out string? database_Host) && TryReadEndpoint(path, out string? host, out int port, out string? database))
+            {
+                Assert.False(string.Equals(host, host_Host, StringComparison.OrdinalIgnoreCase) && port == port_Host && string.Equals(database, database_Host, StringComparison.OrdinalIgnoreCase), "Node_PostgreSQL_Test.conf names the database of Node_PostgreSQL_Main.conf; no fact runs on it.");
+            }
+
             return DiGi.PostgreSQL.Create.ConnectionData(DiGi.PostgreSQL.Create.PostgreSQLConfigurationFile(path));
         }
 
@@ -61,7 +71,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
         {
             await using NpgsqlCommand npgsqlCommand = new(commandText, npgsqlConnection);
             object? result = await npgsqlCommand.ExecuteScalarAsync();
-            return result is null ? null : Convert.ToString(result, System.Globalization.CultureInfo.InvariantCulture);
+            return result is null ? null : System.Convert.ToString(result, System.Globalization.CultureInfo.InvariantCulture);
         }
 
         /// <summary>
