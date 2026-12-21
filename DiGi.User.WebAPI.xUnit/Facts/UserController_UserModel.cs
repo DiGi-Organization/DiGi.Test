@@ -52,7 +52,7 @@ namespace DiGi.User.WebAPI.xUnit
                 Assert.Equal(HttpStatusCode.Unauthorized, (await SendAsync(httpMethod, path_Request, body)).StatusCode);
             }
 
-            foreach (DateTimeOffset? authenticatedAt in new DateTimeOffset?[] { null, DateTimeOffset.UtcNow.AddMinutes(-Constants.Session.FreshMinutes - 1) })
+            foreach (DateTimeOffset? authenticatedAt in new DateTimeOffset?[] { null, DateTimeOffset.UtcNow.AddMinutes(-DiGi.WebAPI.Constants.Session.FreshMinutes - 1) })
             {
                 SetBearer(httpClient, userWebAPIHost.SecurityKeyManager.TokenString("xunit.models.who@example.com", authenticatedAt)!);
                 foreach ((HttpMethod httpMethod, string path_Request, object? body) in requests_Fresh)
