@@ -81,6 +81,51 @@ namespace DiGi.User.WebAPI.xUnit
         }
 
         /// <summary>
+        /// Tests the relay step of the address rule (DiGi-Organization/DiGi.User.WebAPI.UI#18): <c>X-DiGi-Client-IP</c>
+        /// is read only when the address the first step resolved is a trusted relay - straight from the connection,
+        /// or as the <c>CF-Connecting-IP</c> of a trusted proxy, which is how a relay behind Cloudflare arrives. It is
+        /// ignored from anyone else, by default, when it names no address, and from a trusted proxy that is also
+        /// listed as a relay, since every public request arrives from that proxy.
+        /// </summary>
+        [Fact]
+        public void SignInAttemptLimiter_ClientAddress_Relay()
+        {
+            // A relay that reaches the service directly.
+            DefaultHttpContext defaultHttpContext_Direct = new();
+            defaultHttpContext_Direct.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.20");
+            defaultHttpContext_Direct.Request.Headers["X-DiGi-Client-IP"] = "198.51.100.9";
+
+            Assert.Equal("192.0.2.20", new SignInAttemptLimiter().ClientAddress(defaultHttpContext_Direct));
+            Assert.Equal("198.51.100.9", new SignInAttemptLimiter(trustedRelays: ["192.0.2.20"]).ClientAddress(defaultHttpContext_Direct));
+            Assert.Equal("192.0.2.20", new SignInAttemptLimiter(trustedRelays: ["192.0.2.21"]).ClientAddress(defaultHttpContext_Direct));
+
+            // A header that does not name an address is ignored even from a trusted relay.
+            defaultHttpContext_Direct.Request.Headers["X-DiGi-Client-IP"] = "not-an-address";
+            Assert.Equal("192.0.2.20", new SignInAttemptLimiter(trustedRelays: ["192.0.2.20"]).ClientAddress(defaultHttpContext_Direct));
+
+            // A relay behind Cloudflare: the reverse proxy is the peer, Cloudflare's CF-Connecting-IP names the
+            // relay, and the relay's own header names the browser.
+            DefaultHttpContext defaultHttpContext_Proxied = new();
+            defaultHttpContext_Proxied.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.1");
+            defaultHttpContext_Proxied.Request.Headers["CF-Connecting-IP"] = "203.0.113.50";
+            defaultHttpContext_Proxied.Request.Headers["X-DiGi-Client-IP"] = "198.51.100.9";
+
+            Assert.Equal("198.51.100.9", new SignInAttemptLimiter(["192.0.2.1"], trustedRelays: ["203.0.113.50"]).ClientAddress(defaultHttpContext_Proxied));
+
+            // A caller that is not the relay sends the same header through the proxy: counted where Cloudflare saw it.
+            defaultHttpContext_Proxied.Request.Headers["CF-Connecting-IP"] = "203.0.113.66";
+            Assert.Equal("203.0.113.66", new SignInAttemptLimiter(["192.0.2.1"], trustedRelays: ["203.0.113.50"]).ClientAddress(defaultHttpContext_Proxied));
+
+            // Without the proxy trusted, the first step resolves the proxy itself; listing the proxy as a relay
+            // would trust every public caller's header, so a trusted proxy is never taken as a relay.
+            DefaultHttpContext defaultHttpContext_Proxy = new();
+            defaultHttpContext_Proxy.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.1");
+            defaultHttpContext_Proxy.Request.Headers["X-DiGi-Client-IP"] = "198.51.100.9";
+
+            Assert.Equal("192.0.2.1", new SignInAttemptLimiter(["192.0.2.1"], trustedRelays: ["192.0.2.1"]).ClientAddress(defaultHttpContext_Proxy));
+        }
+
+        /// <summary>
         /// A clock the fact controls, so a fifteen minute window can be waited out without waiting.
         /// </summary>
         private sealed class TestTimeProvider : TimeProvider

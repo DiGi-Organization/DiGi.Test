@@ -38,15 +38,21 @@ namespace DiGi.User.WebAPI.UI.xUnit
             public List<(HttpMethod Method, Uri? RequestUri, string? Authorization, string? Body)> Requests { get; } = [];
 
             /// <summary>
-            /// Gets the <c>CF-Connecting-IP</c> of every request received, in order; null for a request without one.
+            /// Gets the <c>X-DiGi-Client-IP</c> of every request received, in order; null for a request without one.
             /// </summary>
             public List<string?> ClientAddresses { get; } = [];
+
+            /// <summary>
+            /// Gets the <c>CF-Connecting-IP</c> of every request received, in order; null for a request without one. The relay must never send it: Cloudflare refuses such a request (DiGi-Organization/DiGi.User.WebAPI.UI#18).
+            /// </summary>
+            public List<string?> CloudflareAddresses { get; } = [];
 
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 string? body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
                 Requests.Add((request.Method, request.RequestUri, request.Headers.Authorization?.ToString(), body));
-                ClientAddresses.Add(request.Headers.TryGetValues("CF-Connecting-IP", out IEnumerable<string>? values) ? string.Join(", ", values) : null);
+                ClientAddresses.Add(request.Headers.TryGetValues("X-DiGi-Client-IP", out IEnumerable<string>? values) ? string.Join(", ", values) : null);
+                CloudflareAddresses.Add(request.Headers.TryGetValues("CF-Connecting-IP", out IEnumerable<string>? values_Cloudflare) ? string.Join(", ", values_Cloudflare) : null);
                 return respond(request, body);
             }
         }

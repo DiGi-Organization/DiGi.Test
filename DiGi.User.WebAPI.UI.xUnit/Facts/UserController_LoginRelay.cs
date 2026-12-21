@@ -9,7 +9,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests what the relay sends as the client's address (DiGi-Organization/DiGi.User.WebAPI#6): the address of the browser whose connection it accepted, so the service counts per client and not per web server; an address the browser itself put in <c>CF-Connecting-IP</c> is replaced rather than kept or appended to, so a forged value stops here; and the first entry of <c>X-Forwarded-For</c> - what our proxy recorded for the browser - is sent when there is one. Two users behind the same relay each pass on the address of their own browser.
+        /// Tests what the relay sends as the client's address (DiGi-Organization/DiGi.User.WebAPI#6, DiGi-Organization/DiGi.User.WebAPI.UI#18): it travels in <c>X-DiGi-Client-IP</c> and never in <c>CF-Connecting-IP</c>, which Cloudflare refuses on a request that already carries it. The address is the <c>CF-Connecting-IP</c> the relay's host received - set by Cloudflare - or the connection's address without one, so the service counts per client and not per web server. <c>X-Forwarded-For</c> is ignored, since Cloudflare appends to a value the browser sent, and a browser's own <c>X-DiGi-Client-IP</c> is replaced, not passed on. Two users behind the same relay each pass on the address of their own browser.
         /// </summary>
         [Fact]
         public async Task UserController_Login_ClientAddress()
@@ -21,29 +21,49 @@ namespace DiGi.User.WebAPI.UI.xUnit
             IActionResult actionResult = await UserController_Stub(userServiceStub, defaultHttpContext).LoginAsync(new UserLoginParameter { Email = "anna@example.test", Password = "secret" });
             Assert.Equal(200, StatusCode(actionResult));
             Assert.Equal("203.0.113.7", Assert.Single(userServiceStub.ClientAddresses));
+            Assert.Null(Assert.Single(userServiceStub.CloudflareAddresses));
 
-            // A value the browser sent in CF-Connecting-IP is replaced with the address of the connection the
-            // relay accepted, never kept and never appended to.
-            UserServiceStub userServiceStub_Forged = new((request, body) => UserServiceJson(HttpStatusCode.OK, "{\"Token\":\"T\"}"));
-            DefaultHttpContext defaultHttpContext_Forged = HttpContext_User(null);
-            defaultHttpContext_Forged.Connection.RemoteIpAddress = IPAddress.Parse("203.0.113.7");
-            defaultHttpContext_Forged.Request.Headers["CF-Connecting-IP"] = "198.51.100.9";
-
-            Assert.Equal(200, StatusCode(await UserController_Stub(userServiceStub_Forged, defaultHttpContext_Forged).LoginAsync(new UserLoginParameter { Email = "anna@example.test", Password = "secret" })));
-            Assert.Equal("203.0.113.7", Assert.Single(userServiceStub_Forged.ClientAddresses));
-
-            // What our proxy recorded for the browser - the first entry of X-Forwarded-For - is what travels on,
-            // so two users behind the same relay are counted apart rather than together.
+            // Behind Cloudflare the connection is the reverse proxy's, and the CF-Connecting-IP received names the
+            // browser. A forged X-Forwarded-For and a browser's own X-DiGi-Client-IP change nothing, and the
+            // CF-Connecting-IP is never sent on.
             foreach (string address in new string[] { "198.51.100.9", "198.51.100.10" })
             {
-                UserServiceStub userServiceStub_Forwarded = new((request, body) => UserServiceJson(HttpStatusCode.OK, "{\"Token\":\"T\"}"));
-                DefaultHttpContext defaultHttpContext_Forwarded = HttpContext_User(null);
-                defaultHttpContext_Forwarded.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.10");
-                defaultHttpContext_Forwarded.Request.Headers["X-Forwarded-For"] = $"{address}, 192.0.2.10";
+                UserServiceStub userServiceStub_Proxied = new((request, body) => UserServiceJson(HttpStatusCode.OK, "{\"Token\":\"T\"}"));
+                DefaultHttpContext defaultHttpContext_Proxied = HttpContext_User(null);
+                defaultHttpContext_Proxied.Connection.RemoteIpAddress = IPAddress.Parse("192.0.2.10");
+                defaultHttpContext_Proxied.Request.Headers["CF-Connecting-IP"] = address;
+                defaultHttpContext_Proxied.Request.Headers["X-Forwarded-For"] = "192.0.2.99, 172.70.0.1";
+                defaultHttpContext_Proxied.Request.Headers["X-DiGi-Client-IP"] = "192.0.2.98";
 
-                Assert.Equal(200, StatusCode(await UserController_Stub(userServiceStub_Forwarded, defaultHttpContext_Forwarded).LoginAsync(new UserLoginParameter { Email = $"{address}@example.test", Password = "secret" })));
-                Assert.Equal(address, Assert.Single(userServiceStub_Forwarded.ClientAddresses));
+                Assert.Equal(200, StatusCode(await UserController_Stub(userServiceStub_Proxied, defaultHttpContext_Proxied).LoginAsync(new UserLoginParameter { Email = $"{address}@example.test", Password = "secret" })));
+                Assert.Equal(address, Assert.Single(userServiceStub_Proxied.ClientAddresses));
+                Assert.Null(Assert.Single(userServiceStub_Proxied.CloudflareAddresses));
             }
+
+            // A CF-Connecting-IP that names no address falls back to the connection.
+            UserServiceStub userServiceStub_Invalid = new((request, body) => UserServiceJson(HttpStatusCode.OK, "{\"Token\":\"T\"}"));
+            DefaultHttpContext defaultHttpContext_Invalid = HttpContext_User(null);
+            defaultHttpContext_Invalid.Connection.RemoteIpAddress = IPAddress.Parse("::ffff:203.0.113.7");
+            defaultHttpContext_Invalid.Request.Headers["CF-Connecting-IP"] = "not-an-address";
+
+            Assert.Equal(200, StatusCode(await UserController_Stub(userServiceStub_Invalid, defaultHttpContext_Invalid).LoginAsync(new UserLoginParameter { Email = "anna@example.test", Password = "secret" })));
+            Assert.Equal("203.0.113.7", Assert.Single(userServiceStub_Invalid.ClientAddresses));
+        }
+
+        /// <summary>
+        /// Tests that a <c>403</c> on <c>user/login</c> - never one of the service's answers, but Cloudflare refusing the relay's request before the service saw it - reaches the browser as <c>502</c>, so the page reports an outage instead of a refused password (DiGi-Organization/DiGi.User.WebAPI.UI#18), while the service's own <c>401</c> is still passed on as it stands.
+        /// </summary>
+        [Fact]
+        public async Task UserController_Login_EdgeRefusal()
+        {
+            UserServiceStub userServiceStub = new((request, body) => UserServiceJson(HttpStatusCode.Forbidden, "error code: 1000"));
+            DefaultHttpContext defaultHttpContext = HttpContext_User(null);
+
+            Assert.Equal(502, StatusCode(await UserController_Stub(userServiceStub, defaultHttpContext).LoginAsync(new UserLoginParameter { Email = "anna@example.test", Password = "secret" })));
+            Assert.Null(SetCookie_UserToken(defaultHttpContext.Response));
+
+            UserServiceStub userServiceStub_Refused = new((request, body) => UserServiceJson(HttpStatusCode.Unauthorized, string.Empty));
+            Assert.Equal(401, StatusCode(await UserController_Stub(userServiceStub_Refused, HttpContext_User(null)).LoginAsync(new UserLoginParameter { Email = "anna@example.test", Password = "wrong" })));
         }
 
         /// <summary>
