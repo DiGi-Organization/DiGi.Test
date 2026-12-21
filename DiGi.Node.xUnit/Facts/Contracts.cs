@@ -93,6 +93,35 @@ namespace DiGi.Node.xUnit
         }
 
         /// <summary>
+        /// Verifies that the failed answers with a value of their own keep the code and message of <see cref="NodeErrorResult"/>, which <see cref="Contracts_RoundTrip"/> does not see because it compares declared members only.
+        /// </summary>
+        [Fact]
+        public void Contracts_ErrorResultsKeepCode()
+        {
+            Guid packageId = Guid.NewGuid();
+
+            NodeUpdateRequiredResult nodeUpdateRequiredResult = new("UpdateRequired", "Update DiGi Node", "0.2.0");
+            NodePackageDisabledResult nodePackageDisabledResult = new("PackageDisabled", "A newer version exists", packageId);
+
+            NodeUpdateRequiredResult nodeUpdateRequiredResult_Json = new(JsonNode.Parse(Core.Convert.ToSystem_String(nodeUpdateRequiredResult)!) as JsonObject);
+            NodePackageDisabledResult nodePackageDisabledResult_Json = new(JsonNode.Parse(Core.Convert.ToSystem_String(nodePackageDisabledResult)!) as JsonObject);
+
+            foreach (NodeUpdateRequiredResult nodeUpdateRequiredResult_Temp in new[] { nodeUpdateRequiredResult_Json, new NodeUpdateRequiredResult(nodeUpdateRequiredResult) })
+            {
+                Assert.Equal("UpdateRequired", nodeUpdateRequiredResult_Temp.Code);
+                Assert.Equal("Update DiGi Node", nodeUpdateRequiredResult_Temp.Message);
+                Assert.Equal("0.2.0", nodeUpdateRequiredResult_Temp.MinimumVersion);
+            }
+
+            foreach (NodePackageDisabledResult nodePackageDisabledResult_Temp in new[] { nodePackageDisabledResult_Json, new NodePackageDisabledResult(nodePackageDisabledResult) })
+            {
+                Assert.Equal("PackageDisabled", nodePackageDisabledResult_Temp.Code);
+                Assert.Equal("A newer version exists", nodePackageDisabledResult_Temp.Message);
+                Assert.Equal(packageId, nodePackageDisabledResult_Temp.PackageId);
+            }
+        }
+
+        /// <summary>
         /// Verifies that changing a list taken from a contract does not change the contract.
         /// </summary>
         [Fact]
