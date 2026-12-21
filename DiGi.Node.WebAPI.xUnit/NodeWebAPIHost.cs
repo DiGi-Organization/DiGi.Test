@@ -18,13 +18,14 @@ namespace DiGi.Node.WebAPI.xUnit
     {
         private readonly WebApplication webApplication;
 
-        private NodeWebAPIHost(WebApplication webApplication, HttpClient httpClient, TestUserDirectory testUserDirectory, NodePostgreSQLConverter nodePostgreSQLConverter, SecurityKeyManager securityKeyManager, bool hasDatabase)
+        private NodeWebAPIHost(WebApplication webApplication, HttpClient httpClient, TestUserDirectory testUserDirectory, NodePostgreSQLConverter nodePostgreSQLConverter, SecurityKeyManager securityKeyManager, DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal nodeHeartbeatSignal, bool hasDatabase)
         {
             this.webApplication = webApplication;
             HttpClient = httpClient;
             UserDirectory = testUserDirectory;
             Converter = nodePostgreSQLConverter;
             SecurityKeyManager = securityKeyManager;
+            HeartbeatSignal = nodeHeartbeatSignal;
             HasDatabase = hasDatabase;
         }
 
@@ -47,6 +48,11 @@ namespace DiGi.Node.WebAPI.xUnit
         /// Gets the security key manager whose keys sign and validate the user sessions of the in-memory server.
         /// </summary>
         public SecurityKeyManager SecurityKeyManager { get; }
+
+        /// <summary>
+        /// Gets the heartbeat signal of the host, the same instance the controllers wake a held heartbeat through.
+        /// </summary>
+        public DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal HeartbeatSignal { get; }
 
         /// <summary>
         /// Gets the answer whether a test database is configured, so a fact that needs one skips instead of failing.
@@ -95,7 +101,8 @@ namespace DiGi.Node.WebAPI.xUnit
             await webApplication.StartAsync();
 
             HttpClient httpClient = webApplication.GetTestClient();
-            return new NodeWebAPIHost(webApplication, httpClient, testUserDirectory, nodePostgreSQLConverter, securityKeyManager, hasDatabase);
+            DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal nodeHeartbeatSignal = webApplication.Services.GetRequiredService<DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal>();
+            return new NodeWebAPIHost(webApplication, httpClient, testUserDirectory, nodePostgreSQLConverter, securityKeyManager, nodeHeartbeatSignal, hasDatabase);
 
             static (NodePostgreSQLConverter, bool) CreateConverter()
             {

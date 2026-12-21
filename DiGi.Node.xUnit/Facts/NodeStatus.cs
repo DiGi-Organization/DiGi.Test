@@ -143,6 +143,49 @@ namespace DiGi.Node.xUnit
             }
         }
 
+        /// <summary>
+        /// Verifies that a held heartbeat counts as hearing from the machine now: far beyond the silence limit the same machine reads Available only while its heartbeat is held, and a held heartbeat never shows the "connection delayed" of a live job.
+        /// <para>NodeStatus_Boundaries pins the exact 55/56-second boundary of the silence limit; this one proves the rule away from the boundary and the held side of the "connection delayed" pair.</para>
+        /// </summary>
+        [Fact]
+        public void NodeStatus_HeartbeatHeld()
+        {
+            NodeStatusOptions nodeStatusOptions = new();
+
+            // Beyond maxWaitSeconds + 3 x nextHeartbeatSeconds only the held heartbeat keeps the machine Available.
+            Assert.Equal(NodeStatus.Unavailable, Machine(3600, "").NodeStatus(null, nodeStatusOptions, false, now));
+            Assert.Equal(NodeStatus.Available, Machine(3600, "").NodeStatus(null, nodeStatusOptions, true, now));
+
+            // While held, a live job is never shown as "connection delayed".
+            Assert.Equal(NodeStatus.BusyConnectionDelayed, Machine(40, "liveJob").NodeStatus(Jobs("liveJob"), nodeStatusOptions, false, now));
+            Assert.Equal(NodeStatus.Busy, Machine(40, "liveJob").NodeStatus(Jobs("liveJob"), nodeStatusOptions, true, now));
+        }
+
+        /// <summary>
+        /// Verifies the 180-second grace after a server start: a machine that was silent before the start reads CheckingConnection while the grace runs and Unavailable past it, a held heartbeat is a live connection that the grace never masks, and a machine heard after the start is not waiting for the check.
+        /// <para>NodeStatus_Boundaries pins the exact 180th second of the grace; this one proves the rule away from the boundary.</para>
+        /// </summary>
+        [Fact]
+        public void NodeStatus_ServerStartGrace()
+        {
+            NodeStatusOptions nodeStatusOptions = new();
+
+            // Within the grace a machine silent since before the start is still being checked.
+            nodeStatusOptions.ServerStartedAt = now.AddSeconds(-60);
+            Assert.Equal(NodeStatus.CheckingConnection, Machine(120, "").NodeStatus(null, nodeStatusOptions, false, now));
+
+            // A held heartbeat is a live connection: the grace never masks it.
+            Assert.Equal(NodeStatus.Available, Machine(120, "").NodeStatus(null, nodeStatusOptions, true, now));
+
+            // Past the grace the same silence reads Unavailable.
+            nodeStatusOptions.ServerStartedAt = now.AddSeconds(-300);
+            Assert.Equal(NodeStatus.Unavailable, Machine(120, "").NodeStatus(null, nodeStatusOptions, false, now));
+
+            // A machine heard after the start is not waiting for the connection check.
+            nodeStatusOptions.ServerStartedAt = now.AddSeconds(-60);
+            Assert.Equal(NodeStatus.Available, Machine(30, "").NodeStatus(null, nodeStatusOptions, false, now));
+        }
+
         private static Classes.Node Machine(int? silentSeconds, string change)
         {
             bool has(string text) => Array.IndexOf(change.Split(' '), text) >= 0;
