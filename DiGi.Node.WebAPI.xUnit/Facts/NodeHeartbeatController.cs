@@ -689,6 +689,16 @@ namespace DiGi.Node.WebAPI.xUnit
 
                 await InsertEventRouteRowAsync(npgsqlConnection, nodeUser, NodeEventType.NodePaired, NodeEventSeverity.Security, 120, nodeId);
                 Assert.True((await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0")).EventSerial > nodeHeartbeatResult.EventSerial);
+
+                // The version and the serial of the key list come from the folder of the releases.
+                string directory_Releases = TemporaryDirectory();
+                System.IO.File.WriteAllText(System.IO.Path.Combine(directory_Releases, Constants.FileName.NodeRelease), Core.Convert.ToSystem_String(new NodeRelease("0.1.5", null, 1, null, null)));
+                string content = System.Convert.ToBase64String(System.Text.Encoding.UTF8.GetBytes(Core.Convert.ToSystem_String(new PackageKeyList(3, null, null, []))!));
+                System.IO.File.WriteAllText(System.IO.Path.Combine(directory_Releases, Constants.FileName.KeyList), Core.Convert.ToSystem_String(new NodeSignedContent(content, new PackageSignature(NodeSignatureAlgorithm.EcdsaP256Sha256, "current", "value"))));
+                await WriteAlarmNodeConfigurationAsync($"\"ReleasesDirectory\": {System.Text.Json.JsonSerializer.Serialize(directory_Releases)}");
+
+                NodeHeartbeatResult nodeHeartbeatResult_Release = await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0");
+                Assert.Equal(("0.1.5", 3), (nodeHeartbeatResult_Release.LatestVersion, nodeHeartbeatResult_Release.KeyListSerial));
             }
             finally
             {

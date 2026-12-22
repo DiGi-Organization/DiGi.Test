@@ -32,6 +32,8 @@ namespace DiGi.Node.WebAPI.xUnit
                 "POST node/session",
                 "POST node/nodes/self/remove",
                 "GET node/releases/current",
+                "GET node/releases/keys",
+                "GET node/releases/{fileName}",
             ];
 
             List<(string Method, string Route)> routes = [];
