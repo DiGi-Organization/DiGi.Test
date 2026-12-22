@@ -140,7 +140,7 @@ namespace DiGi.Node.UI.xUnit
                 Assert.True(new NodeIdentity(nodeIdentity.NodeId, nodeIdentity.KeyName, nodeIdentity.KeyKind, nodeIdentity.PendingKeyName, Clock.UtcNow - Timing.KeyRotationDue).Write(IdentityPath));
             }
 
-            public async Task<NodePairingFlowResult> PairAsync()
+            public async Task<NodePairingFlowResult> PairAsync(DiGi.Node.UI.Interfaces.INodeMachine? nodeMachine = null)
             {
                 (NodeWebAPIClient nodeWebAPIClient, _) = Client();
 
@@ -155,7 +155,7 @@ namespace DiGi.Node.UI.xUnit
                     }
 
                     Clock.UtcNow += delay;
-                });
+                }, nodeMachine);
 
                 NodePairingFlowResult result = await nodePairingFlow.PairAsync(MachineName, x => nodePairingResult = x);
                 Assert.Equal(DiGi.Node.UI.Enums.NodePairingStatus.Paired, result.Status);

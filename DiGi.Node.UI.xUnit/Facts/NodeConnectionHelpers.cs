@@ -138,6 +138,9 @@ namespace DiGi.Node.UI.xUnit
 
             public List<string> Routes { get; } = [];
 
+            /// <summary>The body of every request, in the order of <see cref="Routes"/>.</summary>
+            public List<string> Bodies { get; } = [];
+
             /// <summary>Fails the request this many places from now (0 is the next one).</summary>
             public void Fail(int offset, bool loseAnswer)
             {
@@ -151,6 +154,7 @@ namespace DiGi.Node.UI.xUnit
                 string route = request.RequestUri!.AbsolutePath.TrimStart('/');
                 int index = Routes.Count;
                 Routes.Add(route);
+                Bodies.Add(request.Content is null ? string.Empty : await request.Content.ReadAsStringAsync(cancellationToken));
 
                 if (Override?.Invoke(request, route) is HttpResponseMessage httpResponseMessage_Override)
                 {
