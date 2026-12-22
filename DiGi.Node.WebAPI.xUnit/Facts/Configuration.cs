@@ -24,6 +24,7 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.False(nodeConfiguration.Enabled);
             Assert.Empty(nodeConfiguration.OperatorUserIds ?? []);
             Assert.Null(nodeConfiguration.ReleasesDirectory);
+            Assert.Null(nodeConfiguration.SolverVersion);
 
             NodeAdminConfiguration nodeAdminConfiguration = Create.NodeAdminConfiguration(directory);
             Assert.False(nodeAdminConfiguration.Enabled);
@@ -71,7 +72,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public void Configuration_FileIsRead()
         {
             string directory = TemporaryDirectory();
-            File.WriteAllText(Path.Combine(directory, Constants.FileName.NodeConfiguration), "{ \"Enabled\": true, \"OperatorUserIds\": [3, 7], \"MinimumWindowsBuild\": 26100, \"MinimumVersion\": \"0.1.0\", \"NextMinimumVersion\": \"0.2.0\", \"NextMinimumVersionAt\": \"2027-01-15T00:00:00+00:00\", \"ProblemReportAddress\": \"problems@example.test\", \"ReleasesDirectory\": \"releases\" }");
+            File.WriteAllText(Path.Combine(directory, Constants.FileName.NodeConfiguration), "{ \"Enabled\": true, \"OperatorUserIds\": [3, 7], \"MinimumWindowsBuild\": 26100, \"MinimumVersion\": \"0.1.0\", \"NextMinimumVersion\": \"0.2.0\", \"NextMinimumVersionAt\": \"2027-01-15T00:00:00+00:00\", \"ProblemReportAddress\": \"problems@example.test\", \"ReleasesDirectory\": \"releases\", \"SolverVersion\": 2 }");
             File.WriteAllText(Path.Combine(directory, Constants.FileName.NodeAdminConfiguration), "{ \"Enabled\": true, \"Key\": \"test-key\", \"ReleaseKeys\": [ { \"KeyId\": \"release\", \"PublicKey\": \"AAAA\" } ] }");
 
             NodeConfiguration nodeConfiguration = Create.NodeConfiguration(directory);
@@ -83,6 +84,7 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.Equal(new DateTimeOffset(2027, 1, 15, 0, 0, 0, TimeSpan.Zero), nodeConfiguration.NextMinimumVersionAt);
             Assert.Equal("problems@example.test", nodeConfiguration.ProblemReportAddress);
             Assert.Equal("releases", nodeConfiguration.ReleasesDirectory);
+            Assert.Equal(2, nodeConfiguration.SolverVersion);
 
             NodeAdminConfiguration nodeAdminConfiguration = Create.NodeAdminConfiguration(directory);
             Assert.True(nodeAdminConfiguration.Enabled);
@@ -97,7 +99,7 @@ namespace DiGi.Node.WebAPI.xUnit
         [Fact]
         public void Configuration_RoundTrip()
         {
-            NodeConfiguration nodeConfiguration = new(true, [3, 7], "problems@example.test", 26100, "0.1.0", "0.2.0", new DateTimeOffset(2027, 1, 15, 0, 0, 0, TimeSpan.Zero), "releases");
+            NodeConfiguration nodeConfiguration = new(true, [3, 7], "problems@example.test", 26100, "0.1.0", "0.2.0", new DateTimeOffset(2027, 1, 15, 0, 0, 0, TimeSpan.Zero), "releases", 2);
             NodeAdminConfiguration nodeAdminConfiguration = new(true, "test-key", [new PackageKey("release", "AAAA")]);
 
             foreach (ISerializableObject serializableObject in new ISerializableObject[] { nodeConfiguration, nodeAdminConfiguration })
@@ -114,6 +116,7 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.Equal("0.2.0", nodeConfiguration_Copy.NextMinimumVersion);
             Assert.Equal(nodeConfiguration.NextMinimumVersionAt, nodeConfiguration_Copy.NextMinimumVersionAt);
             Assert.Equal("releases", nodeConfiguration_Copy.ReleasesDirectory);
+            Assert.Equal(2, nodeConfiguration_Copy.SolverVersion);
 
             NodeAdminConfiguration nodeAdminConfiguration_Copy = new(nodeAdminConfiguration);
             Assert.True(nodeAdminConfiguration_Copy.Enabled);

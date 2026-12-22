@@ -1,5 +1,6 @@
 using DiGi.Node.Classes;
 using DiGi.Node.Enums;
+using DiGi.WebAPI.Classes;
 using Npgsql;
 using System;
 using System.Linq;
@@ -21,10 +22,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodePairingController_EndToEndPairing()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
             using ECDsa eCDsa = NewNodeKey();
@@ -95,10 +93,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodePairingController_ForeignMachineIsNotFound()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -144,10 +139,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodePairingController_WithoutReplacementNothingMoves()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -215,10 +207,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodePairingController_KillSwitch()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
             string token = TokenString(nodeWebAPIHost.SecurityKeyManager, nodeUser.Email, DateTimeOffset.UtcNow)!;
@@ -312,10 +301,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodePairingController_ApprovedPairingAnswersAfterTheExpiry()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -343,6 +329,210 @@ namespace DiGi.Node.WebAPI.xUnit
             using HttpRequestMessage httpRequestMessage_Poll = new(HttpMethod.Post, "node/pairings/token") { Content = Json(nodePairingTokenRequest) };
             using HttpResponseMessage httpResponseMessage_Poll = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage_Poll);
             Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Poll.StatusCode);
+        }
+
+        /// <summary>
+        /// Proves what a replacement ends (04 §2.2, 15 §3.1): the old key and its session get 401, the member's grant moves to the new machine without the approval given at the old one, the new machine does not accept shared jobs, so a member's job on it is not handed out until the machine approves again.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodePairingController_ReplacementEndsTheOldKeyAndTheApproval()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            NodeUser nodeUser_Member = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            await ShareMachineAsync(npgsqlConnection, nodeId, nodeUser_Member, false);
+            Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "pairing.fact.replace");
+
+            using ECDsa eCDsa_New = NewNodeKey();
+            NodePairingResult nodePairingResult = await StartPairingAsync(nodeWebAPIHost, "Server", eCDsa_New);
+            using HttpResponseMessage httpResponseMessage_Approve = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, "node/user/pairings/approve", SessionOf(nodeWebAPIHost, nodeUser), new NodePairingApproveRequest(nodePairingResult.UserCode, null, nodeId));
+            Guid nodeId_New = (await ReadAsync<NodeIdResult>(httpResponseMessage_Approve)).NodeId;
+
+            // The old machine is gone, with its key and its session.
+            using HttpResponseMessage httpResponseMessage_Heartbeat = await PostTextAsync(nodeWebAPIHost, "node/heartbeat?wait=0", sessionToken, "{}");
+            Assert.Equal(HttpStatusCode.Unauthorized, httpResponseMessage_Heartbeat.StatusCode);
+
+            string challenge = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            using HttpResponseMessage httpResponseMessage_Session = await PostJsonAsync(nodeWebAPIHost, "node/session", string.Empty, new NodeSessionRequest(nodeId, challenge, SignatureOf(eCDsa, DiGi.Node.Query.SessionSignatureBytes(nodeId, challenge))));
+            Assert.Equal(HttpStatusCode.Unauthorized, httpResponseMessage_Session.StatusCode);
+
+            // The grant moved, the approval did not.
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.node_access WHERE node_id = '{nodeId_New}' AND user_id = {nodeUser_Member.UserId} AND revoked_at IS NULL AND accepted_at IS NOT NULL AND approved_at_node IS NULL"));
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.node WHERE id = '{nodeId_New}' AND NOT accept_shared_jobs"));
+
+            string sessionToken_New = await SessionTokenAsync(nodeWebAPIHost, nodeId_New, eCDsa_New);
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.node SET created_at = now() - interval '25 hours' WHERE id = '{nodeId_New}'");
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken_New, 26100);
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser_Member, packageId, nodeId_New);
+
+            using HttpResponseMessage httpResponseMessage_Claim = await PostJsonAsync(nodeWebAPIHost, "node/jobs/claim", sessionToken_New, null);
+            Assert.Equal(HttpStatusCode.NoContent, httpResponseMessage_Claim.StatusCode);
+
+            // Approved at the new machine, the same job is handed out: the missing approval was the reason.
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.node_access SET approved_at_node = now() WHERE node_id = '{nodeId_New}' AND user_id = {nodeUser_Member.UserId}");
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.node SET accept_shared_jobs = TRUE WHERE id = '{nodeId_New}'");
+            Assert.Equal(jobId, (await ClaimAsync(nodeWebAPIHost, sessionToken_New)).JobId);
+        }
+
+        /// <summary>
+        /// Proves the life of a device code (04 §2.1): only its hash is stored, a second poll within five seconds answers <c>slow_down</c>, an unapproved pairing answers <c>expired_token</c> after ten minutes, and an approved one repeats its answer for two minutes and answers <c>expired_token</c> after them; both expired pairings are removed.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodePairingController_PollingAndExpiry()
+        {
+            TestTimeProvider testTimeProvider = new(DateTimeOffset.UtcNow);
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(timeProvider: testTimeProvider);
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+
+            async Task<string?> PollAsync(NodePairingResult nodePairingResult, ECDsa eCDsa_Signing)
+            {
+                NodePairingTokenRequest nodePairingTokenRequest = new(nodePairingResult.DeviceCode, SignatureOf(eCDsa_Signing, DiGi.Node.Query.PairingSignatureBytes(nodePairingResult.DeviceCode)));
+                using HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, "node/pairings/token", string.Empty, nodePairingTokenRequest);
+                return httpResponseMessage.StatusCode == HttpStatusCode.OK ? null : await NodeErrorCodeAsync(httpResponseMessage, HttpStatusCode.BadRequest);
+            }
+
+            using ECDsa eCDsa = NewNodeKey();
+            NodePairingResult nodePairingResult = await StartPairingAsync(nodeWebAPIHost, "Laptop", eCDsa);
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.pairing WHERE device_code_hash = '{DiGi.Node.WebAPI.Query.DeviceCodeHash(nodePairingResult.DeviceCode)}'"));
+            Assert.Equal("0", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.pairing p WHERE position('{nodePairingResult.DeviceCode}' IN p::text) > 0"));
+
+            Assert.Equal(DiGi.Node.Constants.NodeErrorCode.AuthorizationPending, await PollAsync(nodePairingResult, eCDsa));
+            testTimeProvider.UtcNow += TimeSpan.FromSeconds(4);
+            Assert.Equal(DiGi.Node.Constants.NodeErrorCode.SlowDown, await PollAsync(nodePairingResult, eCDsa));
+            testTimeProvider.UtcNow += TimeSpan.FromSeconds(1);
+            Assert.Equal(DiGi.Node.Constants.NodeErrorCode.AuthorizationPending, await PollAsync(nodePairingResult, eCDsa));
+
+            testTimeProvider.UtcNow += DiGi.Node.Constants.Duration.PairingCode;
+            Assert.Equal(DiGi.Node.Constants.NodeErrorCode.ExpiredToken, await PollAsync(nodePairingResult, eCDsa));
+            Assert.Equal("0", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.pairing"));
+
+            // Approved: the answer is repeated for two minutes after it was first given.
+            testTimeProvider.UtcNow = DateTimeOffset.UtcNow;
+            using ECDsa eCDsa_Approved = NewNodeKey();
+            NodePairingResult nodePairingResult_Approved = await StartPairingAsync(nodeWebAPIHost, "Desktop", eCDsa_Approved);
+            using HttpResponseMessage httpResponseMessage_Approve = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, "node/user/pairings/approve", SessionOf(nodeWebAPIHost, nodeUser), new NodePairingApproveRequest(nodePairingResult_Approved.UserCode, null, null));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Approve.StatusCode);
+
+            Assert.Null(await PollAsync(nodePairingResult_Approved, eCDsa_Approved));
+            testTimeProvider.UtcNow += TimeSpan.FromSeconds(100);
+            Assert.Null(await PollAsync(nodePairingResult_Approved, eCDsa_Approved));
+            testTimeProvider.UtcNow += TimeSpan.FromSeconds(30);
+            Assert.Equal(DiGi.Node.Constants.NodeErrorCode.ExpiredToken, await PollAsync(nodePairingResult_Approved, eCDsa_Approved));
+            Assert.Equal("0", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.pairing"));
+        }
+
+        /// <summary>
+        /// Proves what the approval page is told and who may approve (04 §2.1, §2.2): the lookup answers the machine name, the Windows version and the country the pairing came from, an expired code answers 404, and a session without a recent sign-in is refused with 403 <c>SessionNotFresh</c> both at the approval and at the removal of a machine.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeUserPairingsController_LookupAndFreshSignIn()
+        {
+            TestTimeProvider testTimeProvider = new(DateTimeOffset.UtcNow);
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(timeProvider: testTimeProvider);
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            string token = SessionOf(nodeWebAPIHost, nodeUser);
+            string token_Stale = TokenString(nodeWebAPIHost.SecurityKeyManager, nodeUser.Email, null)!;
+
+            using ECDsa eCDsa = NewNodeKey();
+            using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, "node/pairings") { Content = Json(new NodePairingRequest("Laptop", "10.0.26100", null, null, PublicKeyOf(eCDsa), NodeKeyKind.Software)) };
+            httpRequestMessage.Headers.Add(DiGi.Node.Constants.HeaderName.IpCountry, "pl");
+            using HttpResponseMessage httpResponseMessage_Start = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
+            string userCode = (await ReadAsync<NodePairingResult>(httpResponseMessage_Start)).UserCode!;
+
+            using HttpResponseMessage httpResponseMessage_Lookup = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, $"node/user/pairings?userCode={userCode}", token);
+            NodePairingLookupResult nodePairingLookupResult = await ReadAsync<NodePairingLookupResult>(httpResponseMessage_Lookup);
+            Assert.Equal(("Laptop", "10.0.26100", "PL"), (nodePairingLookupResult.MachineName, nodePairingLookupResult.OsVersion, nodePairingLookupResult.Country));
+
+            using HttpResponseMessage httpResponseMessage_Approve_Stale = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, "node/user/pairings/approve", token_Stale, new NodePairingApproveRequest(userCode, null, null));
+            Assert.Equal(DiGi.Node.Constants.NodeErrorCode.SessionNotFresh, await NodeErrorCodeAsync(httpResponseMessage_Approve_Stale, HttpStatusCode.Forbidden));
+            Assert.Equal("0", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.node"));
+
+            testTimeProvider.UtcNow += DiGi.Node.Constants.Duration.PairingCode + TimeSpan.FromSeconds(1);
+            using HttpResponseMessage httpResponseMessage_Expired = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, $"node/user/pairings?userCode={userCode}", token);
+            Assert.Equal(HttpStatusCode.NotFound, httpResponseMessage_Expired.StatusCode);
+
+            testTimeProvider.UtcNow = DateTimeOffset.UtcNow;
+            using ECDsa eCDsa_Paired = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Desktop", eCDsa_Paired);
+            using HttpResponseMessage httpResponseMessage_Delete_Stale = await SendUserAsync(nodeWebAPIHost, HttpMethod.Delete, $"node/user/nodes?id={nodeId}", token_Stale);
+            Assert.Equal(DiGi.Node.Constants.NodeErrorCode.SessionNotFresh, await NodeErrorCodeAsync(httpResponseMessage_Delete_Stale, HttpStatusCode.Forbidden));
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.node WHERE id = '{nodeId}' AND revoked_at IS NULL"));
+        }
+
+        /// <summary>
+        /// Proves D133 for the two limits of 04 §8 that are counted per address: behind a trusted proxy each client of the <c>CF-Connecting-IP</c> header has its own count of pairing starts and of session challenges, so one client that used its count up does not stop another.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodePairingController_LimitsCountTheClientAddress()
+        {
+            ClientAddressOptions clientAddressOptions = new() { TrustedProxies = ["10.0.0.1"] };
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(clientAddressOptions: clientAddressOptions);
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            using ECDsa eCDsa = NewNodeKey();
+
+            async Task<HttpStatusCode> SendAsync(string route, DiGi.Core.Interfaces.ISerializableObject serializableObject, string clientAddress)
+            {
+                using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, route) { Content = Json(serializableObject) };
+                httpRequestMessage.Headers.Add("CF-Connecting-IP", clientAddress);
+                using HttpResponseMessage httpResponseMessage = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
+                return httpResponseMessage.StatusCode;
+            }
+
+            NodePairingRequest nodePairingRequest = new("Laptop", null, null, null, PublicKeyOf(eCDsa), NodeKeyKind.Software);
+            for (int i = 0; i < DiGi.Node.Constants.Limit.PairingStartsPerAddressPerHour; i++)
+            {
+                Assert.Equal(HttpStatusCode.OK, await SendAsync("node/pairings", nodePairingRequest, "203.0.113.1"));
+            }
+
+            Assert.Equal(HttpStatusCode.TooManyRequests, await SendAsync("node/pairings", nodePairingRequest, "203.0.113.1"));
+            Assert.Equal(HttpStatusCode.OK, await SendAsync("node/pairings", nodePairingRequest, "203.0.113.2"));
+
+            NodeSessionChallengeRequest nodeSessionChallengeRequest = new(Guid.NewGuid());
+            HttpStatusCode httpStatusCode = HttpStatusCode.OK;
+            int count = 0;
+            while (httpStatusCode == HttpStatusCode.OK && count < 100)
+            {
+                httpStatusCode = await SendAsync("node/session/challenge", nodeSessionChallengeRequest, "203.0.113.1");
+                count++;
+            }
+
+            Assert.Equal((HttpStatusCode.TooManyRequests, DiGi.Node.Constants.Limit.SessionChallengesPerAddressPerMinute + 1), (httpStatusCode, count));
+            Assert.Equal(HttpStatusCode.OK, await SendAsync("node/session/challenge", nodeSessionChallengeRequest, "203.0.113.2"));
+        }
+
+        /// <summary>
+        /// Starts a pairing for a key.
+        /// </summary>
+        /// <param name="nodeWebAPIHost">The running host.</param>
+        /// <param name="machineName">The machine name.</param>
+        /// <param name="eCDsa">The machine key.</param>
+        /// <returns>The pairing.</returns>
+        private static async Task<NodePairingResult> StartPairingAsync(NodeWebAPIHost nodeWebAPIHost, string machineName, ECDsa eCDsa)
+        {
+            NodePairingRequest nodePairingRequest = new(machineName, null, null, null, PublicKeyOf(eCDsa), NodeKeyKind.Software);
+            using HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, "node/pairings", string.Empty, nodePairingRequest);
+            return await ReadAsync<NodePairingResult>(httpResponseMessage);
         }
 
         /// <summary>

@@ -25,10 +25,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeHeartbeatController_BasicHeartbeat()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -96,10 +93,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeHeartbeatController_HeldHeartbeatWakes()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -219,10 +213,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeHeartbeatController_MaxWaitZeroPolls()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -263,10 +254,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeHeartbeatController_KillSwitch()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
             string token = TokenString(nodeWebAPIHost.SecurityKeyManager, nodeUser.Email, DateTimeOffset.UtcNow)!;
@@ -325,10 +313,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeHeartbeatController_VersionRules()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
             using ECDsa eCDsa = NewNodeKey();
@@ -404,10 +389,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeHeartbeatController_SessionGates()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -465,10 +447,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeHeartbeatController_ConsentAndSpecificationRequested()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -511,10 +490,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeHeartbeatController_StoppedHeldJobIsCancelled()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -554,10 +530,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeHeartbeatController_StandingConditionIsHeld()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
             using ECDsa eCDsa = NewNodeKey();
@@ -596,10 +569,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeHeartbeatController_InvalidDisplayNameIsDropped()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
             using ECDsa eCDsa = NewNodeKey();
@@ -621,6 +591,201 @@ namespace DiGi.Node.WebAPI.xUnit
                 DiGi.Node.Classes.Node? node = await nodeWebAPIHost.Converter.NodeAsync(nodeId);
                 Assert.NotNull(node);
                 Assert.Null(node!.DisplayName);
+            }
+        }
+
+        /// <summary>
+        /// Proves that the job route itself wakes the machine (04 §3.3): a heartbeat held by a machine that is ready is answered with <c>jobAvailable</c> true within one second of <c>POST node/user/jobs</c> naming it, with no wake of the fact's own.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeHeartbeatController_JobRouteWakesHeldHeartbeat()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertUserRoutePackageAsync(npgsqlConnection, "WakeFact", "1.0.0", null, null, null, null);
+
+            Task<(HttpStatusCode StatusCode, NodeHeartbeatResult? NodeHeartbeatResult)> task = await HoldClaimableHeartbeatAsync(nodeWebAPIHost, nodeId, sessionToken);
+
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            using HttpResponseMessage httpResponseMessage = await PostJobAsync(nodeWebAPIHost, SessionOf(nodeWebAPIHost, nodeUser), packageId, NodeJobTarget.Node, nodeId, "{}", Guid.NewGuid());
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            (HttpStatusCode statusCode, NodeHeartbeatResult? nodeHeartbeatResult) = await task.WaitAsync(TimeSpan.FromSeconds(5));
+            stopwatch.Stop();
+
+            Assert.Equal(HttpStatusCode.OK, statusCode);
+            Assert.True(nodeHeartbeatResult!.JobAvailable);
+            Assert.True(stopwatch.Elapsed < TimeSpan.FromSeconds(1), $"The answer arrived {stopwatch.Elapsed} after the job was sent.");
+        }
+
+        /// <summary>
+        /// Proves D39 for the machine list: a machine whose heartbeat is being held stays <c>Available</c> however long ago it was last written as seen, and the same age without a held heartbeat does not.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeHeartbeatController_HeldMachineStaysAvailable()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            string token = SessionOf(nodeWebAPIHost, nodeUser);
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+
+            async Task<NodeStatus> StatusAsync()
+            {
+                using HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/nodes", token);
+                return Assert.Single((await ReadAsync<NodeOverviewsResult>(httpResponseMessage)).NodeOverviews!).Status;
+            }
+
+            string age = $"UPDATE node.node SET last_seen_at = now() - interval '2 minutes' WHERE id = '{nodeId}'";
+
+            Task<(HttpStatusCode StatusCode, NodeHeartbeatResult? NodeHeartbeatResult)> task = await HoldClaimableHeartbeatAsync(nodeWebAPIHost, nodeId, sessionToken);
+            await ExecuteAsync(npgsqlConnection, age);
+            NodeStatus nodeStatus_Held = await StatusAsync();
+
+            nodeWebAPIHost.HeartbeatSignal.Wake(nodeId);
+            Assert.Equal(HttpStatusCode.OK, (await task.WaitAsync(TimeSpan.FromSeconds(5))).StatusCode);
+            await ExecuteAsync(npgsqlConnection, age);
+            NodeStatus nodeStatus_NotHeld = await StatusAsync();
+
+            Assert.Equal(NodeStatus.Available, nodeStatus_Held);
+            Assert.NotEqual(NodeStatus.Available, nodeStatus_NotHeld);
+        }
+
+        /// <summary>
+        /// Proves the members of the heartbeat answer that carry settings and versions (04 §3.3): the problem report address, the minimum Windows build and the version rules of <c>Node.json</c>, the durations of the lease and of the resume window, the key list serial and the event serial, which grows when the machine gets an event.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeHeartbeatController_CarriesSettingsAndVersions()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+
+            try
+            {
+                await WriteAlarmNodeConfigurationAsync("\"ProblemReportAddress\": \"problems@example.com\", \"MinimumWindowsBuild\": 19045, \"MinimumVersion\": \"0.0.1\", \"NextMinimumVersion\": \"9.0.0\", \"NextMinimumVersionAt\": \"2120-01-01T00:00:00+00:00\"");
+
+                NodeHeartbeatResult nodeHeartbeatResult = await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0");
+
+                Assert.Equal(("problems@example.com", 19045, "0.0.1", "9.0.0"), (nodeHeartbeatResult.ProblemReportAddress, nodeHeartbeatResult.MinimumWindowsBuild, nodeHeartbeatResult.MinimumVersion, nodeHeartbeatResult.NextMinimumVersion));
+                Assert.Equal(new DateTimeOffset(2120, 1, 1, 0, 0, 0, TimeSpan.Zero), nodeHeartbeatResult.NextMinimumVersionAt);
+                Assert.Null(nodeHeartbeatResult.LatestVersion);
+                Assert.Null(nodeHeartbeatResult.Code);
+                Assert.Equal((120, 600, 86400, 0), (nodeHeartbeatResult.LeaseSeconds, nodeHeartbeatResult.ResumeWindowSeconds, nodeHeartbeatResult.ResumeLimitSeconds, (int)nodeHeartbeatResult.KeyListSerial));
+
+                await InsertEventRouteRowAsync(npgsqlConnection, nodeUser, NodeEventType.NodePaired, NodeEventSeverity.Security, 120, nodeId);
+                Assert.True((await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0")).EventSerial > nodeHeartbeatResult.EventSerial);
+            }
+            finally
+            {
+                await RestoreAlarmNodeConfigurationAsync();
+            }
+        }
+
+        /// <summary>
+        /// Proves 15 §3.1 for the <c>acceptSharedJobs</c> of a heartbeat: reporting true never switches sharing on, keeps it on where it is, and reporting false switches it off.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeHeartbeatController_AcceptSharedJobsOnlyTurnsOff()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+
+            async Task<string?> ReportAsync(bool acceptSharedJobs)
+            {
+                await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0", null, null, new NodeHeartbeatSettings(null, null, false, false, acceptSharedJobs, true));
+                return await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.node WHERE id = '{nodeId}' AND accept_shared_jobs");
+            }
+
+            Assert.Equal("0", await ReportAsync(true));
+
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.node SET accept_shared_jobs = TRUE WHERE id = '{nodeId}'");
+            Assert.Equal("1", await ReportAsync(true));
+            Assert.Equal("0", await ReportAsync(false));
+            Assert.Equal("0", await ReportAsync(true));
+        }
+
+        /// <summary>
+        /// Proves that an ignored minimum is not silent (D91): a <c>minimumVersion</c> above the newest release writes an error naming it to the log.
+        /// </summary>
+        [Fact]
+        public void NodeServiceState_IgnoredMinimumIsLogged()
+        {
+            string directory = TemporaryDirectory();
+            string directory_Releases = Path.Combine(directory, "releases");
+            Directory.CreateDirectory(directory_Releases);
+            NodeRelease nodeRelease = new("1.0.0", new DateTimeOffset(2026, 12, 1, 0, 0, 0, TimeSpan.Zero), 1234, new string('a', 64), "Setup.exe");
+            File.WriteAllText(Path.Combine(directory_Releases, DiGi.Node.WebAPI.Constants.FileName.NodeRelease), Core.Convert.ToSystem_String(nodeRelease));
+            WriteNodeConfigurationMinimum(directory, "99.0.0", new DateTime(2026, 1, 1, 0, 0, 0, DateTimeKind.Utc));
+
+            string? directory_Before = DiGi.Serilog.Settings.LoggerManager.Directory;
+            string directory_Log = TemporaryDirectory();
+            try
+            {
+                DiGi.Serilog.Settings.LoggerManager.Directory = directory_Log;
+                Assert.Null(new DiGi.Node.WebAPI.Classes.NodeServiceState(directory).NodeConfiguration.MinimumVersion);
+            }
+            finally
+            {
+                // The sink holds its file open, so it is closed while the directory still points at it.
+                DiGi.Serilog.Settings.LoggerManager.GetLogger(typeof(DiGi.Node.WebAPI.Modify).Assembly)?.Dispose();
+                DiGi.Serilog.Settings.LoggerManager.Directory = directory_Before;
+            }
+
+            string text = string.Concat(Directory.GetFiles(directory_Log, "*.txt", SearchOption.AllDirectories).Select(File.ReadAllText));
+            Assert.Contains("[ERR]", text);
+            Assert.Contains("minimumVersion 99.0.0 is above the newest release 1.0.0", text);
+        }
+
+        /// <summary>
+        /// Holds the heartbeat of a machine that is ready to claim, with the report that keeps it so.
+        /// </summary>
+        /// <param name="nodeWebAPIHost">The running host.</param>
+        /// <param name="nodeId">The machine.</param>
+        /// <param name="sessionToken">The session token of the machine.</param>
+        /// <returns>The request that is being held.</returns>
+        private static async Task<Task<(HttpStatusCode StatusCode, NodeHeartbeatResult? NodeHeartbeatResult)>> HoldClaimableHeartbeatAsync(NodeWebAPIHost nodeWebAPIHost, Guid nodeId, string sessionToken)
+        {
+            Task<(HttpStatusCode, NodeHeartbeatResult?)> task = SendAsync();
+
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            while (!nodeWebAPIHost.HeartbeatSignal.IsHeld(nodeId) && !task.IsCompleted && stopwatch.Elapsed < TimeSpan.FromSeconds(5))
+            {
+                await Task.Delay(20);
+            }
+
+            Assert.True(nodeWebAPIHost.HeartbeatSignal.IsHeld(nodeId) && !task.IsCompleted, "The heartbeat was not held.");
+            return task;
+
+            async Task<(HttpStatusCode, NodeHeartbeatResult?)> SendAsync()
+            {
+                NodeSpecification nodeSpecification = new(null, null, null, null, null, 26100, null, null, null, null);
+                NodeHeartbeatRequest nodeHeartbeatRequest = new("0.1.0", null, null, 1, null, "Studio", NodeState.Idle, NodeBusyReason.Undefined, true, null, new NodeBudget(4, 4096, 10, 0), 2048, 42, null, nodeSpecification, false, 1000, 25, null);
+                using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, "node/heartbeat?wait=10") { Content = Json(nodeHeartbeatRequest) };
+                httpRequestMessage.Headers.Authorization = new("Bearer", sessionToken);
+                using HttpResponseMessage httpResponseMessage = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
+                string text = await httpResponseMessage.Content.ReadAsStringAsync();
+                return (httpResponseMessage.StatusCode, httpResponseMessage.StatusCode == HttpStatusCode.OK ? Core.Convert.ToDiGi<NodeHeartbeatResult>(text)?.FirstOrDefault() : null);
             }
         }
 

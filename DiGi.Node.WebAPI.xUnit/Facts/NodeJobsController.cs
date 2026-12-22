@@ -23,10 +23,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_ClaimStartProgressComplete()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -97,10 +94,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_CompletedElsewhere()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -153,10 +147,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_ResumeAndAbandon()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -226,10 +217,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_Deliver()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -270,10 +258,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_BuildBelowMinimumGetsNothing()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -317,10 +302,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodePackagesController_LeaseGatedDownload()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -399,10 +381,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_Guards()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -454,10 +433,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_ResumeOfAJobThatMayNotRunAgain()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -486,10 +462,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_SwitchedOffClaimsNothing()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -529,10 +502,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_InvalidInput()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -570,10 +540,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_ProgressRateLimits()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -609,10 +576,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeJobsController_HostileBodies()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -643,6 +607,298 @@ namespace DiGi.Node.WebAPI.xUnit
             using HttpResponseMessage httpResponseMessage_Fail = await PostTextAsync(nodeWebAPIHost, $"node/jobs/{jobId_Failed}/fail", sessionToken, body_Fail);
             Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Fail.StatusCode);
             Assert.Equal("ab", await ScalarAsync(npgsqlConnection, $"SELECT error_message FROM node.job WHERE id = '{jobId_Failed}'"));
+        }
+
+        /// <summary>
+        /// Proves the minimum version of D91 at the job routes (09 §5.1): a tray below <c>minimumVersion</c> keeps its heartbeat and renews, delivers and completes the job it holds, its claim of the next job answers 426 with the minimum and the job stays <c>Queued</c>, and the same claim succeeds once the minimum is gone.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_BelowMinimumVersionKeepsHeldJob()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "jobs.fact.minimum");
+            (Guid jobId, Guid claimId) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+            Guid jobId_Next = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+
+            try
+            {
+                await WriteAlarmNodeConfigurationAsync("\"MinimumVersion\": \"99.0.0\"");
+
+                NodeHeartbeatResult nodeHeartbeatResult = await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0");
+                Assert.Equal(DiGi.Node.Constants.NodeErrorCode.UpdateRequired, nodeHeartbeatResult.Code);
+
+                using HttpResponseMessage httpResponseMessage_Progress = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/progress", sessionToken, new NodeJobProgressRequest(claimId, 1, 1, 2, "half", null, null, 0, null, null));
+                Assert.NotNull((await ReadAsync<NodeJobProgressResult>(httpResponseMessage_Progress)).JobToken);
+
+                using HttpResponseMessage httpResponseMessage_Deliver = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/deliver", sessionToken, new NodeJobRequest(claimId));
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Deliver.StatusCode);
+
+                using HttpResponseMessage httpResponseMessage_Complete = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/complete", sessionToken, new NodeJobCompleteRequest(claimId, "{\"done\": 1}", null, null));
+                Assert.Equal(NodeJobStatus.Succeeded, (await ReadAsync<NodeJobStateResult>(httpResponseMessage_Complete)).Status);
+
+                using HttpResponseMessage httpResponseMessage_Claim = await PostJsonAsync(nodeWebAPIHost, "node/jobs/claim", sessionToken, null);
+                NodeUpdateRequiredResult nodeUpdateRequiredResult = await ReadAsync<NodeUpdateRequiredResult>(httpResponseMessage_Claim, HttpStatusCode.UpgradeRequired);
+                Assert.Equal("99.0.0", nodeUpdateRequiredResult.MinimumVersion);
+                Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT status FROM node.job WHERE id = '{jobId_Next}'"));
+            }
+            finally
+            {
+                await RestoreAlarmNodeConfigurationAsync();
+            }
+
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken, 26100);
+            Assert.Equal(jobId_Next, (await ClaimAsync(nodeWebAPIHost, sessionToken)).JobId);
+        }
+
+        /// <summary>
+        /// Proves D90 (09 §6.1) for a job at work: raising <c>MinimumWindowsBuild</c> above the build of a machine lets its running job complete, hands it no further job, is sent to it with the heartbeat, and lowering it again gives the waiting job out.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_RaisedBuildLetsRunningJobFinish()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "jobs.fact.build");
+            (Guid jobId, Guid claimId) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+            Guid jobId_Next = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+
+            try
+            {
+                await WriteAlarmNodeConfigurationAsync("\"MinimumWindowsBuild\": 26200");
+
+                using HttpResponseMessage httpResponseMessage_Complete = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/complete", sessionToken, new NodeJobCompleteRequest(claimId, "{\"done\": 1}", null, null));
+                Assert.Equal(NodeJobStatus.Succeeded, (await ReadAsync<NodeJobStateResult>(httpResponseMessage_Complete)).Status);
+
+                using HttpResponseMessage httpResponseMessage_Claim = await PostJsonAsync(nodeWebAPIHost, "node/jobs/claim", sessionToken, null);
+                Assert.Equal(HttpStatusCode.NoContent, httpResponseMessage_Claim.StatusCode);
+
+                Assert.Equal(26200, (await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0")).MinimumWindowsBuild);
+            }
+            finally
+            {
+                await RestoreAlarmNodeConfigurationAsync();
+            }
+
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken, 26100);
+            Assert.Equal(jobId_Next, (await ClaimAsync(nodeWebAPIHost, sessionToken)).JobId);
+        }
+
+        /// <summary>
+        /// Proves two body limits of 04 §4 and §8 at their routes: a checkpoint of exactly 256 KiB is stored and one byte more answers 413, and a failure message of exactly 4 KB is taken and one byte more answers 413 and leaves the job running.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_CheckpointAndMessageLimits()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "jobs.fact.limits");
+            (Guid jobId, Guid claimId) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+
+            // {"a":"…"} is eight bytes around the value.
+            int length = DiGi.Node.Constants.Limit.CheckpointJsonBytes - 8;
+
+            using HttpResponseMessage httpResponseMessage_Over = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/progress", sessionToken, new NodeJobProgressRequest(claimId, 1, 1, 2, null, null, $"{{\"a\":\"{new string('x', length + 1)}\"}}", 1, null, null));
+            Assert.Equal(DiGi.Node.Constants.NodeErrorCode.PayloadTooLarge, await NodeErrorCodeAsync(httpResponseMessage_Over, HttpStatusCode.RequestEntityTooLarge));
+            Assert.Equal("0", await ScalarAsync(npgsqlConnection, $"SELECT checkpoint_seq FROM node.job WHERE id = '{jobId}'"));
+
+            using HttpResponseMessage httpResponseMessage_Limit = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/progress", sessionToken, new NodeJobProgressRequest(claimId, 1, 1, 2, null, null, $"{{\"a\":\"{new string('x', length)}\"}}", 1, null, null));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Limit.StatusCode);
+            Assert.Equal(length.ToString(System.Globalization.CultureInfo.InvariantCulture), await ScalarAsync(npgsqlConnection, $"SELECT length(checkpoint ->> 'a') FROM node.job WHERE id = '{jobId}'"));
+
+            using HttpResponseMessage httpResponseMessage_Message_Over = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/fail", sessionToken, new NodeJobFailRequest(claimId, NodeJobReason.Crash, "Error", new string('x', DiGi.Node.Constants.Limit.ErrorMessageBytes + 1), null, null, null));
+            Assert.Equal(DiGi.Node.Constants.NodeErrorCode.PayloadTooLarge, await NodeErrorCodeAsync(httpResponseMessage_Message_Over, HttpStatusCode.RequestEntityTooLarge));
+            Assert.Equal("3", await ScalarAsync(npgsqlConnection, $"SELECT status FROM node.job WHERE id = '{jobId}'"));
+
+            using HttpResponseMessage httpResponseMessage_Message = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/fail", sessionToken, new NodeJobFailRequest(claimId, NodeJobReason.Crash, "Error", new string('x', DiGi.Node.Constants.Limit.ErrorMessageBytes), null, null, null));
+            Assert.Equal(NodeJobStatus.Failed, (await ReadAsync<NodeJobStateResult>(httpResponseMessage_Message)).Status);
+        }
+
+        /// <summary>
+        /// Proves the measures of 04 §4 on the four routes that end a claim: all eight values sent with <c>complete</c>, <c>fail</c>, <c>canceled</c> and <c>abandon</c> are stored in the history row of that claim, and values a tray does not send stay null, never 0.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_MeasuresPerClaim()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            string token = SessionOf(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "jobs.fact.measures");
+
+            // The abandon goes last: a job handed back keeps its booking on the machine.
+            string[] routes = ["complete", "fail", "canceled", "abandon"];
+            for (int i = 0; i < routes.Length; i++)
+            {
+                (Guid jobId, Guid claimId) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+                int n = i + 1;
+                NodeJobMeasures nodeJobMeasures = new(100 + n, 10.5 + n, 20.5 + n, 1000 + n, 2000 + n, n, 3000 + n, 4000 + n);
+
+                if (routes[i] == "canceled")
+                {
+                    using HttpResponseMessage httpResponseMessage_Cancel = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, $"node/user/jobs/{jobId}/cancel", token);
+                    Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Cancel.StatusCode);
+                }
+
+                DiGi.Core.Interfaces.ISerializableObject serializableObject = routes[i] switch
+                {
+                    "complete" => new NodeJobCompleteRequest(claimId, "{\"done\": 1}", null, nodeJobMeasures),
+                    "fail" => new NodeJobFailRequest(claimId, NodeJobReason.Crash, "Error", "failed", null, null, nodeJobMeasures),
+                    "canceled" => new NodeJobCanceledRequest(claimId, NodeJobReason.Undefined, null, nodeJobMeasures),
+                    _ => new NodeJobAbandonRequest(claimId, NodeJobReason.Shutdown, true, nodeJobMeasures),
+                };
+
+                using HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/{routes[i]}", sessionToken, serializableObject);
+                Assert.True(httpResponseMessage.StatusCode == HttpStatusCode.OK, $"{routes[i]}: {(int)httpResponseMessage.StatusCode}");
+
+                string expected = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{100 + n},{10.5 + n},{20.5 + n},{1000 + n},{2000 + n},{n},{3000 + n},{4000 + n}");
+                Assert.Equal((routes[i], expected), (routes[i], await ScalarAsync(npgsqlConnection, $"SELECT concat_ws(',', peak_memory_mib, cpu_seconds, run_seconds, input_bytes, output_bytes, granted_threads, speed_single, units) FROM node.job_claim WHERE id = '{claimId}'")));
+            }
+
+            // Nothing sent, nothing written; the claim keeps only the threads it was granted.
+            (Guid nodeId_Silent, string sessionToken_Silent) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            (Guid jobId_Silent, Guid claimId_Silent) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId_Silent, sessionToken_Silent, packageId);
+            using HttpResponseMessage httpResponseMessage_Silent = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId_Silent}/complete", sessionToken_Silent, new NodeJobCompleteRequest(claimId_Silent, "{\"done\": 1}", null, null));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Silent.StatusCode);
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.job_claim WHERE id = '{claimId_Silent}' AND num_nonnulls(peak_memory_mib, cpu_seconds, run_seconds, input_bytes, output_bytes, speed_single, units) = 0"));
+        }
+
+        /// <summary>
+        /// Proves <c>canceled</c> and the tray's hand back (04 §4, §5): a requested cancellation is acknowledged with the reason of the request, a cancel pressed in the tray ends the job as <c>AtMachine</c>, a cancellation whose reason is <c>HandedBack</c> and an <c>abandon</c> with that reason put the job back to <c>Queued</c>, and a repeat answers 200.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_CanceledAndHandedBack()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            string token = SessionOf(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "jobs.fact.canceled");
+
+            // Asked for on the web, acknowledged by the tray.
+            (Guid jobId, Guid claimId) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+            using HttpResponseMessage httpResponseMessage_Cancel = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, $"node/user/jobs/{jobId}/cancel", token);
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Cancel.StatusCode);
+            for (int i = 0; i < 2; i++)
+            {
+                using HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/canceled", sessionToken, new NodeJobCanceledRequest(claimId, NodeJobReason.Undefined, null, null));
+                NodeJobStateResult nodeJobStateResult = await ReadAsync<NodeJobStateResult>(httpResponseMessage);
+                Assert.Equal((NodeJobStatus.Canceled, NodeJobReason.User), (nodeJobStateResult.Status, nodeJobStateResult.Reason));
+            }
+
+            // Cancelled in the tray.
+            (Guid jobId_AtMachine, Guid claimId_AtMachine) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+            using HttpResponseMessage httpResponseMessage_AtMachine = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId_AtMachine}/canceled", sessionToken, new NodeJobCanceledRequest(claimId_AtMachine, NodeJobReason.AtMachine, null, null));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_AtMachine.StatusCode);
+            Assert.Equal($"12,{(int)NodeJobReason.AtMachine}", await OperatorJobAsync(npgsqlConnection, jobId_AtMachine));
+
+            // The owner's hand back is a later route; what it stores is written here.
+            (Guid jobId_HandedBack, Guid claimId_HandedBack) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.job SET status = 4, reason = {(int)NodeJobReason.HandedBack} WHERE id = '{jobId_HandedBack}'");
+            using HttpResponseMessage httpResponseMessage_HandedBack = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId_HandedBack}/canceled", sessionToken, new NodeJobCanceledRequest(claimId_HandedBack, NodeJobReason.HandedBack, null, null));
+            Assert.Equal(NodeJobStatus.Queued, (await ReadAsync<NodeJobStateResult>(httpResponseMessage_HandedBack)).Status);
+            Assert.Equal($"1,{(int)NodeJobReason.HandedBack}", await OperatorJobAsync(npgsqlConnection, jobId_HandedBack));
+            await ExecuteAsync(npgsqlConnection, $"DELETE FROM node.job WHERE id = '{jobId_HandedBack}'");
+
+            // The hand back pressed in the tray is an abandon.
+            (Guid jobId_Tray, Guid claimId_Tray) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.package SET idempotent = TRUE WHERE id = '{packageId}'");
+            using HttpResponseMessage httpResponseMessage_Tray = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId_Tray}/abandon", sessionToken, new NodeJobAbandonRequest(claimId_Tray, NodeJobReason.HandedBack, false, null));
+            Assert.Equal(NodeJobStatus.Queued, (await ReadAsync<NodeJobStateResult>(httpResponseMessage_Tray)).Status);
+        }
+
+        /// <summary>
+        /// Proves the rest of the delivery token of 04 §4.2: a second <c>deliver</c> of the claim replaces the stored token, another machine gets 404, and once a <c>complete</c> of the claim would be refused - the job is cancelled - <c>deliver</c> answers 409 too.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobsController_DeliveryTokenIsReplacedAndRefused()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            (_, string sessionToken_Other) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeWebAPIHost.UserDirectory.CreateUser());
+            Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "jobs.fact.delivery");
+            (Guid jobId, Guid claimId) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+            string select_Hash = $"SELECT delivery_token_hash FROM node.job WHERE id = '{jobId}'";
+
+            using HttpResponseMessage httpResponseMessage_First = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/deliver", sessionToken, new NodeJobRequest(claimId));
+            NodeJobDeliveryResult nodeJobDeliveryResult_First = await ReadAsync<NodeJobDeliveryResult>(httpResponseMessage_First);
+            string? hash_First = await ScalarAsync(npgsqlConnection, select_Hash);
+
+            using HttpResponseMessage httpResponseMessage_Second = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/deliver", sessionToken, new NodeJobRequest(claimId));
+            NodeJobDeliveryResult nodeJobDeliveryResult_Second = await ReadAsync<NodeJobDeliveryResult>(httpResponseMessage_Second);
+            string? hash_Second = await ScalarAsync(npgsqlConnection, select_Hash);
+
+            Assert.NotEqual(nodeJobDeliveryResult_First.DeliveryToken, nodeJobDeliveryResult_Second.DeliveryToken);
+            Assert.False(string.IsNullOrEmpty(hash_First));
+            Assert.False(string.IsNullOrEmpty(hash_Second));
+            Assert.NotEqual(hash_First, hash_Second);
+            Assert.NotEqual(nodeJobDeliveryResult_Second.DeliveryToken, hash_Second);
+
+            using HttpResponseMessage httpResponseMessage_Other = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/deliver", sessionToken_Other, new NodeJobRequest(claimId));
+            Assert.Equal(HttpStatusCode.NotFound, httpResponseMessage_Other.StatusCode);
+
+            using HttpResponseMessage httpResponseMessage_Cancel = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, $"node/user/jobs/{jobId}/cancel", SessionOf(nodeWebAPIHost, nodeUser));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Cancel.StatusCode);
+            using HttpResponseMessage httpResponseMessage_Canceled = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/canceled", sessionToken, new NodeJobCanceledRequest(claimId, NodeJobReason.Undefined, null, null));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Canceled.StatusCode);
+
+            using HttpResponseMessage httpResponseMessage_Complete = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/complete", sessionToken, new NodeJobCompleteRequest(claimId, "{\"done\": 1}", null, null));
+            using HttpResponseMessage httpResponseMessage_Late = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/deliver", sessionToken, new NodeJobRequest(claimId));
+            Assert.Equal((HttpStatusCode.Conflict, HttpStatusCode.Conflict), (httpResponseMessage_Complete.StatusCode, httpResponseMessage_Late.StatusCode));
+        }
+
+        /// <summary>
+        /// Adds a job naming the machine, claims it and starts it through the routes.
+        /// </summary>
+        /// <param name="nodeWebAPIHost">The running host.</param>
+        /// <param name="npgsqlConnection">The open connection.</param>
+        /// <param name="nodeUser">The account of the job.</param>
+        /// <param name="nodeId">The machine.</param>
+        /// <param name="sessionToken">The session token of the machine.</param>
+        /// <param name="packageId">The script.</param>
+        /// <returns>The job and its claim.</returns>
+        private static async Task<(Guid JobId, Guid ClaimId)> StartedJobAsync(NodeWebAPIHost nodeWebAPIHost, NpgsqlConnection npgsqlConnection, NodeUser nodeUser, Guid nodeId, string sessionToken, Guid packageId)
+        {
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+            NodeJobClaimResult nodeJobClaimResult = await ClaimAsync(nodeWebAPIHost, sessionToken);
+            Assert.Equal(jobId, nodeJobClaimResult.JobId);
+            using HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/start", sessionToken, new NodeJobRequest(nodeJobClaimResult.ClaimId));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            return (jobId, nodeJobClaimResult.ClaimId);
         }
 
         /// <summary>

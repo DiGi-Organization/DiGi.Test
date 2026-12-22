@@ -23,10 +23,7 @@ namespace DiGi.Node.WebAPI.xUnit
         {
             string key = $"operator-{Guid.NewGuid():N}";
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(true, key));
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -175,6 +172,36 @@ namespace DiGi.Node.WebAPI.xUnit
 
             Assert.Equal("2", await ScalarAsync(npgsqlConnection, events_A));
             Assert.Equal("0 machines, 0 jobs", await ScalarAsync(npgsqlConnection, $"SELECT data ->> 'count' FROM node.event WHERE recipient_user_id = {nodeUser_A.UserId} AND type = {(int)NodeEventType.AccountDisconnected} ORDER BY created_at DESC LIMIT 1"));
+        }
+
+        /// <summary>
+        /// Proves D104 for what is already done: disconnecting an account leaves its succeeded job exactly as it was, with its result.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeAdminAccountsController_Disconnect_KeepsTheResults()
+        {
+            string key = $"operator-{Guid.NewGuid():N}";
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(true, key));
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "operator.fact.results");
+            (Guid jobId, Guid claimId) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+            using HttpResponseMessage httpResponseMessage_Complete = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/complete", sessionToken, new NodeJobCompleteRequest(claimId, "{\"done\": 1}", null, null));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Complete.StatusCode);
+
+            string select_Job = $"SELECT concat_ws('|', status, reason, result::text, finished_at) FROM node.job WHERE id = '{jobId}'";
+            string? job_Before = await ScalarAsync(npgsqlConnection, select_Job);
+
+            using HttpResponseMessage httpResponseMessage = await SendOperatorReasonAsync(nodeWebAPIHost, $"node/admin/accounts/{nodeUser.UserId}/disconnect", key, "The fact keeps the results.");
+            Assert.Equal((1, 0), await OperatorCountsAsync(httpResponseMessage));
+
+            Assert.Equal(job_Before, await ScalarAsync(npgsqlConnection, select_Job));
+            Assert.Contains("done", job_Before);
         }
     }
 }

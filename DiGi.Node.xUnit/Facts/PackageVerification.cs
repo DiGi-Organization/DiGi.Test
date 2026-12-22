@@ -80,6 +80,32 @@ namespace DiGi.Node.xUnit
         }
 
         /// <summary>
+        /// Verifies the wall-clock ceiling of each trust level: a system package may ask for 720 minutes and a user package for 60, and one minute more refuses the package.
+        /// </summary>
+        /// <param name="packageTrust">The trust level.</param>
+        /// <param name="wallClockMinutes">The wall-clock limit of the manifest.</param>
+        /// <param name="accepted">Whether the package passes.</param>
+        [Theory]
+        [InlineData(PackageTrust.System, 720, true)]
+        [InlineData(PackageTrust.System, 721, false)]
+        [InlineData(PackageTrust.User, 60, true)]
+        [InlineData(PackageTrust.User, 61, false)]
+        public void PackageVerificationResult_WallClockCeiling(PackageTrust packageTrust, int wallClockMinutes, bool accepted)
+        {
+            PackageVerificationResult packageVerificationResult = Verify(Manifest($"Trust={(int)packageTrust}", $"Limits.WallClockMinutes={wallClockMinutes}"), packageTrust == PackageTrust.User);
+
+            if (accepted)
+            {
+                Assert.Null(packageVerificationResult.Message);
+                Assert.True(packageVerificationResult.Verified);
+            }
+            else
+            {
+                AssertRejected(packageVerificationResult, "wall-clock");
+            }
+        }
+
+        /// <summary>
         /// Verifies that a user package may not ask for what only a system package may.
         /// </summary>
         [Fact]
@@ -378,7 +404,8 @@ namespace DiGi.Node.xUnit
             return result;
         }
 
-        // A change is "Member.Member=JSON"; without a value the member is removed.
+        // A change is "Member.Member=JSON"; without a value the member is removed. A user package gets the user's wall-clock
+        // ceiling unless a change sets the limit itself.
         private static PackageManifest Manifest(params string[] changes)
         {
             PackageManifest packageManifest = new(
@@ -419,6 +446,11 @@ namespace DiGi.Node.xUnit
                 {
                     jsonNode[names[^1]] = JsonNode.Parse(json);
                 }
+            }
+
+            if (!changes.Any(x => x.StartsWith("Limits.WallClockMinutes", StringComparison.Ordinal)) && jsonObject["Trust"]?.GetValue<int>() == (int)PackageTrust.User && jsonObject["Limits"] is JsonObject jsonObject_Limits)
+            {
+                jsonObject_Limits["WallClockMinutes"] = 60;
             }
 
             return new PackageManifest(jsonObject);

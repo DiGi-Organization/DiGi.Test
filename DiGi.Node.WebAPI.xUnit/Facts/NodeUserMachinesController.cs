@@ -21,10 +21,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserMachinesController_List()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -77,10 +74,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserMachinesController_Fit()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -132,10 +126,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserPackagesController_ListAndFit()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 

@@ -8,6 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Net.Http;
 using System.Threading.Tasks;
 
@@ -79,6 +80,16 @@ namespace DiGi.Node.WebAPI.xUnit
         public DiGi.Node.WebAPI.Classes.NodePairingLimiter PairingLimiter => webApplication.Services.GetRequiredService<DiGi.Node.WebAPI.Classes.NodePairingLimiter>();
 
         /// <summary>
+        /// Gets the times of the passes of the timer, the same instance the events routes read.
+        /// </summary>
+        public DiGi.Node.WebAPI.Classes.NodeSweepState SweepState => webApplication.Services.GetRequiredService<DiGi.Node.WebAPI.Classes.NodeSweepState>();
+
+        /// <summary>
+        /// Gets the services of the host.
+        /// </summary>
+        public IServiceProvider Services => webApplication.Services;
+
+        /// <summary>
         /// Gets the actions MVC found in the controllers of the host, each with its route.
         /// </summary>
         public IReadOnlyList<ActionDescriptor> ActionDescriptors => webApplication.Services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items;
@@ -92,8 +103,11 @@ namespace DiGi.Node.WebAPI.xUnit
         /// Builds and starts the in-memory server: the services of Modify.InitializeAsync, the test database, the user directory and the controllers.
         /// </summary>
         /// <param name="nodeAdminConfiguration">The key of the operator routes the host runs with, or null for the committed one, which denies every operator request.</param>
+        /// <param name="withSweepService">Keeps the hosted timer of the sweeps; without it, the default, no pass changes the test database behind a fact.</param>
+        /// <param name="timeProvider">The clock of the services, for a fact that moves time, or null for the system clock.</param>
+        /// <param name="clientAddressOptions">The trusted proxies of a fact about the per-address limits. Every request then arrives from the first of them, so its <c>CF-Connecting-IP</c> header names the client. Null keeps the registered options and no address.</param>
         /// <returns>A started <see cref="NodeWebAPIHost"/>.</returns>
-        public static async Task<NodeWebAPIHost> CreateAsync(DiGi.Node.WebAPI.Classes.NodeAdminConfiguration? nodeAdminConfiguration = null)
+        public static async Task<NodeWebAPIHost> CreateAsync(DiGi.Node.WebAPI.Classes.NodeAdminConfiguration? nodeAdminConfiguration = null, bool withSweepService = false, TimeProvider? timeProvider = null, ClientAddressOptions? clientAddressOptions = null)
         {
             string? directory_Extension = Path.GetDirectoryName(typeof(Modify).Assembly.Location);
 
@@ -108,6 +122,12 @@ namespace DiGi.Node.WebAPI.xUnit
             webApplicationBuilder.WebHost.UseTestServer();
 
             await webApplicationBuilder.Services.InitializeAsync();
+
+            if (!withSweepService)
+            {
+                ServiceDescriptor serviceDescriptor = webApplicationBuilder.Services.Single(x => x.ImplementationType == typeof(Classes.NodeSweepService));
+                _ = webApplicationBuilder.Services.Remove(serviceDescriptor);
+            }
 
             (NodePostgreSQLConverter nodePostgreSQLConverter, bool hasDatabase) = CreateConverter();
             TestUserDirectory testUserDirectory = new();
@@ -128,10 +148,31 @@ namespace DiGi.Node.WebAPI.xUnit
                 webApplicationBuilder.Services.AddSingleton(nodeAdminConfiguration);
             }
 
+            if (timeProvider is not null)
+            {
+                webApplicationBuilder.Services.AddSingleton(timeProvider);
+            }
+
+            if (clientAddressOptions is not null)
+            {
+                webApplicationBuilder.Services.AddSingleton(clientAddressOptions);
+            }
+
             IMvcBuilder mvcBuilder = webApplicationBuilder.Services.AddControllers();
             _ = mvcBuilder.AddApplicationPart(typeof(Classes.NodeReleaseController).Assembly);
 
             WebApplication webApplication = webApplicationBuilder.Build();
+            if (clientAddressOptions?.TrustedProxies?.FirstOrDefault() is string proxyAddress)
+            {
+                // The in-memory server has no connection, so the address of the proxy is put on every request.
+                System.Net.IPAddress iPAddress = System.Net.IPAddress.Parse(proxyAddress);
+                _ = webApplication.Use(async (httpContext, requestDelegate) =>
+                {
+                    httpContext.Connection.RemoteIpAddress = iPAddress;
+                    await requestDelegate(httpContext);
+                });
+            }
+
             _ = webApplication.UseAuthentication();
             _ = webApplication.UseAuthorization();
             _ = webApplication.MapControllers();

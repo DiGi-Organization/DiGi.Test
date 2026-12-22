@@ -6,12 +6,14 @@ using Microsoft.AspNetCore.Mvc.Abstractions;
 using Npgsql;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
 using System.Security.Cryptography;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace DiGi.Node.WebAPI.xUnit
@@ -26,10 +28,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserRoutes_CredentialsPerScope()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -145,6 +144,99 @@ namespace DiGi.Node.WebAPI.xUnit
             }
 
             Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
+        }
+
+        /// <summary>
+        /// Proves the kill switch over every <c>node/user/</c> route at once (D36): with <c>Node.json</c> off each answers 503 <c>NodeServiceDisabled</c> and nothing is handed out or written, and switched on again the machine is <c>Available</c>, its heartbeat carries no code and the waiting job is claimed.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeUserRoutes_KillSwitchClosesEveryRoute()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            string token = SessionOf(nodeWebAPIHost, nodeUser);
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertUserRoutePackageAsync(npgsqlConnection, "KillSwitchFact", "1.0.0", null, null, null, null);
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+
+            string count = "SELECT concat_ws(',', (SELECT count(*) FROM node.job), (SELECT count(*) FROM node.node), (SELECT count(*) FROM node.node_access), (SELECT count(*) FROM node.package), (SELECT count(*) FROM node.event), (SELECT count(*) FROM node.node WHERE revoked_at IS NOT NULL))";
+            string? count_Before = await ScalarAsync(npgsqlConnection, count);
+
+            List<(string Method, string Route)> routes = UserRoutes(nodeWebAPIHost);
+            Assert.True(routes.Count >= 14, $"Only {routes.Count} user routes were found.");
+
+            try
+            {
+                string path_Configuration = AlarmNodeConfigurationPath();
+                await File.WriteAllTextAsync(path_Configuration, "{ \"Enabled\": false }");
+                File.SetLastWriteTimeUtc(path_Configuration, DateTime.UtcNow.AddMinutes(Interlocked.Increment(ref alarmConfigurationSerial)));
+
+                List<string> mismatches = [];
+                foreach ((string method, string route) in routes)
+                {
+                    string path = route.StartsWith("node/user/nodes/", StringComparison.Ordinal) ? route.Replace("{id}", nodeId.ToString()) : route.Replace("{id}", jobId.ToString());
+                    // The two routes that read their body before anything else get one that is valid.
+                    DiGi.Core.Interfaces.ISerializableObject? serializableObject = $"{method} {route}" switch
+                    {
+                        "POST node/user/jobs" => new NodeJobCreateRequest(packageId, NodeJobTarget.Node, nodeId, "{}", Guid.NewGuid()),
+                        "POST node/user/events/read" => new NodeEventReadRequest([Guid.NewGuid()], null),
+                        _ => null,
+                    };
+
+                    using HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, new HttpMethod(method), path, token, serializableObject);
+                    string text = await httpResponseMessage.Content.ReadAsStringAsync();
+                    if (httpResponseMessage.StatusCode != HttpStatusCode.ServiceUnavailable || !text.Contains(DiGi.Node.Constants.NodeErrorCode.NodeServiceDisabled, StringComparison.Ordinal))
+                    {
+                        mismatches.Add($"{method} {route}: {(int)httpResponseMessage.StatusCode}");
+                    }
+                }
+
+                Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
+
+                using HttpResponseMessage httpResponseMessage_Claim = await PostJsonAsync(nodeWebAPIHost, "node/jobs/claim", sessionToken, null);
+                Assert.Equal(HttpStatusCode.NoContent, httpResponseMessage_Claim.StatusCode);
+                Assert.Equal(count_Before, await ScalarAsync(npgsqlConnection, count));
+            }
+            finally
+            {
+                await RestoreAlarmNodeConfigurationAsync();
+            }
+
+            Assert.Null((await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0")).Code);
+
+            // Switching on starts the grace again: the machine is checked until its next heartbeat.
+            await MakeMachineClaimableAsync(nodeWebAPIHost, sessionToken, 26100);
+            using HttpResponseMessage httpResponseMessage_Nodes = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/nodes", token);
+            Assert.Equal(NodeStatus.Available, Assert.Single((await ReadAsync<NodeOverviewsResult>(httpResponseMessage_Nodes)).NodeOverviews!).Status);
+            Assert.Equal(jobId, (await ClaimAsync(nodeWebAPIHost, sessionToken)).JobId);
+        }
+
+        /// <summary>
+        /// Lists every route under <c>node/user/</c> that MVC finds in the controllers, one entry per method, with route constraints left out.
+        /// </summary>
+        /// <param name="nodeWebAPIHost">The running host.</param>
+        /// <returns>The methods and routes.</returns>
+        private static List<(string Method, string Route)> UserRoutes(NodeWebAPIHost nodeWebAPIHost)
+        {
+            List<(string Method, string Route)> result = [];
+            foreach (ActionDescriptor actionDescriptor in nodeWebAPIHost.ActionDescriptors)
+            {
+                string? template = actionDescriptor.AttributeRouteInfo?.Template;
+                if (template is null || !template.StartsWith("node/user/", StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                string route = Regex.Replace(template, @":[^}]+\}", "}");
+                result.AddRange((actionDescriptor.ActionConstraints ?? []).OfType<HttpMethodActionConstraint>().SelectMany(x => x.HttpMethods).Select(x => (x, route)));
+            }
+
+            return result;
         }
 
         /// <summary>

@@ -108,5 +108,28 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Assert.Equal("3", await CountAsync(npgsqlConnection, TableName.Node, $"revoked_at IS NULL"));
             Assert.Equal("3", await CountAsync(npgsqlConnection, TableName.Job, $"user_id = {nodeUser.UserId}"));
         }
+
+        /// <summary>
+        /// Verifies that a limit lowered below what an account already has does not touch the job at work: it still completes.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Setting_LoweredLimit_RunningJobCompletes()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
+            NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
+            (Guid nodeId, Guid jobId, Guid claimId) = await ClaimTestNodeJobAsync(npgsqlConnection, testUserDirectory, nodeUser);
+            (Guid nodeId_Second, Guid jobId_Second, Guid claimId_Second) = await ClaimTestNodeJobAsync(npgsqlConnection, testUserDirectory, nodeUser);
+            Assert.Equal(NodeTransitionOutcome.Done, (await npgsqlConnection.StartNodeJobAsync(nodeId, jobId, claimId)).Outcome);
+            Assert.Equal(NodeTransitionOutcome.Done, (await npgsqlConnection.StartNodeJobAsync(nodeId_Second, jobId_Second, claimId_Second)).Outcome);
+
+            foreach (string key in new[] { "nodes.maxPerAccount", "workflows.maxRunning", "jobs.maxActive" })
+            {
+                Assert.Equal(NodeSettingChangeOutcome.Stored, (await npgsqlConnection.SetNodeSettingAsync(key, NodeSettingSource.Account, nodeUser, 1, "fact")).Outcome);
+            }
+
+            Assert.Equal(NodeTransitionOutcome.Done, (await CompleteAsync(npgsqlConnection, nodeId, jobId, claimId)).Outcome);
+            Assert.Equal(NodeTransitionOutcome.Done, (await CompleteAsync(npgsqlConnection, nodeId_Second, jobId_Second, claimId_Second)).Outcome);
+        }
     }
 }

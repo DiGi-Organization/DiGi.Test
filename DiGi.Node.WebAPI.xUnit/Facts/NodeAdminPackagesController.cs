@@ -59,6 +59,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 OperatorRefusal(eCDsa_Release, "operator.fact.path", "path", path: "lib/con.dll"),
                 OperatorRefusal(eCDsa_Release, "operator.fact.traversal", "path", path: "lib/../a.dll"),
                 OperatorRefusal(eCDsa_Release, "operator.fact.user", "trust", packageTrust: PackageTrust.User),
+                OperatorRefusal(eCDsa_Release, "operator.fact.wallclock", "wall-clock", wallClockMinutes: 721),
             })
             {
                 using HttpResponseMessage httpResponseMessage = await SendOperatorAsync(nodeWebAPIHost, "node/admin/packages", key, PublishBody(packageSignature, zip));
@@ -84,10 +85,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 Assert.True(httpResponseMessage.StatusCode == HttpStatusCode.BadRequest, $"{body}: {(int)httpResponseMessage.StatusCode}");
             }
 
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -179,8 +177,9 @@ namespace DiGi.Node.WebAPI.xUnit
         /// <param name="fileBytes_Zipped">The bytes the ZIP holds in place of the file, or null for the same.</param>
         /// <param name="path">The path of the file.</param>
         /// <param name="packageTrust">The trust level the manifest states.</param>
+        /// <param name="wallClockMinutes">The wall-clock limit of the manifest.</param>
         /// <returns>The ZIP, the bytes of its manifest and the signature of them.</returns>
-        private static (byte[] Zip, byte[] ManifestBytes, PackageSignature PackageSignature) OperatorPackage(ECDsa eCDsa, string name, string version, byte[]? fileBytes = null, byte[]? fileBytes_Zipped = null, string path = "lib/a.dll", PackageTrust packageTrust = PackageTrust.System)
+        private static (byte[] Zip, byte[] ManifestBytes, PackageSignature PackageSignature) OperatorPackage(ECDsa eCDsa, string name, string version, byte[]? fileBytes = null, byte[]? fileBytes_Zipped = null, string path = "lib/a.dll", PackageTrust packageTrust = PackageTrust.System, int wallClockMinutes = 720)
         {
             fileBytes ??= operatorFileBytes;
 
@@ -200,7 +199,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 new PackageExecution(true, true, 5, false),
                 new PackageRequirements(new MachineRequirement(2, 4096, 2, null, null, null, null, null), null),
                 new PackageResources(2, 0, 1),
-                new PackageLimits(720, 4096, null, 16));
+                new PackageLimits(wallClockMinutes, 4096, null, 16));
 
             byte[] bytes_Manifest = DiGi.Node.Convert.ToSystem_Bytes(packageManifest)!;
             PackageSignature packageSignature = new(NodeSignatureAlgorithm.EcdsaP256Sha256, "release", System.Convert.ToBase64String(eCDsa.SignData(bytes_Manifest, HashAlgorithmName.SHA256, DSASignatureFormat.IeeeP1363FixedFieldConcatenation)));
@@ -216,10 +215,11 @@ namespace DiGi.Node.WebAPI.xUnit
         /// <param name="fileBytes">The bytes the ZIP holds in place of the file the manifest lists, or null for the same.</param>
         /// <param name="path">The path of the file.</param>
         /// <param name="packageTrust">The trust level the manifest states.</param>
+        /// <param name="wallClockMinutes">The wall-clock limit of the manifest.</param>
         /// <returns>The name for the failure text, the ZIP, the signature and the part of the message.</returns>
-        private static (string Name, byte[] Zip, PackageSignature PackageSignature, string Message) OperatorRefusal(ECDsa eCDsa, string name, string message, byte[]? fileBytes = null, string path = "lib/a.dll", PackageTrust packageTrust = PackageTrust.System)
+        private static (string Name, byte[] Zip, PackageSignature PackageSignature, string Message) OperatorRefusal(ECDsa eCDsa, string name, string message, byte[]? fileBytes = null, string path = "lib/a.dll", PackageTrust packageTrust = PackageTrust.System, int wallClockMinutes = 720)
         {
-            (byte[] zip, byte[] _, PackageSignature packageSignature) = OperatorPackage(eCDsa, name, "1.0.0", null, fileBytes, path, packageTrust);
+            (byte[] zip, byte[] _, PackageSignature packageSignature) = OperatorPackage(eCDsa, name, "1.0.0", null, fileBytes, path, packageTrust, wallClockMinutes);
             return (name, zip, packageSignature, message);
         }
 

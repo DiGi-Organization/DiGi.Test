@@ -21,10 +21,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeSessionController_ChallengesAndPurposesAreSingleUse()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
             using ECDsa eCDsa = NewNodeKey();
@@ -106,10 +103,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeSessionController_SessionToken()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -151,10 +145,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeSessionController_SignedRoutesNeedASignature()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -220,6 +211,208 @@ namespace DiGi.Node.WebAPI.xUnit
                 using HttpResponseMessage httpResponseMessage = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
                 Assert.Equal(HttpStatusCode.BadRequest, httpResponseMessage.StatusCode);
             }
+        }
+
+        /// <summary>
+        /// Proves 04 §2.5 and §2.6 for the three signed routes besides the session: rotation, consent and self-removal refuse a signature made for another purpose, a challenge that was already used and a request changed after it was signed, each with 401, and none of the refused requests changes the machine.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeSessionController_SignedRoutesRefuseAReusedOrChangedProof()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            using ECDsa eCDsa_Second = NewNodeKey();
+            Guid nodeId_Second = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Desktop", eCDsa_Second);
+
+            // Opening the session uses its challenge up.
+            string challenge_Used = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            NodeSessionRequest nodeSessionRequest = new(nodeId, challenge_Used, SignatureOf(eCDsa, DiGi.Node.Query.SessionSignatureBytes(nodeId, challenge_Used)));
+            using HttpResponseMessage httpResponseMessage_Session = await PostJsonAsync(nodeWebAPIHost, "node/session", string.Empty, nodeSessionRequest);
+            string sessionToken = (await ReadAsync<NodeSessionResult>(httpResponseMessage_Session)).SessionToken!;
+
+            using ECDsa eCDsa_New = NewNodeKey();
+            string consentText = Core.Convert.ToSystem_String(new NodeConsent(true, null))!;
+            string consentText_Changed = Core.Convert.ToSystem_String(new NodeConsent(false, null))!;
+
+            async Task RefusedAsync(HttpMethod httpMethod, string route, DiGi.Core.Interfaces.ISerializableObject serializableObject, string proof)
+            {
+                using HttpRequestMessage httpRequestMessage = new(httpMethod, route) { Content = Json(serializableObject) };
+                httpRequestMessage.Headers.Authorization = new("Bearer", sessionToken);
+                using HttpResponseMessage httpResponseMessage = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
+                Assert.True(httpResponseMessage.StatusCode == HttpStatusCode.Unauthorized, $"{route}, {proof}: {(int)httpResponseMessage.StatusCode}");
+                Assert.Equal(DiGi.Node.Constants.NodeErrorCode.InvalidSignature, await NodeErrorCodeAsync(httpResponseMessage, HttpStatusCode.Unauthorized));
+            }
+
+            NodeKeyRotateRequest RotateRequest(string challenge, byte[]? bytes)
+            {
+                return new NodeKeyRotateRequest(PublicKeyOf(eCDsa_New), NodeKeyKind.Software, challenge, SignatureOf(eCDsa, bytes), SignatureOf(eCDsa_New, bytes));
+            }
+
+            // Another purpose.
+            string challenge = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            await RefusedAsync(HttpMethod.Post, "node/key/rotate", RotateRequest(challenge, DiGi.Node.Query.SessionSignatureBytes(nodeId, challenge)), "another purpose");
+
+            challenge = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            await RefusedAsync(HttpMethod.Put, "node/access/approved", new NodeConsentRequest(consentText, challenge, SignatureOf(eCDsa, DiGi.Node.Query.RemovalSignatureBytes(nodeId, challenge))), "another purpose");
+
+            challenge = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            await RefusedAsync(HttpMethod.Post, "node/nodes/self/remove", new NodeSelfRemoveRequest(nodeId, challenge, SignatureOf(eCDsa, DiGi.Node.Query.SessionSignatureBytes(nodeId, challenge))), "another purpose");
+
+            // A used challenge, signed correctly for the route.
+            await RefusedAsync(HttpMethod.Post, "node/key/rotate", RotateRequest(challenge_Used, DiGi.Node.Query.KeyRotationSignatureBytes(nodeId, challenge_Used, PublicKeyOf(eCDsa_New))), "used challenge");
+            await RefusedAsync(HttpMethod.Put, "node/access/approved", new NodeConsentRequest(consentText, challenge_Used, SignatureOf(eCDsa, DiGi.Node.Query.ConsentSignatureBytes(nodeId, challenge_Used, consentText))), "used challenge");
+            await RefusedAsync(HttpMethod.Post, "node/nodes/self/remove", new NodeSelfRemoveRequest(nodeId, challenge_Used, SignatureOf(eCDsa, DiGi.Node.Query.RemovalSignatureBytes(nodeId, challenge_Used))), "used challenge");
+
+            // Changed after signing: the consent text, and the machine a removal names.
+            challenge = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            await RefusedAsync(HttpMethod.Put, "node/access/approved", new NodeConsentRequest(consentText_Changed, challenge, SignatureOf(eCDsa, DiGi.Node.Query.ConsentSignatureBytes(nodeId, challenge, consentText))), "changed body");
+
+            challenge = await ChallengeAsync(nodeWebAPIHost, nodeId_Second);
+            await RefusedAsync(HttpMethod.Post, "node/nodes/self/remove", new NodeSelfRemoveRequest(nodeId_Second, challenge, SignatureOf(eCDsa, DiGi.Node.Query.RemovalSignatureBytes(nodeId, challenge))), "changed body");
+
+            Assert.Equal("2", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.node WHERE revoked_at IS NULL AND pending_public_key IS NULL AND NOT accept_shared_jobs"));
+        }
+
+        /// <summary>
+        /// Proves the success path of the consent route (04 §2.6): a consent signed by the machine key over a fresh challenge answers 200 with the machine and is stored, and the very same request sent again answers 401.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeAccessController_SignedConsentIsStoredOnce()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            Assert.Equal("False", await ScalarAsync(npgsqlConnection, $"SELECT accept_shared_jobs FROM node.node WHERE id = '{nodeId}'"), true);
+
+            string challenge = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            string consentText = Core.Convert.ToSystem_String(new NodeConsent(true, null))!;
+            NodeConsentRequest nodeConsentRequest = new(consentText, challenge, SignatureOf(eCDsa, DiGi.Node.Query.ConsentSignatureBytes(nodeId, challenge, consentText)));
+
+            for (int i = 0; i < 2; i++)
+            {
+                using HttpRequestMessage httpRequestMessage = new(HttpMethod.Put, "node/access/approved") { Content = Json(nodeConsentRequest) };
+                httpRequestMessage.Headers.Authorization = new("Bearer", sessionToken);
+                using HttpResponseMessage httpResponseMessage = await nodeWebAPIHost.HttpClient.SendAsync(httpRequestMessage);
+                if (i == 0)
+                {
+                    Assert.Equal(nodeId, (await ReadAsync<NodeIdResult>(httpResponseMessage)).NodeId);
+                }
+                else
+                {
+                    Assert.Equal(DiGi.Node.Constants.NodeErrorCode.InvalidSignature, await NodeErrorCodeAsync(httpResponseMessage, HttpStatusCode.Unauthorized));
+                }
+            }
+
+            Assert.Equal("True", await ScalarAsync(npgsqlConnection, $"SELECT accept_shared_jobs FROM node.node WHERE id = '{nodeId}'"), true);
+        }
+
+        /// <summary>
+        /// Proves the life of a challenge (04 §2.5): a signature that does not verify uses the challenge up, so the right signature over it is refused afterwards, a challenge is accepted 59 seconds after it was made and refused after 61, and a challenge that was never issued is refused.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeSessionController_ChallengeIsUsedUpAndExpires()
+        {
+            TestTimeProvider testTimeProvider = new(DateTimeOffset.UtcNow);
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(timeProvider: testTimeProvider);
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            using ECDsa eCDsa_Other = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+
+            async Task<HttpStatusCode> SessionStatusAsync(string challenge, ECDsa eCDsa_Signing)
+            {
+                NodeSessionRequest nodeSessionRequest = new(nodeId, challenge, SignatureOf(eCDsa_Signing, DiGi.Node.Query.SessionSignatureBytes(nodeId, challenge)));
+                using HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, "node/session", string.Empty, nodeSessionRequest);
+                return httpResponseMessage.StatusCode;
+            }
+
+            string challenge_Bad = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            Assert.Equal(HttpStatusCode.Unauthorized, await SessionStatusAsync(challenge_Bad, eCDsa_Other));
+            Assert.Equal(HttpStatusCode.Unauthorized, await SessionStatusAsync(challenge_Bad, eCDsa));
+
+            string challenge_InTime = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            testTimeProvider.UtcNow += TimeSpan.FromSeconds(59);
+            Assert.Equal(HttpStatusCode.OK, await SessionStatusAsync(challenge_InTime, eCDsa));
+
+            string challenge_Late = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            testTimeProvider.UtcNow += TimeSpan.FromSeconds(61);
+            Assert.Equal(HttpStatusCode.Unauthorized, await SessionStatusAsync(challenge_Late, eCDsa));
+
+            Assert.Equal(HttpStatusCode.Unauthorized, await SessionStatusAsync(System.Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)), eCDsa));
+        }
+
+        /// <summary>
+        /// Proves the end of a machine session (04 §2.5): once its expiry passed, the token opens no node route and answers 401.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeSessionController_ExpiredSessionIsRefused()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0");
+
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.node_session SET expires_at = now() - interval '1 second' WHERE node_id = '{nodeId}'");
+
+            string[] routes = ["node/heartbeat?wait=0", "node/jobs/claim"];
+            foreach (string route in routes)
+            {
+                using HttpResponseMessage httpResponseMessage = await PostTextAsync(nodeWebAPIHost, route, sessionToken, "{}");
+                Assert.Equal(HttpStatusCode.Unauthorized, httpResponseMessage.StatusCode);
+            }
+        }
+
+        /// <summary>
+        /// Proves the warning of 04 §2.5: wrong signatures for one machine do not lock it, and the tenth of them inside the window writes one <c>NodeSessionFailures</c> event for its owner - not one before it and none more after it.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeSessionController_RepeatedFailuresWarnTheOwnerOnce()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            using ECDsa eCDsa_Other = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string select_Events = $"SELECT count(*) FROM node.event WHERE type = {(int)NodeEventType.NodeSessionFailures} AND node_id = '{nodeId}'";
+
+            for (int i = 1; i <= DiGi.Node.Constants.Limit.SessionSignatureFailuresBeforeEvent + 2; i++)
+            {
+                string challenge = await ChallengeAsync(nodeWebAPIHost, nodeId);
+                NodeSessionRequest nodeSessionRequest = new(nodeId, challenge, SignatureOf(eCDsa_Other, DiGi.Node.Query.SessionSignatureBytes(nodeId, challenge)));
+                using HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, "node/session", string.Empty, nodeSessionRequest);
+                Assert.Equal(HttpStatusCode.Unauthorized, httpResponseMessage.StatusCode);
+                Assert.Equal(i < DiGi.Node.Constants.Limit.SessionSignatureFailuresBeforeEvent ? "0" : "1", await ScalarAsync(npgsqlConnection, select_Events));
+            }
+
+            Assert.Equal($"{nodeUser.UserId},{(int)NodeEventSeverity.Warning}", await ScalarAsync(npgsqlConnection, $"SELECT recipient_user_id || ',' || severity FROM node.event WHERE type = {(int)NodeEventType.NodeSessionFailures}"));
+            Assert.False(string.IsNullOrWhiteSpace(await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa)));
         }
 
         /// <summary>

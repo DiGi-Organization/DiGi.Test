@@ -12,6 +12,33 @@ namespace DiGi.Node.PostgreSQL.xUnit
 {
     public partial class Facts
     {
+        /// <summary>
+        /// Verifies that retention deletes nothing while the settings cannot be read, rather than falling back to some period, and deletes again once they can.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Retention_UnreadableSettingsDeleteNothing()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
+            NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
+            Guid packageId = await InsertTestPackageAsync(npgsqlConnection);
+            Guid jobId = await InsertFinishedNodeJobAsync(npgsqlConnection, nodeUser, packageId, 400);
+
+            await ExecuteAsync(npgsqlConnection, $"ALTER TABLE {TableName.Setting} RENAME COLUMN previous_value TO previous_value_fact;");
+            try
+            {
+                Assert.Null(await npgsqlConnection.DeleteExpiredNodeDataAsync());
+                Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Job, $"id = '{jobId}'"));
+            }
+            finally
+            {
+                await ExecuteAsync(npgsqlConnection, $"ALTER TABLE {TableName.Setting} RENAME COLUMN previous_value_fact TO previous_value;");
+            }
+
+            Assert.Equal(1, (await npgsqlConnection.DeleteExpiredNodeDataAsync())!.JobCount);
+            Assert.Equal("0", await CountAsync(npgsqlConnection, TableName.Job, $"id = '{jobId}'"));
+        }
+
         private static async Task<Guid> InsertFinishedNodeJobAsync(NpgsqlConnection npgsqlConnection, NodeUser nodeUser, Guid packageId, int days)
         {
             Guid result = await InsertTestNodeJobAsync(npgsqlConnection, nodeUser, packageId);

@@ -23,10 +23,7 @@ namespace DiGi.Node.WebAPI.xUnit
         {
             string key = $"operator-{Guid.NewGuid():N}";
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(true, key));
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -174,10 +171,7 @@ namespace DiGi.Node.WebAPI.xUnit
         {
             string key = $"operator-{Guid.NewGuid():N}";
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(true, key));
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -261,10 +255,7 @@ namespace DiGi.Node.WebAPI.xUnit
         {
             string key = $"operator-{Guid.NewGuid():N}";
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(true, key));
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
             Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "operator.fact.reason");
@@ -305,6 +296,39 @@ namespace DiGi.Node.WebAPI.xUnit
             // The longest reason is 500 characters; a resume with nothing stopped is a repeat and changes nothing.
             using HttpResponseMessage httpResponseMessage_Longest = await SendOperatorReasonAsync(nodeWebAPIHost, "node/admin/resume", key, new string('a', 500));
             Assert.Equal((0, 0), await OperatorCountsAsync(httpResponseMessage_Longest));
+        }
+
+        /// <summary>
+        /// Proves that "Stop now, everything" also ends the jobs that are not at work at that moment (04 §5.1): one whose cancellation waits for the machine and one that is interrupted are both <c>Canceled</c> with the reason of the operator.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeAdminStopController_StopEverything_CancelRequestedAndInterrupted()
+        {
+            string key = $"operator-{Guid.NewGuid():N}";
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(true, key));
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "operator.fact.states");
+
+            (Guid jobId_Interrupted, Guid claimId_Interrupted) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+            using HttpResponseMessage httpResponseMessage_Abandon = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId_Interrupted}/abandon", sessionToken, new NodeJobAbandonRequest(claimId_Interrupted, NodeJobReason.Shutdown, true, null));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Abandon.StatusCode);
+            (Guid jobId_Requested, _) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
+            using HttpResponseMessage httpResponseMessage_Cancel = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, $"node/user/jobs/{jobId_Requested}/cancel", SessionOf(nodeWebAPIHost, nodeUser));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Cancel.StatusCode);
+            Assert.StartsWith("4,", await OperatorJobAsync(npgsqlConnection, jobId_Requested));
+            Assert.StartsWith("5,", await OperatorJobAsync(npgsqlConnection, jobId_Interrupted));
+
+            using HttpResponseMessage httpResponseMessage_Stop = await SendOperatorReasonAsync(nodeWebAPIHost, "node/admin/stop", key, "The fact stops the waiting states.");
+            Assert.Equal((0, 2), await OperatorCountsAsync(httpResponseMessage_Stop));
+
+            Assert.Equal("12,27", await OperatorJobAsync(npgsqlConnection, jobId_Requested));
+            Assert.Equal("12,27", await OperatorJobAsync(npgsqlConnection, jobId_Interrupted));
         }
     }
 }

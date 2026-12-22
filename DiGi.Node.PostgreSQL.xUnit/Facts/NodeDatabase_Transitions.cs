@@ -5,6 +5,7 @@ using DiGi.Node.PostgreSQL.Constants;
 using DiGi.Node.PostgreSQL.Enums;
 using DiGi.PostgreSQL.Classes;
 using Npgsql;
+using System.Linq;
 using System;
 using System.Threading.Tasks;
 
@@ -12,6 +13,28 @@ namespace DiGi.Node.PostgreSQL.xUnit
 {
     public partial class Facts
     {
+        /// <summary>
+        /// Verifies the bounds of a job's log (04 §4, §8): one report adds at most 20 lines of at most 500 characters, and the job keeps its newest 2,000 lines.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Transition_JobLogIsBounded()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
+            NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
+            (Guid nodeId, Guid jobId, Guid claimId) = await ClaimTestNodeJobAsync(npgsqlConnection, testUserDirectory, nodeUser);
+            Assert.Equal(NodeTransitionOutcome.Done, (await npgsqlConnection.StartNodeJobAsync(nodeId, jobId, claimId)).Outcome);
+
+            string[] lines = [.. Enumerable.Range(1, 21).Select(x => $"{x:00} {new string('x', 600)}")];
+            Assert.Equal(NodeTransitionOutcome.Done, (await npgsqlConnection.UpdateNodeJobProgressAsync(nodeId, jobId, claimId, 1, 1, 2, null, lines, null, 0)).Outcome);
+            Assert.Equal("20,500,500", await ScalarAsync(npgsqlConnection, $"SELECT concat_ws(',', count(*), min(length(message)), max(length(message))) FROM {TableName.JobLog} WHERE job_id = '{jobId}'"));
+
+            await ExecuteAsync(npgsqlConnection, $"INSERT INTO {TableName.JobLog} (job_id, seq, at, level, message) SELECT '{jobId}', i, now(), 0, 'filler' FROM generate_series(21, 1990) i");
+            Assert.Equal(NodeTransitionOutcome.Done, (await npgsqlConnection.UpdateNodeJobProgressAsync(nodeId, jobId, claimId, 2, 2, 2, null, lines, null, 0)).Outcome);
+            Assert.Equal("2000,11,2010", await ScalarAsync(npgsqlConnection, $"SELECT concat_ws(',', count(*), min(seq), max(seq)) FROM {TableName.JobLog} WHERE job_id = '{jobId}'"));
+            Assert.StartsWith("11 ", await ScalarAsync(npgsqlConnection, $"SELECT message FROM {TableName.JobLog} WHERE job_id = '{jobId}' ORDER BY seq LIMIT 1"));
+        }
+
         // A ready machine holding one claimed job.
         private static async Task<(Guid NodeId, Guid JobId, Guid ClaimId)> ClaimTestNodeJobAsync(NpgsqlConnection npgsqlConnection, TestUserDirectory testUserDirectory, NodeUser nodeUser, bool idempotent = true)
         {

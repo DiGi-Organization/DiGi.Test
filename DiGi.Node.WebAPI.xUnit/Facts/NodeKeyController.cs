@@ -22,10 +22,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeKeyController_KeyAges()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -81,10 +78,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeKeyController_SameKeyAndLapsedPendingKey()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -144,10 +138,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodePairingController_PairingStartsPerAddress()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             using ECDsa eCDsa = NewNodeKey();
             for (int i = 0; i < DiGi.Node.Constants.Limit.PairingStartsPerAddressPerHour; i++)
@@ -175,10 +166,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserPairingsController_CodeFailureLockout()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -225,10 +213,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserPairingsController_ApprovalLockout()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -299,10 +284,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeSessionController_SessionsPerMachine()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
             using ECDsa eCDsa = NewNodeKey();
@@ -341,10 +323,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserPairingsController_MachineLimit()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -373,6 +352,35 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.Equal(HttpStatusCode.Conflict, httpResponseMessage_Approve.StatusCode);
             NodeErrorResult? nodeErrorResult = Core.Convert.ToDiGi<NodeErrorResult>(await httpResponseMessage_Approve.Content.ReadAsStringAsync())?.FirstOrDefault();
             Assert.Equal(DiGi.Node.Constants.NodeErrorCode.Conflict, nodeErrorResult!.Code);
+        }
+
+        /// <summary>
+        /// Proves the first phase of the two-phase rotation (04 §2.1 rule 6): while the new key waits for its confirmation the old one still opens a session and that session still reports.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeKeyController_OldKeyWorksWhileTheNewOneWaits()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using ECDsa eCDsa = NewNodeKey();
+            using ECDsa eCDsa_New = NewNodeKey();
+            Guid nodeId = await PairMachineAsync(nodeWebAPIHost, nodeUser, "Laptop", eCDsa);
+            string sessionToken = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+
+            string challenge = await ChallengeAsync(nodeWebAPIHost, nodeId);
+            byte[]? bytes = DiGi.Node.Query.KeyRotationSignatureBytes(nodeId, challenge, PublicKeyOf(eCDsa_New));
+            using HttpResponseMessage httpResponseMessage_Rotate = await PostJsonAsync(nodeWebAPIHost, "node/key/rotate", sessionToken, new NodeKeyRotateRequest(PublicKeyOf(eCDsa_New), NodeKeyKind.Software, challenge, SignatureOf(eCDsa, bytes), SignatureOf(eCDsa_New, bytes)));
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Rotate.StatusCode);
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.node WHERE id = '{nodeId}' AND pending_public_key IS NOT NULL"));
+
+            await HeartbeatAsync(nodeWebAPIHost, sessionToken, "0.1.0");
+            string sessionToken_Old = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
+            await HeartbeatAsync(nodeWebAPIHost, sessionToken_Old, "0.1.0");
         }
 
         /// <summary>

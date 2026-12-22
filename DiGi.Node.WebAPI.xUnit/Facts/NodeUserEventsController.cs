@@ -14,6 +14,31 @@ namespace DiGi.Node.WebAPI.xUnit
 {
     public partial class Facts
     {
+        /// <summary>
+        /// Proves the page size of <c>GET node/user/events</c> (04 §6): without <c>take</c> 50 events are answered, a larger one is held to 200 and a smaller one to 1.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeUserEventsController_TakeIsClamped()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            string token = SessionOf(nodeWebAPIHost, nodeUser);
+            await ExecuteAsync(npgsqlConnection, $"INSERT INTO node.event (id, recipient_user_id, recipient_email, type, severity, actor, created_at) SELECT gen_random_uuid(), {nodeUser.UserId}, '{nodeUser.Email}', {(int)NodeEventType.NodePaired}, {(int)NodeEventSeverity.Info}, {(int)NodeEventActor.System}, now() - make_interval(secs => i) FROM generate_series(1, 201) i");
+
+            async Task<int> CountAsync(string query)
+            {
+                using HttpResponseMessage httpResponseMessage = await GetEventsAsync(nodeWebAPIHost, "node/user/events" + query, token);
+                return (await ReadAsync<NodeEventsResult>(httpResponseMessage)).NodeEvents!.Count;
+            }
+
+            Assert.Equal((50, 200, 200, 1), (await CountAsync(string.Empty), await CountAsync("?take=200"), await CountAsync("?take=1000"), await CountAsync("?take=0")));
+        }
+
         // An event written as a row, so a fact chooses its recipient, severity and place in time; second 0 is a minute ago, a higher second is later.
         private static async Task<Guid> InsertEventRouteRowAsync(NpgsqlConnection npgsqlConnection, NodeUser nodeUser, NodeEventType nodeEventType, NodeEventSeverity nodeEventSeverity, int second, Guid? nodeId = null, Guid? jobId = null, string? dataJson = null)
         {
@@ -52,10 +77,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserEventsController_Feed()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -133,10 +155,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserEventsController_Filters_Refusals()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -186,10 +205,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserEventsController_SummaryAndRead()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -265,10 +281,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserNotificationsController_Preferences()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -356,10 +369,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeEventsController_OwnMachineOnly()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 

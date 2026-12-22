@@ -54,10 +54,7 @@ namespace DiGi.Node.WebAPI.xUnit
         {
             string key = $"operator-{Guid.NewGuid():N}";
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new DiGi.Node.WebAPI.Classes.NodeAdminConfiguration(true, key));
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
@@ -119,10 +116,7 @@ namespace DiGi.Node.WebAPI.xUnit
         {
             string key = $"operator-{Guid.NewGuid():N}";
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new DiGi.Node.WebAPI.Classes.NodeAdminConfiguration(true, key));
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
@@ -174,10 +168,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeUserSettingsController_Credentials()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
@@ -249,10 +240,7 @@ namespace DiGi.Node.WebAPI.xUnit
         {
             string key = $"operator-{Guid.NewGuid():N}";
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new DiGi.Node.WebAPI.Classes.NodeAdminConfiguration(true, key));
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
@@ -365,10 +353,7 @@ namespace DiGi.Node.WebAPI.xUnit
         {
             string key = $"operator-{Guid.NewGuid():N}";
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new DiGi.Node.WebAPI.Classes.NodeAdminConfiguration(true, key));
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();

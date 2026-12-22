@@ -20,6 +20,132 @@ namespace DiGi.Node.WebAPI.xUnit
     // The operator alarms of 17 §3.6 (D92) and their route.
     public partial class Facts
     {
+        /// <summary>
+        /// Proves that <see cref="DiGi.Node.WebAPI.Classes.NodeServiceState"/> queues at most one pending raise per alarm key: while the user directory does not answer, many raises of one key ask it once, and a close followed by a raise is still written, in that order.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeServiceState_OnePendingRaisePerKey()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            using BlockingUserDirectory blockingUserDirectory = new();
+            DiGi.Node.WebAPI.Classes.NodeServiceState nodeServiceState = AlarmServiceState(nodeWebAPIHost, blockingUserDirectory);
+
+            const string key = "fact.pending";
+            for (int i = 0; i < 50; i++)
+            {
+                nodeServiceState.RaiseAlarm(key, NodeEventSeverity.Warning, new() { ["alarm"] = "first" });
+            }
+
+            await WaitForAsksAsync(blockingUserDirectory, 1);
+            nodeServiceState.CloseAlarm(key);
+            nodeServiceState.RaiseAlarm(key, NodeEventSeverity.Warning, new() { ["alarm"] = "second" });
+            blockingUserDirectory.Release(100);
+
+            await WaitForAsync(npgsqlConnection, $"SELECT count(*) || ',' || count(*) FILTER (WHERE over_at IS NULL) FROM node.alarm WHERE key = '{key}'", "2,1");
+            Assert.Equal(2, blockingUserDirectory.Asks);
+        }
+
+        /// <summary>
+        /// Proves the same bound across a close: a raise that waits behind a close keeps further raises of its key out, also once the raise from before the close has been written.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeServiceState_OnePendingRaisePerKeyAfterAClose()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            using BlockingUserDirectory blockingUserDirectory = new();
+            DiGi.Node.WebAPI.Classes.NodeServiceState nodeServiceState = AlarmServiceState(nodeWebAPIHost, blockingUserDirectory);
+
+            const string key = "fact.pending.close";
+            nodeServiceState.RaiseAlarm(key, NodeEventSeverity.Warning, new() { ["alarm"] = "first" });
+            await WaitForAsksAsync(blockingUserDirectory, 1);
+            nodeServiceState.CloseAlarm(key);
+            nodeServiceState.RaiseAlarm(key, NodeEventSeverity.Warning, new() { ["alarm"] = "second" });
+
+            // The first raise is written, the second one now waits for the directory.
+            blockingUserDirectory.Release(1);
+            await WaitForAsksAsync(blockingUserDirectory, 2);
+            nodeServiceState.RaiseAlarm(key, NodeEventSeverity.Warning, new() { ["alarm"] = "third" });
+            blockingUserDirectory.Release(100);
+
+            await WaitForAsync(npgsqlConnection, $"SELECT count(*) FILTER (WHERE over_at IS NULL) FROM node.alarm WHERE key = '{key}'", "1");
+            await Task.Delay(500);
+            Assert.Equal(2, blockingUserDirectory.Asks);
+        }
+
+        /// <summary>
+        /// A service state over a temporary <c>Node.json</c> with one operator, writing to the database of the host.
+        /// </summary>
+        /// <param name="nodeWebAPIHost">The running host.</param>
+        /// <param name="userDirectory">The directory the operator is read from.</param>
+        /// <returns>The service state.</returns>
+        private static DiGi.Node.WebAPI.Classes.NodeServiceState AlarmServiceState(NodeWebAPIHost nodeWebAPIHost, IUserDirectory userDirectory)
+        {
+            string directory = TemporaryDirectory();
+            File.WriteAllText(Path.Combine(directory, DiGi.Node.WebAPI.Constants.FileName.NodeConfiguration), "{ \"Enabled\": true, \"OperatorUserIds\": [1] }");
+            return new(directory, null, null, nodeWebAPIHost.Converter, userDirectory);
+        }
+
+        /// <summary>
+        /// Waits until the directory was asked a number of times, at most ten seconds.
+        /// </summary>
+        /// <param name="blockingUserDirectory">The directory.</param>
+        /// <param name="count">The number of asks.</param>
+        /// <returns>A task that completes when the directory was asked that often.</returns>
+        private static async Task WaitForAsksAsync(BlockingUserDirectory blockingUserDirectory, int count)
+        {
+            for (int i = 0; i < 1000 && blockingUserDirectory.Asks < count; i++)
+            {
+                await Task.Delay(10);
+            }
+
+            Assert.Equal(count, blockingUserDirectory.Asks);
+        }
+
+        /// <summary>
+        /// A user directory that answers only when released, the way a user database that hangs does.
+        /// </summary>
+        private sealed class BlockingUserDirectory : IUserDirectory, IDisposable
+        {
+            private readonly SemaphoreSlim semaphoreSlim = new(0);
+
+            private int asks;
+
+            public int Asks => Volatile.Read(ref asks);
+
+            public void Release(int count)
+            {
+                semaphoreSlim.Release(count);
+            }
+
+            public void Dispose()
+            {
+                semaphoreSlim.Dispose();
+            }
+
+            public async Task<NodeUser?> TryGetUserAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default)
+            {
+                Interlocked.Increment(ref asks);
+                await semaphoreSlim.WaitAsync(cancellationToken);
+                return new NodeUser(userId, null);
+            }
+
+            public Task<NodeUser?> TryGetUserAsync(string? email, int commandTimeout = 30, CancellationToken cancellationToken = default) => Task.FromResult<NodeUser?>(null);
+
+            public Task<List<int>?> ExistingUserIdsAsync(IEnumerable<int>? userIds, int commandTimeout = 30, CancellationToken cancellationToken = default) => Task.FromResult<List<int>?>([]);
+
+            public Task<bool> IsSharedDataWriterAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default) => Task.FromResult(false);
+        }
+
         private static int alarmConfigurationSerial;
 
         /// <summary>
@@ -99,10 +225,7 @@ namespace DiGi.Node.WebAPI.xUnit
         {
             string key = $"operator-{Guid.NewGuid():N}";
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(true, key));
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
 
@@ -155,10 +278,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodePairingController_BudgetAlarm()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
             NodeUser nodeUser_1 = nodeWebAPIHost.UserDirectory.CreateUser();
@@ -235,10 +355,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodeServiceState_MinimumVersionAlarm()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
@@ -299,10 +416,7 @@ namespace DiGi.Node.WebAPI.xUnit
         public async Task NodePairingController_BudgetAlarm_NoOperators()
         {
             await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
-            if (!nodeWebAPIHost.HasDatabase)
-            {
-                return;
-            }
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
 
             await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
             using ECDsa eCDsa = NewNodeKey();
