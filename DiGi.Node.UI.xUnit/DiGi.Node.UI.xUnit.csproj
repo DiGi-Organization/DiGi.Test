@@ -30,6 +30,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DiGi.Core.xUnit\DiGi.Core.xUnit.csproj" />
+    <!-- The tray facts run against the in-process node server of the WebAPI facts. -->
+    <ProjectReference Include="..\DiGi.Node.WebAPI.xUnit\DiGi.Node.WebAPI.xUnit.csproj" />
   </ItemGroup>
 
   <ItemGroup>
@@ -41,6 +43,18 @@
     </Reference>
     <Reference Include="DiGi.Node.UI">
       <HintPath>..\..\DiGi.Node.UI\bin\DiGi.Node.UI.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Node.PostgreSQL">
+      <HintPath>..\..\DiGi.Node\bin\DiGi.Node.PostgreSQL.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Node.WebAPI">
+      <HintPath>..\..\DiGi.Node\bin\DiGi.Node.WebAPI.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.PostgreSQL">
+      <HintPath>..\..\DiGi.PostgreSQL\bin\DiGi.PostgreSQL.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.WebAPI">
+      <HintPath>..\..\DiGi.WebAPI\bin\DiGi.WebAPI.dll</HintPath>
     </Reference>
     <Reference Include="DiGi.Serilog">
       <HintPath>..\..\DiGi.Serilog\bin\DiGi.Serilog.dll</HintPath>

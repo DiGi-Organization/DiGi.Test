@@ -14,7 +14,7 @@ namespace DiGi.Node.UI.xUnit
         [Fact]
         public void NodeIdentityFile_SerializationCheck()
         {
-            NodeIdentity nodeIdentity = new(Guid.Parse("11111111-1111-1111-1111-111111111111"), "node.key", NodeKeyKind.Tpm, "pending.key");
+            NodeIdentity nodeIdentity = new(Guid.Parse("11111111-1111-1111-1111-111111111111"), "node.key", NodeKeyKind.Tpm, "pending.key", new DateTimeOffset(2026, 12, 1, 8, 30, 15, 123, TimeSpan.FromHours(1)));
 
             DiGi.Core.xUnit.Query.SerializationCheck(nodeIdentity);
 
@@ -24,10 +24,14 @@ namespace DiGi.Node.UI.xUnit
             Assert.Equal(nodeIdentity.KeyName, copy.KeyName);
             Assert.Equal(nodeIdentity.KeyKind, copy.KeyKind);
             Assert.Equal(nodeIdentity.PendingKeyName, copy.PendingKeyName);
+            Assert.Equal(nodeIdentity.KeyCreatedAt, copy.KeyCreatedAt);
+
+            NodeIdentity nodeIdentity_Read = new(nodeIdentity.ToJsonObject());
+            Assert.Equal(nodeIdentity.KeyCreatedAt, nodeIdentity_Read.KeyCreatedAt);
         }
 
         /// <summary>
-        /// Verifies that writing and reading an identity file gives the same members, and that the written JSON holds exactly the four identity properties plus "_type".
+        /// Verifies that writing and reading an identity file gives the same members, and that the written JSON holds exactly the five identity properties plus "_type".
         /// </summary>
         [Fact]
         public void NodeIdentityFile_WriteThenRead()
@@ -37,7 +41,7 @@ namespace DiGi.Node.UI.xUnit
             try
             {
                 string filePath = Path.Combine(directoryPath, "identity.json");
-                NodeIdentity nodeIdentity = new(Guid.Parse("22222222-2222-2222-2222-222222222222"), "node.key", NodeKeyKind.Tpm, "pending.key");
+                NodeIdentity nodeIdentity = new(Guid.Parse("22222222-2222-2222-2222-222222222222"), "node.key", NodeKeyKind.Tpm, "pending.key", new DateTimeOffset(2026, 12, 1, 8, 30, 15, 123, TimeSpan.Zero));
 
                 Assert.True(DiGi.Node.UI.Modify.Write(nodeIdentity, filePath));
 
@@ -48,6 +52,7 @@ namespace DiGi.Node.UI.xUnit
                 Assert.Equal(nodeIdentity.KeyName, readNodeIdentity.KeyName);
                 Assert.Equal(nodeIdentity.KeyKind, readNodeIdentity.KeyKind);
                 Assert.Equal(nodeIdentity.PendingKeyName, readNodeIdentity.PendingKeyName);
+                Assert.Equal(nodeIdentity.KeyCreatedAt, readNodeIdentity.KeyCreatedAt);
 
                 string text = File.ReadAllText(filePath);
                 JsonObject? jsonObject = JsonNode.Parse(text) as JsonObject;
@@ -57,8 +62,9 @@ namespace DiGi.Node.UI.xUnit
                 Assert.Contains("KeyName", jsonObject.Select(pair => pair.Key));
                 Assert.Contains("KeyKind", jsonObject.Select(pair => pair.Key));
                 Assert.Contains("PendingKeyName", jsonObject.Select(pair => pair.Key));
+                Assert.Contains("KeyCreatedAt", jsonObject.Select(pair => pair.Key));
                 Assert.Contains("_type", jsonObject.Select(pair => pair.Key));
-                Assert.Equal(5, jsonObject.Count);
+                Assert.Equal(6, jsonObject.Count);
             }
             finally
             {
@@ -194,4 +200,4 @@ namespace DiGi.Node.UI.xUnit
             }
         }
     }
-}
+}

@@ -403,4 +403,4 @@ namespace DiGi.Node.UI.xUnit
             Assert.Equal(nodeSettingOptionsDefaults.LogDays, nodeSettingOptions.LogDays);
         }
     }
-}
+}

@@ -71,6 +71,11 @@
     </Reference>
   </ItemGroup>
 
+  <!-- The tray facts of DiGi.Node.UI.xUnit start NodeWebAPIHost. -->
+  <ItemGroup>
+    <InternalsVisibleTo Include="DiGi.Node.UI.xUnit" />
+  </ItemGroup>
+
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>

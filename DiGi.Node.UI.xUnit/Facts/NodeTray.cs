@@ -201,4 +201,4 @@ namespace DiGi.Node.UI.xUnit
             Assert.Equal(expected, DiGi.Node.UI.Query.RunCommand(path));
         }
     }
-}
+}
