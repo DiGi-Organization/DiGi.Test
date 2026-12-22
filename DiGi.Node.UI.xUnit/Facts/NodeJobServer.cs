@@ -1,6 +1,7 @@
 using DiGi.Node.Enums;
 using DiGi.Node.UI.Classes;
 using DiGi.Node.UI.Enums;
+using DiGi.Node.UI.Interfaces;
 using System;
 using System.Diagnostics;
 using System.Threading;
@@ -126,14 +127,14 @@ namespace DiGi.Node.UI.xUnit
 
             private Task task_Jobs = Task.CompletedTask;
 
-            private NodeServerTray(NodeServerFixture nodeServerFixture)
+            private NodeServerTray(NodeServerFixture nodeServerFixture, Func<NodeSession, INodeWorkerHost>? func)
             {
                 (NodeWebAPIClient nodeWebAPIClient, _) = nodeServerFixture.Client();
                 FakeNodeMachine fakeNodeMachine = new();
                 NodeSettingOptions nodeSettingOptions = new();
 
                 nodeSession = new(nodeServerFixture.KeyStore, nodeWebAPIClient, nodeServerFixture.IdentityPath, nodeServerFixture.Clock);
-                NodeJobManager = new(FakeNodeWorkerHost, new FakeNodeRunTurn(), fakeNodeMachine, nodeSession, nodeWebAPIClient, nodeServerFixture.DirectoryPath, () => nodeSettingOptions);
+                NodeJobManager = new(func?.Invoke(nodeSession) ?? FakeNodeWorkerHost, new FakeNodeRunTurn(), fakeNodeMachine, nodeSession, nodeWebAPIClient, nodeServerFixture.DirectoryPath, () => nodeSettingOptions);
                 NodeHeartbeatLoop = new(fakeNodeMachine, nodeSession, nodeWebAPIClient, () => nodeSettingOptions, nodeServerFixture.Clock, ParkedDelayAsync, NodeJobManager);
             }
 
@@ -143,9 +144,9 @@ namespace DiGi.Node.UI.xUnit
 
             public NodeJobManager NodeJobManager { get; }
 
-            public static NodeServerTray Start(NodeServerFixture nodeServerFixture)
+            public static NodeServerTray Start(NodeServerFixture nodeServerFixture, Func<NodeSession, INodeWorkerHost>? func = null)
             {
-                NodeServerTray result = new(nodeServerFixture);
+                NodeServerTray result = new(nodeServerFixture, func);
                 result.task_Jobs = Task.Run(() => result.NodeJobManager.RunAsync(result.cancellationTokenSource.Token));
                 result.task_Heartbeat = Task.Run(() => result.NodeHeartbeatLoop.RunAsync(result.cancellationTokenSource.Token));
 

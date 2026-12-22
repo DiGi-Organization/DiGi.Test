@@ -124,6 +124,14 @@ namespace DiGi.Node.UI.xUnit
                 case "large":
                     return "\"" + new string('a', 1024 * 1024) + "\"";
 
+                case "load":
+                    Assembly assembly = System.Runtime.Loader.AssemblyLoadContext.GetLoadContext(typeof(NodeSandboxTask).Assembly)!.LoadFromAssemblyName(new AssemblyName("Facts.Dependency"));
+                    return new JsonObject() { ["version"] = assembly.GetName().Version!.ToString() }.ToJsonString();
+
+                case "native":
+                    nint handle = System.Runtime.InteropServices.NativeLibrary.Load("facts_native", typeof(NodeSandboxTask).Assembly, null);
+                    return new JsonObject() { ["found"] = System.Runtime.InteropServices.NativeLibrary.TryGetExport(handle, "GetFileVersionInfoSizeW", out _) }.ToJsonString();
+
                 case "attack":
                     // Reaches into the worker and writes a line of its own.
                     object channel = nodeJobContext.GetType().GetField("nodeWorkerChannel", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(nodeJobContext)!;

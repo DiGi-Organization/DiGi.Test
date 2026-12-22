@@ -157,15 +157,15 @@ namespace DiGi.Node.UI.xUnit
             }
 
             /// <summary>Queues a job of a new package for one machine of the account.</summary>
-            public async Task<Guid> OfferJobAsync(Guid nodeId)
+            public async Task<Guid> OfferJobAsync(Guid nodeId, byte[]? manifest = null, byte[]? signature = null, byte[]? package = null, string inputJson = "{}")
             {
                 Guid packageId = Guid.NewGuid();
-                byte[] content = packageId.ToByteArray();
-                DiGi.Node.Classes.PackageManifest packageManifest = new("UIJobsFact" + packageId.ToString("N"), "1.0.0", DiGi.Node.Enums.PackageTrust.System, DiGi.Node.Enums.PackageKind.Task, 1, null, null, null, null, DiGi.Node.Enums.NodeSandboxMode.Undefined, null, null, new DiGi.Node.Classes.PackageExecution(true, false, 5, false), null, null, new DiGi.Node.Classes.PackageLimits(null, 256, null, null));
+                byte[] content = package ?? packageId.ToByteArray();
+                DiGi.Node.Classes.PackageManifest packageManifest = manifest is not null ? Core.Convert.ToDiGi<DiGi.Node.Classes.PackageManifest>(Encoding.UTF8.GetString(manifest))![0]! : new("UIJobsFact" + packageId.ToString("N"), "1.0.0", DiGi.Node.Enums.PackageTrust.System, DiGi.Node.Enums.PackageKind.Task, 1, null, null, null, null, DiGi.Node.Enums.NodeSandboxMode.Undefined, null, null, new DiGi.Node.Classes.PackageExecution(true, false, 5, false), null, null, new DiGi.Node.Classes.PackageLimits(null, 256, null, null));
                 packageIds.Add(packageId);
-                Assert.Equal(DiGi.Node.PostgreSQL.Enums.NodeInsertOutcome.Inserted, await DiGi.Node.PostgreSQL.Modify.InsertNodePackageAsync(npgsqlConnection, packageId, packageManifest, System.Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(content)), [1], DiGi.Node.Enums.NodeSignatureAlgorithm.EcdsaP256Sha256, content, null, null, DiGi.Node.Enums.NodePackageCreator.Pipeline, null, Encoding.UTF8.GetBytes(Core.Convert.ToSystem_String(packageManifest)!)));
+                Assert.Equal(DiGi.Node.PostgreSQL.Enums.NodeInsertOutcome.Inserted, await DiGi.Node.PostgreSQL.Modify.InsertNodePackageAsync(npgsqlConnection, packageId, packageManifest, System.Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(content)), signature ?? [1], DiGi.Node.Enums.NodeSignatureAlgorithm.EcdsaP256Sha256, content, null, null, DiGi.Node.Enums.NodePackageCreator.Pipeline, null, manifest ?? Encoding.UTF8.GetBytes(Core.Convert.ToSystem_String(packageManifest)!)));
 
-                DiGi.Node.Classes.NodeJob nodeJob = new(Guid.NewGuid(), User.UserId, User.Email, packageId, null, DiGi.Node.Enums.NodeJobTarget.Node, nodeId, null, null, null, "{}", null, DiGi.Node.Enums.NodeJobStatus.Queued, DiGi.Node.Enums.NodeJobReason.Undefined, null, null, null, 0, null, 0, null, null, null, null, null, null, null, null, false);
+                DiGi.Node.Classes.NodeJob nodeJob = new(Guid.NewGuid(), User.UserId, User.Email, packageId, null, DiGi.Node.Enums.NodeJobTarget.Node, nodeId, null, null, null, inputJson, null, DiGi.Node.Enums.NodeJobStatus.Queued, DiGi.Node.Enums.NodeJobReason.Undefined, null, null, null, 0, null, 0, null, null, null, null, null, null, null, null, false);
                 jobIds.Add(nodeJob.Id);
                 DiGi.Node.PostgreSQL.Classes.NodeJobInsertResult nodeJobInsertResult = await DiGi.Node.PostgreSQL.Modify.InsertNodeJobAsync(npgsqlConnection, nodeJob, DiGi.Node.Enums.NodeJobCreator.User, null, null);
                 Assert.Equal(DiGi.Node.PostgreSQL.Enums.NodeInsertOutcome.Inserted, nodeJobInsertResult.Outcome);
