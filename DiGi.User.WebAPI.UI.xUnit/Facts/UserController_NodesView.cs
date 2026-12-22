@@ -1,0 +1,80 @@
+using DiGi.User.WebAPI.UI.Classes;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using System;
+using System.Net;
+using System.Net.Http;
+using System.Reflection;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+
+namespace DiGi.User.WebAPI.UI.xUnit
+{
+    public partial class Facts
+    {
+        /// <summary>
+        /// Tests that the shipped Nodes view holds what <c>wwwroot/js/user.js</c> reads and calls: every <c>data-role</c> hook, one element around the run form and the job list (<c>setupNodeJobs</c> reads both), and the wiring calls. The pairing block is rendered on both addresses, shown only by <c>/settings/nodes/pair</c>.
+        /// </summary>
+        [Fact]
+        public async Task UserController_NodesView()
+        {
+            UserServiceStub userServiceStub = new((httpRequestMessage, body) => new HttpResponseMessage(HttpStatusCode.OK));
+
+            WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();
+            webApplicationBuilder.WebHost.UseTestServer();
+            await Modify.InitializeAsync(webApplicationBuilder.Services);
+            webApplicationBuilder.Services.AddSingleton<IHttpClientFactory>(new UserServiceStubHttpClientFactory(userServiceStub));
+            // The fixture layout of this assembly renders the Scripts section, as a host's layout does.
+            webApplicationBuilder.Services.AddControllersWithViews()
+                .AddApplicationPart(Assembly.GetExecutingAssembly())
+                .AddApplicationPart(typeof(UserController).Assembly);
+
+            await using WebApplication webApplication = webApplicationBuilder.Build();
+            webApplication.MapControllers();
+            await webApplication.StartAsync();
+
+            using HttpClient httpClient = webApplication.GetTestClient();
+            httpClient.DefaultRequestHeaders.Add("Cookie", $"{Constants.Default.UserTokenCookieName}=good-token");
+
+            using HttpResponseMessage httpResponseMessage = await httpClient.GetAsync("settings/nodes");
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            string body = await httpResponseMessage.Content.ReadAsStringAsync();
+
+            foreach (string role in new[]
+            {
+                "banners", "list", "empty", "status",
+                "pairing", "pairing-open", "pairing-code", "pairing-code-field", "pairing-machine", "pairing-error", "pairing-confirm", "pairing-name", "pairing-replace", "pairing-connect", "pairing-cancel",
+                "run-script", "run-input", "run-machine", "run-submit",
+                "filter-node", "filter-job", "filter-category", "notifications"
+            })
+            {
+                Assert.Contains($"data-role=\"{role}\"", body, StringComparison.Ordinal);
+            }
+
+            foreach (string id in new[] { "settings-nodes-machines", "settings-nodes-work", "settings-nodes-activity", "settings-nodes-limits" })
+            {
+                Assert.Contains($"id=\"{id}\"", body, StringComparison.Ordinal);
+            }
+
+            Assert.Matches(new Regex("id=\"settings-nodes-work\">\\s*<section id=\"settings-nodes-run\"[\\s\\S]*?<section id=\"settings-nodes-jobs\""), body);
+
+            foreach (string call in new[] { "setupNodes('settings-nodes-machines')", "setupNodePairing()", "setupNodeJobs('settings-nodes-work')", "setupNodeActivity('settings-nodes-activity')", "setupNodeSettings('settings-nodes-limits')" })
+            {
+                Assert.Contains($"digiUser.{call};", body, StringComparison.Ordinal);
+            }
+
+            // The download address is resolved, not left with its "~".
+            Assert.Contains("href=\"/settings/nodes/download\"", body, StringComparison.Ordinal);
+            Assert.Matches(new Regex("<section id=\"settings-nodes-pairing\"[^>]* hidden=\"hidden\""), body);
+
+            using HttpResponseMessage httpResponseMessage_Pair = await httpClient.GetAsync("settings/nodes/pair?code=abc");
+            string body_Pair = await httpResponseMessage_Pair.Content.ReadAsStringAsync();
+            Assert.Matches(new Regex("<section id=\"settings-nodes-pairing\"(?![^>]* hidden=)[^>]*>"), body_Pair);
+
+            Assert.Empty(userServiceStub.Requests);
+
+            await webApplication.StopAsync();
+        }
+    }
+}
