@@ -7,6 +7,9 @@
     @* The marker the facts look for: proof that the host's layout wraps a view shipped by DiGi.User.WebAPI.UI. *@
     <header id="test-layout">DIGI-TEST-LAYOUT</header>
 
+    @* The one line a host adds for the bell of DiGi.User.WebAPI.UI (10 §2.5). *@
+    @await Html.PartialAsync("_NodeBell")
+
     @RenderBody()
 
     @await RenderSectionAsync("Scripts", required: false)
