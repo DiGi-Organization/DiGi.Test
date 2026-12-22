@@ -63,7 +63,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                 Assert.Equal(5L, await openBuildingPostgreSQLConverter.ReplaceMatchesAsync("eubucco", datasetId.Value, [countyId_MatchSummary], openBuildingMatches, new OpenBuildingMatchParameters()));
 
                 using GISWebAPIConfigurationFileWatcher gISWebAPIConfigurationFileWatcher = new(path);
-                OpenBuildingController controller = new(gISWebAPIConfigurationFileWatcher, openBuildingPostgreSQLConverter);
+                OpenBuildingController controller = new(gISWebAPIConfigurationFileWatcher, openBuildingPostgreSQLConverter, new PostgreSQL.Classes.OpenBuildingPlanningMeasurePostgreSQLConverter(null));
                 controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
 
                 // The box over the scratch square: four components, read back through the wire body.

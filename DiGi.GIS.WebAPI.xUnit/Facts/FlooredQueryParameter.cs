@@ -77,6 +77,8 @@ namespace DiGi.GIS.WebAPI.xUnit
                 (typeof(OpenBuildingController), nameof(OpenBuildingController.GetMatchSummariesAsync), "commandTimeout", 0, false),
                 (typeof(OpenBuildingController), nameof(OpenBuildingController.GetMatchSummariesByCountyIdsAsync), "commandTimeout", 0, false),
                 (typeof(OpenBuildingController), nameof(OpenBuildingController.GetAttributeCompletenessAsync), "commandTimeout", 0, false),
+                (typeof(OpenBuildingController), nameof(OpenBuildingController.GetPlanningMeasuresAsync), "commandTimeout", 0, false),
+                (typeof(OpenBuildingController), nameof(OpenBuildingController.GetPlanningDifferencesAsync), "commandTimeout", 0, false),
                 (typeof(OrtoAreaController), nameof(OrtoAreaController.ValidationSummaryAsync), "commandTimeout", 0, false),
                 (typeof(UnitController), nameof(UnitController.GetStatisticalDataCollectionAsync), "commandTimeout", 0, false),
                 (typeof(OrtoDatasController), nameof(OrtoDatasController.GetQueueSummariesByCountyIdsAsync), "commandTimeout", 0, false),
@@ -118,6 +120,12 @@ namespace DiGi.GIS.WebAPI.xUnit
                 (typeof(OrtoDatasController), nameof(OrtoDatasController.NextBuilding2DReferencesAsync), "count", 1, false),
                 (typeof(OrtoDatasController), nameof(OrtoDatasController.NextBuilding2DReferencesAsync), "claimTimeoutMinutes", 1, false),
                 (typeof(OrtoDatasController), nameof(OrtoDatasController.NextBuilding2DReferencesAsync), "maxAttempts", 1, false),
+
+                // the floors of the planning measure reads (DiGi.GIS.WebAPI#109): an area and two significance fractions cannot be negative.
+                (typeof(OpenBuildingController), nameof(OpenBuildingController.GetPlanningMeasuresAsync), "minArea", 0, false),
+                (typeof(OpenBuildingController), nameof(OpenBuildingController.GetPlanningDifferencesAsync), "minArea", 0, false),
+                (typeof(OpenBuildingController), nameof(OpenBuildingController.GetPlanningDifferencesAsync), "relativeThreshold", 0, false),
+                (typeof(OpenBuildingController), nameof(OpenBuildingController.GetPlanningDifferencesAsync), "shareThreshold", 0, false),
 
                 // positive-identifier selectors: the action guards id/countyId/parentId/subdivisionId/administrativeAreal2DId against <= 0.
                 (typeof(AdministrativeAreal2DController), nameof(AdministrativeAreal2DController.GetAdministrativeAreal2DReferenceByIdAsync), "id", 1, false),
@@ -200,7 +208,8 @@ namespace DiGi.GIS.WebAPI.xUnit
             // 80 since openbuilding/matchsummary and matchsummarybycountyids (DiGi-Organization/DiGi.GIS.WebAPI#108);
             // 81 since buildingdata/bystreet.
             // 82 since openbuilding/attributecompleteness (DiGi-Organization/DiGi.GIS.PostgreSQL#160).
-            Assert.Equal(82, count);
+            // 84 since openbuilding/planningmeasures and planningdifferences (DiGi-Organization/DiGi.GIS.WebAPI#109).
+            Assert.Equal(84, count);
         }
 
         /// <summary>

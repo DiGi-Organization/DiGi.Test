@@ -30,7 +30,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             try
             {
                 using GISWebAPIConfigurationFileWatcher gISWebAPIConfigurationFileWatcher = new(path);
-                OpenBuildingController controller = new(gISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.OpenBuildingPostgreSQLConverter(null));
+                OpenBuildingController controller = new(gISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.OpenBuildingPostgreSQLConverter(null), new PostgreSQL.Classes.OpenBuildingPlanningMeasurePostgreSQLConverter(null));
                 controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
 
                 // Dataset key: missing and unknown are refused before the county list is looked at.
@@ -78,7 +78,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             try
             {
                 using GISWebAPIConfigurationFileWatcher gISWebAPIConfigurationFileWatcher = new(path);
-                OpenBuildingController controller = new(gISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.OpenBuildingPostgreSQLConverter(new DiGi.PostgreSQL.Classes.ConnectionData("127.0.0.1", "user", "pass", "db", 1)));
+                OpenBuildingController controller = new(gISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.OpenBuildingPostgreSQLConverter(new DiGi.PostgreSQL.Classes.ConnectionData("127.0.0.1", "user", "pass", "db", 1)), new PostgreSQL.Classes.OpenBuildingPlanningMeasurePostgreSQLConverter(null));
                 controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
 
                 AssertTransient503(controller, await controller.GetAttributeCompletenessAsync("eubucco", [1]));
@@ -131,7 +131,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                 OpenBuildingPostgreSQLConverter openBuildingPostgreSQLConverter = new(connectionData_Storage);
 
                 using GISWebAPIConfigurationFileWatcher gISWebAPIConfigurationFileWatcher = new(path);
-                OpenBuildingController controller = new(gISWebAPIConfigurationFileWatcher, openBuildingPostgreSQLConverter);
+                OpenBuildingController controller = new(gISWebAPIConfigurationFileWatcher, openBuildingPostgreSQLConverter, new PostgreSQL.Classes.OpenBuildingPlanningMeasurePostgreSQLConverter(null));
                 controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
 
                 // The scratch county part: read back through the wire body.
