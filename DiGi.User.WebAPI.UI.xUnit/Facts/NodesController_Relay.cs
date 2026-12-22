@@ -182,10 +182,10 @@ namespace DiGi.User.WebAPI.UI.xUnit
             await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetEventsSummaryAsync();
             Assert.Equal(Constants.Default.NodeUserEventsUri + "/summary", userServiceStub.Requests[1].RequestUri?.ToString());
 
-            await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetEventsAsync(5, 10, id, id_Job, "Jobs");
-            Assert.Equal(Constants.Default.NodeUserEventsUri + "?after=5&take=10&nodeId=" + id.ToString("D") + "&jobId=" + id_Job.ToString("D") + "&category=Jobs", userServiceStub.Requests[2].RequestUri?.ToString());
+            await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetEventsAsync(5, 10, id, id_Job, "Jobs", "638_1&x");
+            Assert.Equal(Constants.Default.NodeUserEventsUri + "?after=5&take=10&nodeId=" + id.ToString("D") + "&jobId=" + id_Job.ToString("D") + "&category=Jobs&before=638_1%26x", userServiceStub.Requests[2].RequestUri?.AbsoluteUri);
 
-            await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetEventsAsync(null, null, null, null, null);
+            await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetEventsAsync(null, null, null, null, null, null);
             Assert.Equal(Constants.Default.NodeUserEventsUri, userServiceStub.Requests[3].RequestUri?.ToString());
 
             JsonObject jsonObject = [];

@@ -47,7 +47,8 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 "pairing", "pairing-open", "pairing-code", "pairing-code-field", "pairing-machine", "pairing-error", "pairing-confirm", "pairing-name", "pairing-replace", "pairing-connect", "pairing-cancel",
                 "run-script", "run-input", "run-machine", "run-submit", "run-form", "run-empty", "run-requirements", "run-parameters", "run-json", "run-fit", "run-reason", "run-message",
                 "more", "job-missing",
-                "filter-node", "filter-job", "filter-category", "notifications"
+                "filter-node", "filter-job", "filter-category", "notifications",
+                "message", "older", "notifications-open", "notifications-dialog", "notifications-message", "notifications-save", "notifications-close"
             })
             {
                 Assert.Contains($"data-role=\"{role}\"", body, StringComparison.Ordinal);
