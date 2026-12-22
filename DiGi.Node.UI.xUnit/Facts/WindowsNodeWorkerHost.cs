@@ -26,7 +26,7 @@ namespace DiGi.Node.UI.xUnit
         {
             using SandboxHarness sandboxHarness = new();
             using PackageHarness packageHarness = new();
-            using WindowsNodeWorkerHost windowsNodeWorkerHost = new(sandboxHarness.Launcher, packageHarness.Cache(), 90, "1.0.0");
+            using WindowsNodeWorkerHost windowsNodeWorkerHost = WorkerHost(sandboxHarness, packageHarness.Cache());
             byte[] bytes_Native = File.ReadAllBytes(Path.Combine(Environment.SystemDirectory, "version.dll"));
 
             NodeWorkerOutcome?[] nodeWorkerOutcomes = await Task.WhenAll(
@@ -57,14 +57,14 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
-        /// Verifies that a signed package this version cannot run is refused, that a job that was not prepared does not start, and that the host lets no job be claimed before the self-check exists.
+        /// Verifies that a signed package this version cannot run is refused, that a job that was not prepared does not start, and that the sandbox counts as unchecked until the self-check ran and as failed when its package is missing.
         /// </summary>
         [Fact]
         public async Task WindowsNodeWorkerHost_Refuses()
         {
             using SandboxHarness sandboxHarness = new();
             using PackageHarness packageHarness = new();
-            using WindowsNodeWorkerHost windowsNodeWorkerHost = new(sandboxHarness.Launcher, packageHarness.Cache(), 90, "1.0.0");
+            using WindowsNodeWorkerHost windowsNodeWorkerHost = WorkerHost(sandboxHarness, packageHarness.Cache());
 
             NodeJobClaimResult nodeJobClaimResult = Claim(packageHarness, "sum", PackageKind.Step, NodeSandboxMode.Lpac);
             NodeWorkerOutcome? nodeWorkerOutcome = await windowsNodeWorkerHost.PrepareAsync(nodeJobClaimResult, sandboxHarness.DirectoryPath);
@@ -73,10 +73,34 @@ namespace DiGi.Node.UI.xUnit
             Assert.Contains("steps", nodeWorkerOutcome!.Message, StringComparison.Ordinal);
             Assert.Null(await windowsNodeWorkerHost.StartAsync(nodeJobClaimResult, sandboxHarness.DirectoryPath, null));
             Assert.Null(windowsNodeWorkerHost.SandboxOk);
+
+            using WindowsNodeWorkerHost windowsNodeWorkerHost_Missing = WorkerHost(sandboxHarness, packageHarness.Cache(), Path.Combine(sandboxHarness.DirectoryPath, "missing.dll"));
+            await windowsNodeWorkerHost_Missing.CheckSandboxAsync();
+            Assert.False(windowsNodeWorkerHost_Missing.SandboxOk);
         }
 
         /// <summary>
-        /// Against the real routes: the tray claims a job, continues the download of its package, runs it in a sandbox and delivers its result.
+        /// Verifies that the host puts the package of the self-check into the cache, where sandboxes read it, runs the self-check from there and says that the sandbox is in order; a second time finds the package in place.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task WindowsNodeWorkerHost_ChecksTheSandbox()
+        {
+            using SandboxHarness sandboxHarness = new();
+            using PackageHarness packageHarness = new();
+            string path = await packageHarness.Cache().AddAsync(CanarySourcePath, sandboxHarness.Launcher.CapabilitySid!) ?? string.Empty;
+            Assert.StartsWith(packageHarness.FilesPath, path, StringComparison.Ordinal);
+
+            NodeCanaryResult nodeCanaryResult = await CanaryAsync(sandboxHarness, path: path);
+            Assert.Empty(nodeCanaryResult.Failures);
+            Skip.If(nodeCanaryResult.Unproven.Count > 0, string.Join("; ", nodeCanaryResult.Unproven));
+
+            using WindowsNodeWorkerHost windowsNodeWorkerHost = WorkerHost(sandboxHarness, packageHarness.Cache());
+            await windowsNodeWorkerHost.CheckSandboxAsync();
+            Assert.True(windowsNodeWorkerHost.SandboxOk);
+        }
+
+        /// <summary>
+        /// Against the real routes: the tray checks its sandbox, claims a job, continues the download of its package, runs it there and delivers its result.
         /// </summary>
         [MediumSkippableFact]
         public async Task WindowsNodeWorkerHost_RunsAJobOfTheServer()
@@ -111,9 +135,12 @@ namespace DiGi.Node.UI.xUnit
                 await using NodeServerTray nodeServerTray = NodeServerTray.Start(nodeServerFixture, x =>
                 {
                     NodePackageCache nodePackageCache = new(nodeServerFixture.DirectoryPath, new NodeJobChannel(x, nodeWebAPIClient), [new PackageKey("release", System.Convert.ToBase64String(eCDsa.ExportSubjectPublicKeyInfo()))], () => new NodeSettingOptions() { MinFreeDiskGiB = 0 });
-                    windowsNodeWorkerHost = new WindowsNodeWorkerHost(sandboxHarness.Launcher, nodePackageCache, 90, "1.0.0");
-                    return new CheckedNodeWorkerHost(windowsNodeWorkerHost);
+                    windowsNodeWorkerHost = WorkerHost(sandboxHarness, nodePackageCache);
+                    return windowsNodeWorkerHost;
                 });
+
+                // As in the tray: the server hears at once that the sandbox passed, and offers the job only then.
+                nodeServerTray.NodeJobManager.ActivityChanged += (_, _) => nodeServerTray.NodeHeartbeatLoop.Signal();
 
                 await UntilJobAsync(nodeServerFixture, jobId, NodeJobStatus.Succeeded);
             }
@@ -126,44 +153,9 @@ namespace DiGi.Node.UI.xUnit
             Assert.Equal(3, System.Convert.ToInt32(await nodeServerFixture.ScalarAsync($"SELECT (result->>'sum')::int FROM node.job WHERE id = '{jobId}'"), System.Globalization.CultureInfo.InvariantCulture));
         }
 
-        /// <summary>
-        /// A host whose self-check has passed.
-        /// </summary>
-        // TODO [NodeCanary]: remove once the host has its self-check (stage 4 of DiGi-Organization/DiGi.Node#8).
-        private sealed class CheckedNodeWorkerHost : INodeWorkerHost
+        private static WindowsNodeWorkerHost WorkerHost(SandboxHarness sandboxHarness, NodePackageCache nodePackageCache, string? path_Canary = null)
         {
-            private readonly INodeWorkerHost nodeWorkerHost;
-
-            public CheckedNodeWorkerHost(INodeWorkerHost nodeWorkerHost)
-            {
-                this.nodeWorkerHost = nodeWorkerHost;
-            }
-
-            public int? RuntimeApi => nodeWorkerHost.RuntimeApi;
-
-            public bool? SandboxOk => true;
-
-            public string? WorkerVersion => nodeWorkerHost.WorkerVersion;
-
-            public void DeleteLeftoverProfiles()
-            {
-                nodeWorkerHost.DeleteLeftoverProfiles();
-            }
-
-            public Task<NodeWorkerOutcome?> PrepareAsync(NodeJobClaimResult nodeJobClaimResult, string jobDirectory, CancellationToken cancellationToken = default)
-            {
-                return nodeWorkerHost.PrepareAsync(nodeJobClaimResult, jobDirectory, cancellationToken);
-            }
-
-            public void SetCpuPercent(int cpuPercent)
-            {
-                nodeWorkerHost.SetCpuPercent(cpuPercent);
-            }
-
-            public Task<INodeWorker?> StartAsync(NodeJobClaimResult nodeJobClaimResult, string jobDirectory, string? checkpointJson, CancellationToken cancellationToken = default)
-            {
-                return nodeWorkerHost.StartAsync(nodeJobClaimResult, jobDirectory, checkpointJson, cancellationToken);
-            }
+            return new WindowsNodeWorkerHost(sandboxHarness.Launcher, nodePackageCache, Canary(sandboxHarness), path_Canary ?? CanarySourcePath, 90, "1.0.0");
         }
 
         private static NodeJobClaimResult Claim(PackageHarness packageHarness, string action, PackageKind packageKind, NodeSandboxMode nodeSandboxMode, params (string Path, byte[] Bytes)[] files)

@@ -757,6 +757,22 @@ namespace DiGi.Node.UI.xUnit
             /// <summary>Whether <see cref="DeleteLeftoverProfiles"/> throws, as when Windows refuses.</summary>
             public bool LeftoverDeleteFails { get; set; }
 
+            /// <summary>How often the sandbox was checked.</summary>
+            public int SandboxChecks { get; private set; }
+
+            /// <summary>What the check does, or null when it changes nothing.</summary>
+            public Func<Task>? SandboxCheck { get; set; }
+
+            public async Task CheckSandboxAsync(CancellationToken cancellationToken = default)
+            {
+                SandboxChecks++;
+                Interlocked.Increment(ref version);
+                if (SandboxCheck is not null)
+                {
+                    await SandboxCheck();
+                }
+            }
+
             public void DeleteLeftoverProfiles()
             {
                 lock (Workers)

@@ -1,5 +1,6 @@
 using DiGi.Node.Classes;
 using DiGi.Node.Enums;
+using DiGi.Node.UI.Constants;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -113,6 +114,60 @@ namespace DiGi.Node.UI.xUnit
                 Assert.True(nodeJobHarness.Host.Workers.Count == 0, name);
                 Assert.True(nodeJobHarness.Manager.IsWaitingForTurn == (name == "no run turn"), name);
             }
+        }
+
+        /// <summary>
+        /// The sandbox is checked at the start, without holding the look at the jobs up. Nothing is claimed before it passed; an open answer is checked again after a minute, a failure after an hour, a pass not at all.
+        /// </summary>
+        [MediumFact]
+        public async Task NodeJobScheduling_ChecksTheSandboxFirst()
+        {
+            await using NodeJobHarness nodeJobHarness = new();
+            TaskCompletionSource taskCompletionSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            nodeJobHarness.Host.SandboxOk = null;
+            nodeJobHarness.Host.SandboxCheck = () => taskCompletionSource.Task;
+            FakeNodeJob fakeNodeJob = nodeJobHarness.Server.Offer();
+            nodeJobHarness.Offer();
+
+            await nodeJobHarness.TickAsync();
+            await nodeJobHarness.AdvanceAsync(2);
+            Assert.Equal((1, 0), (nodeJobHarness.Host.SandboxChecks, nodeJobHarness.Server.Requests.Count));
+
+            // The check ends without an answer, and the next one throws, which leaves the answer open too.
+            taskCompletionSource.SetResult();
+            await nodeJobHarness.AdvanceAsync(1);
+            Assert.Equal(1, nodeJobHarness.Host.SandboxChecks);
+            nodeJobHarness.Host.SandboxCheck = () => throw new InvalidOperationException("Windows refused.");
+            nodeJobHarness.Clock.Advance(Timing.SandboxRetry);
+            await nodeJobHarness.TickAsync();
+            Assert.Equal(2, nodeJobHarness.Host.SandboxChecks);
+
+            nodeJobHarness.Host.SandboxCheck = () =>
+            {
+                nodeJobHarness.Host.SandboxOk = false;
+                return Task.CompletedTask;
+            };
+            nodeJobHarness.Clock.Advance(Timing.SandboxRetry);
+            await nodeJobHarness.TickAsync();
+            Assert.Equal(3, nodeJobHarness.Host.SandboxChecks);
+
+            nodeJobHarness.Host.SandboxCheck = () =>
+            {
+                nodeJobHarness.Host.SandboxOk = true;
+                return Task.CompletedTask;
+            };
+            nodeJobHarness.Clock.Advance(Timing.SandboxRetry);
+            await nodeJobHarness.TickAsync();
+            Assert.Equal((3, 0), (nodeJobHarness.Host.SandboxChecks, nodeJobHarness.Server.Requests.Count));
+
+            nodeJobHarness.Clock.Advance(Timing.SandboxRecheck);
+            await nodeJobHarness.TickAsync();
+            Assert.Equal(4, nodeJobHarness.Host.SandboxChecks);
+
+            await nodeJobHarness.RunJobsAsync(fakeNodeJob);
+            nodeJobHarness.Clock.Advance(Timing.SandboxRecheck);
+            await nodeJobHarness.TickAsync();
+            Assert.Equal(4, nodeJobHarness.Host.SandboxChecks);
         }
 
         /// <summary>
