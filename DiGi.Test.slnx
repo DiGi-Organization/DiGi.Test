@@ -547,6 +547,17 @@
       <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
+    <Project Path="../DiGi.Node.UI/DiGi.Node.UI/DiGi.Node.UI.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
+      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
+      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
+      <BuildDependency Project="../DiGi.UI.Windows/DiGi.UI.Windows/DiGi.UI.Windows.csproj" />
+    </Project>
+    <Project Path="DiGi.Node.UI.xUnit/DiGi.Node.UI.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Node.UI/DiGi.Node.UI/DiGi.Node.UI.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
     <Project Path="../DiGi.Node/DiGi.Node.PostgreSQL/DiGi.Node.PostgreSQL.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
