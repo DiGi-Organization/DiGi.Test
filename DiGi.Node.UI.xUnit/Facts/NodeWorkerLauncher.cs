@@ -361,14 +361,15 @@ namespace DiGi.Node.UI.xUnit
         {
             private readonly List<string> directories = [];
 
-            public SandboxHarness()
+            /// <param name="path">A folder of the program to copy whole, or null for the worker of the build.</param>
+            public SandboxHarness(string? path = null)
             {
                 DirectoryPath = Directory.CreateTempSubdirectory("digi-node-").FullName;
                 string directory_App = Directory.CreateDirectory(Path.Combine(DirectoryPath, "app")).FullName;
                 string directory_Source = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "DiGi.Node.UI", "bin"));
-                foreach (string name in new string[] { "DiGi.Node.Worker.exe", "DiGi.Node.Worker.dll", "DiGi.Node.Worker.deps.json", "DiGi.Node.Worker.runtimeconfig.json", "DiGi.Node.Runtime.dll" })
+                foreach (string path_Source in path is null ? Array.ConvertAll(["DiGi.Node.Worker.exe", "DiGi.Node.Worker.dll", "DiGi.Node.Worker.deps.json", "DiGi.Node.Worker.runtimeconfig.json", "DiGi.Node.Runtime.dll"], x => Path.Combine(directory_Source, x)) : Directory.GetFiles(path))
                 {
-                    File.Copy(Path.Combine(directory_Source, name), Path.Combine(directory_App, name));
+                    File.Copy(path_Source, Path.Combine(directory_App, Path.GetFileName(path_Source)));
                 }
 
                 ProfilePrefix = string.Concat("DiGi.Fact.", Guid.NewGuid().ToString("N").AsSpan(0, 8), ".");

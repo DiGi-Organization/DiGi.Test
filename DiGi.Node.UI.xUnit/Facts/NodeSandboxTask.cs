@@ -106,6 +106,14 @@ namespace DiGi.Node.UI.xUnit
 
                     return "{}";
 
+                case "runtime":
+                    return new JsonObject() { ["directory"] = System.Runtime.InteropServices.RuntimeEnvironment.GetRuntimeDirectory() }.ToJsonString();
+
+                case "early":
+                    nodeJobContext.Log(NodeLogLevel.Information, "Before anybody listens");
+                    await Task.Delay(1500);
+                    return "{}";
+
                 case "throw":
                     throw new ArgumentException("Wrong input: Łódź");
 

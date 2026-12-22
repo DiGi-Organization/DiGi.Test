@@ -68,6 +68,13 @@ namespace DiGi.Node.UI.xUnit
                 await mainWindow.LoadNodeEventsAsync(x => Task.FromResult<List<NodeEvent>?>(null));
                 AssertLaidOut(mainWindow, width, height, "TextBlock_ActivityStatus", "Border_Sandbox", "Button_Remove");
 
+                // The longest text of the button beside the speed, and an offline job.
+                mainWindow.SetWorkerHost(true, true);
+                mainWindow.SetMeasuring(false, true);
+                mainWindow.SetJobs([new NodeJobInfo(Guid.NewGuid(), new string('W', 80), 4210, 12000, null, "a@example.test", true, true, true, false) { NodeSandboxMode = NodeSandboxMode.AppContainer, TimeLeft = new TimeSpan(23, 59, 0) }], true);
+                AssertLaidOut(mainWindow, width, height, "TextBlock_Specification", "Button_Measure", "ScrollViewer_Jobs", "Button_Remove");
+                mainWindow.SetJobs(null, false);
+
                 // Closed before the data arrives.
                 TaskCompletionSource<List<NodeEvent>?> taskCompletionSource_Late = new();
                 Task task_Late = mainWindow.LoadNodeEventsAsync(x => taskCompletionSource_Late.Task);

@@ -657,6 +657,10 @@ namespace DiGi.Node.UI.xUnit
 
             public event EventHandler<NodeWorkerReport>? Reported;
 
+            public bool AllowOnBattery { get; set; } = true;
+
+            public NodeSandboxMode NodeSandboxMode { get; set; }
+
             public int Cancels { get; private set; }
 
             public string? CheckpointJson { get; }
@@ -758,6 +762,14 @@ namespace DiGi.Node.UI.xUnit
             public bool LeftoverDeleteFails { get; set; }
 
             public int? SpeedSingle { get; set; }
+
+            /// <summary>How often the package cache was tidied.</summary>
+            public int Sweeps { get; private set; }
+
+            public void Sweep()
+            {
+                Sweeps++;
+            }
 
             /// <summary>The threads of each measurement, in order.</summary>
             public List<int> Measurements { get; } = [];
