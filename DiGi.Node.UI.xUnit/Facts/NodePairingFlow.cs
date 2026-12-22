@@ -16,7 +16,7 @@ namespace DiGi.Node.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Verifies a pairing from the start to the approval against the real routes: identity.json names the new key before the server is asked, names the machine after the approval, and the keys of the earlier pairing are deleted.
+        /// Verifies a pairing from the start to the approval against the real routes: identity.json names the new key before the server is asked while it keeps the earlier machine and keys, names the new machine after the approval, and the keys of the earlier pairing are deleted only then.
         /// </summary>
         [MediumSkippableFact]
         public async Task NodePairingFlow_PairsFromStartToApproval()
@@ -27,7 +27,8 @@ namespace DiGi.Node.UI.xUnit
             MemoryNodeKeyStore memoryNodeKeyStore = nodeServerFixture.KeyStore;
             memoryNodeKeyStore.Create("earlier.current");
             memoryNodeKeyStore.Create("earlier.pending");
-            Assert.True(new NodeIdentity(Guid.NewGuid(), "earlier.current", NodeKeyKind.Software, "earlier.pending", nodeServerFixture.Clock.UtcNow).Write(nodeServerFixture.IdentityPath));
+            Guid nodeId_Earlier = Guid.NewGuid();
+            Assert.True(new NodeIdentity(nodeId_Earlier, "earlier.current", NodeKeyKind.Software, "earlier.pending", nodeServerFixture.Clock.UtcNow).Write(nodeServerFixture.IdentityPath));
 
             (NodeWebAPIClient nodeWebAPIClient, NodeFaultHandler nodeFaultHandler) = nodeServerFixture.Client();
 
@@ -68,9 +69,14 @@ namespace DiGi.Node.UI.xUnit
 
             NodeIdentity nodeIdentity = ReadNodeIdentity(nodeServerFixture.IdentityPath);
             Assert.NotNull(nodeIdentity_AtRequest);
-            Assert.Null(nodeIdentity_AtRequest.NodeId);
-            Assert.Equal(nodeIdentity.KeyName, nodeIdentity_AtRequest.KeyName);
+            Assert.Equal(nodeId_Earlier, nodeIdentity_AtRequest.NodeId);
+            Assert.Equal("earlier.current", nodeIdentity_AtRequest.KeyName);
+            Assert.Equal("earlier.pending", nodeIdentity_AtRequest.PendingKeyName);
+            Assert.Equal(nodeIdentity.KeyName, nodeIdentity_AtRequest.PairingKeyName);
             Assert.Contains(nodeIdentity.KeyName!, names_AtRequest);
+            Assert.Contains("earlier.current", names_AtRequest);
+            Assert.Contains("earlier.pending", names_AtRequest);
+            Assert.Null(nodeIdentity.PairingKeyName);
             Assert.StartsWith("DiGi.Node-", nodeIdentity.KeyName);
 
             Assert.Equal(nodePairingFlowResult.NodeId, nodeIdentity.NodeId);

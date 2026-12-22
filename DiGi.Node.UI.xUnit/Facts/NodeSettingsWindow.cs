@@ -51,6 +51,24 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
+        /// The two cache sizes, which nothing reads yet, say so beside their range; the disk space they are a part of does not.
+        /// </summary>
+        [Fact]
+        public void NodeSettingsWindow_CacheSizesSayTheyHaveNoEffect()
+        {
+            RunSta(() =>
+            {
+                SettingsWindow settingsWindow = new(new NodeSettingOptions(), false, null);
+                foreach ((string key, bool noEffect) in new[] { ("PackageCacheGiB", true), ("ArtifactCacheGiB", true), ("MaxDataDiskGiB", false), ("MinFreeDiskGiB", false) })
+                {
+                    Assert.Equal(noEffect, Named<StackPanel>(settingsWindow, "Panel_" + key).Children.OfType<TextBlock>().Any(x => x.Text.Contains("Has no effect yet.", StringComparison.Ordinal)));
+                }
+
+                return Task.CompletedTask;
+            });
+        }
+
+        /// <summary>
         /// "Reset to default" on every row and Save give the default of every setting.
         /// </summary>
         [Fact]

@@ -243,6 +243,12 @@ namespace DiGi.Node.UI.xUnit
                 this.nodeJobClock = nodeJobClock;
             }
 
+            /// <summary>The round trip of the link: half passes before the server has a request, half before the tray has the answer.</summary>
+            public TimeSpan Latency { get; set; }
+
+            /// <summary>The most bytes of a body the link carries in a second, each way; 0 is no cap.</summary>
+            public int BytesPerSecond { get; set; }
+
             /// <summary>Called before the server handles a request.</summary>
             public Action<FakeNodeRequest>? Arriving { get; set; }
 
@@ -335,6 +341,7 @@ namespace DiGi.Node.UI.xUnit
                     string[] parts = route.Split('/');
                     string verb = parts[^1];
                     Guid jobId = parts.Length == 4 ? Guid.Parse(parts[2]) : Guid.Empty;
+                    await TransferAsync(body.Length, cancellationToken);
                     FakeNodeRequest fakeNodeRequest = new(verb, jobId, (JsonNode.Parse(body) as JsonObject)!, nodeJobClock.GetUtcNow());
 
                     (string Verb, FakeNodeFault Fault, int Status, TimeSpan? RetryAfter)? fault = null;
@@ -381,6 +388,7 @@ namespace DiGi.Node.UI.xUnit
                     }
 
                     fakeNodeRequest.Status = (int)result.StatusCode;
+                    await TransferAsync(result.Content is null ? 0 : (await result.Content.ReadAsByteArrayAsync(cancellationToken)).Length, cancellationToken);
 
                     if (fault?.Fault == FakeNodeFault.Lose)
                     {
@@ -393,6 +401,16 @@ namespace DiGi.Node.UI.xUnit
                 finally
                 {
                     Interlocked.Increment(ref version);
+                }
+            }
+
+            // The time one leg of the slow link takes, on the clock of the fact.
+            private async Task TransferAsync(int bytes, CancellationToken cancellationToken)
+            {
+                TimeSpan timeSpan = (Latency / 2) + (BytesPerSecond > 0 ? TimeSpan.FromSeconds((double)bytes / BytesPerSecond) : TimeSpan.Zero);
+                if (timeSpan > TimeSpan.Zero)
+                {
+                    await Task.Delay(timeSpan, nodeJobClock, cancellationToken);
                 }
             }
 
@@ -737,6 +755,25 @@ namespace DiGi.Node.UI.xUnit
 
             public string? WorkerVersion => "0.1.0";
 
+            /// <summary>The number of workers that existed at each call of <see cref="DeleteLeftoverProfiles"/>.</summary>
+            public List<int> LeftoverDeletes { get; } = [];
+
+            /// <summary>Whether <see cref="DeleteLeftoverProfiles"/> throws, as when Windows refuses.</summary>
+            public bool LeftoverDeleteFails { get; set; }
+
+            public void DeleteLeftoverProfiles()
+            {
+                lock (Workers)
+                {
+                    LeftoverDeletes.Add(Workers.Count);
+                }
+
+                if (LeftoverDeleteFails)
+                {
+                    throw new InvalidOperationException("Windows did not delete the profile.");
+                }
+            }
+
             public async Task<NodeWorkerOutcome?> PrepareAsync(NodeJobClaimResult nodeJobClaimResult, string jobDirectory, CancellationToken cancellationToken = default)
             {
                 Interlocked.Increment(ref version);
@@ -853,6 +890,9 @@ namespace DiGi.Node.UI.xUnit
             public List<string> ResumedTexts { get; } = [];
 
             public FakeNodeRunTurn RunTurn { get; } = new();
+
+            /// <summary>The session of the newest manager.</summary>
+            public NodeSession Session => nodeSessions[^1];
 
             public FakeNodeJobServer Server { get; }
 
