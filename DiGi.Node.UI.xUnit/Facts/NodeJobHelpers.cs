@@ -757,6 +757,27 @@ namespace DiGi.Node.UI.xUnit
             /// <summary>Whether <see cref="DeleteLeftoverProfiles"/> throws, as when Windows refuses.</summary>
             public bool LeftoverDeleteFails { get; set; }
 
+            public int? SpeedSingle { get; set; }
+
+            /// <summary>The threads of each measurement, in order.</summary>
+            public List<int> Measurements { get; } = [];
+
+            /// <summary>How a measurement ends, or null when it runs until it is cancelled.</summary>
+            public Func<BenchmarkSpecification?>? Measure { get; set; }
+
+            public async Task<BenchmarkSpecification?> MeasureAsync(int threads, CancellationToken cancellationToken = default)
+            {
+                Measurements.Add(threads);
+                Interlocked.Increment(ref version);
+                if (Measure is null)
+                {
+                    await Task.Delay(System.Threading.Timeout.InfiniteTimeSpan, cancellationToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                    return null;
+                }
+
+                return Measure();
+            }
+
             /// <summary>How often the sandbox was checked.</summary>
             public int SandboxChecks { get; private set; }
 
