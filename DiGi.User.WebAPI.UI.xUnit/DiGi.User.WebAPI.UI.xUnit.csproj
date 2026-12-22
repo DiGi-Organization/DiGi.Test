@@ -24,6 +24,8 @@
     </PackageReference>
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.11" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.5.1" />
+    <!-- A NuGet dependency of DiGi.Serilog, dropped by its HintPath. -->
+    <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
       <PrivateAssets>all</PrivateAssets>
@@ -43,6 +45,17 @@
     <!-- The wire types the Nodes tab script reads: the browser checks' bodies are serialized from them. -->
     <Reference Include="DiGi.Node">
       <HintPath>..\..\DiGi.Node\bin\DiGi.Node.dll</HintPath>
+    </Reference>
+    <!-- DiGi.Harness opens the keys the model relay seals; DiGi.Serilog writes its log lines, read back to prove that
+         none holds a key. -->
+    <Reference Include="DiGi.Core">
+      <HintPath>..\..\DiGi.Core\bin\DiGi.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Harness">
+      <HintPath>..\..\DiGi.Harness\bin\DiGi.Harness.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Serilog">
+      <HintPath>..\..\DiGi.Serilog\bin\DiGi.Serilog.dll</HintPath>
     </Reference>
     <Reference Include="DiGi.User.WebAPI.UI">
       <HintPath>..\..\DiGi.User.WebAPI.UI\bin\DiGi.User.WebAPI.UI.dll</HintPath>
