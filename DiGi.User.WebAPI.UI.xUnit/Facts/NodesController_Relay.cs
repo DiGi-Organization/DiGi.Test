@@ -239,6 +239,32 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
+        /// Tests <see cref="NodesController.GetCountiesAsync(string?, System.Threading.CancellationToken)"/>: 401 without a cookie and 400 without a text, nothing asked either time; the text escaped into <see cref="Constants.Default.AdministrativeAreal2DReferencesByNameUri"/> with no token presented, as the route is anonymous; a 200 body passed through and a failure mirrored without its body.
+        /// </summary>
+        [Fact]
+        public async Task NodesController_GetCountiesAsync()
+        {
+            UserServiceStub userServiceStub = new((httpRequestMessage, body) => UserServiceJson(HttpStatusCode.OK, """[{"Id":1}]"""));
+
+            Assert.Equal(StatusCodes.Status401Unauthorized, StatusCode(await NodesController_Stub(userServiceStub, HttpContext_User(null)).GetCountiesAsync("ryb")));
+
+            foreach (string? text in new string?[] { null, string.Empty, "   " })
+            {
+                Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetCountiesAsync(text)));
+            }
+
+            Assert.Empty(userServiceStub.Requests);
+
+            ContentResult contentResult = Assert.IsType<ContentResult>(await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetCountiesAsync("ryb&id=1 ł"));
+            Assert.Equal("""[{"Id":1}]""", contentResult.Content);
+            Assert.Equal(Constants.Default.AdministrativeAreal2DReferencesByNameUri + "?text=ryb%26id%3D1%20%C5%82", userServiceStub.Requests[0].RequestUri?.AbsoluteUri);
+            Assert.Null(userServiceStub.Requests[0].Authorization);
+
+            UserServiceStub userServiceStub_Failing = new((httpRequestMessage, body) => UserServiceJson(HttpStatusCode.InternalServerError, "diagnostics"));
+            Assert.Equal(StatusCodes.Status500InternalServerError, StatusCode(await NodesController_Stub(userServiceStub_Failing, HttpContext_User("good-token")).GetCountiesAsync("ryb")));
+        }
+
+        /// <summary>
         /// Tests <see cref="NodesController.GetReleaseAsync(System.Threading.CancellationToken)"/> and <see cref="NodesController.GetDownloadAsync(System.Threading.CancellationToken)"/>: the release description is read anonymously - the download page loads before anybody signs in, so no token is presented even with a session cookie - and the download is a 302 to the installer that asks nothing and changes nothing.
         /// </summary>
         [Fact]

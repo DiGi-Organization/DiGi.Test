@@ -45,7 +45,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             {
                 "banners", "list", "empty", "status",
                 "pairing", "pairing-open", "pairing-code", "pairing-code-field", "pairing-machine", "pairing-error", "pairing-confirm", "pairing-name", "pairing-replace", "pairing-connect", "pairing-cancel",
-                "run-script", "run-input", "run-machine", "run-submit",
+                "run-script", "run-input", "run-machine", "run-submit", "run-form", "run-empty", "run-requirements", "run-parameters", "run-json", "run-fit", "run-reason", "run-message",
                 "filter-node", "filter-job", "filter-category", "notifications"
             })
             {

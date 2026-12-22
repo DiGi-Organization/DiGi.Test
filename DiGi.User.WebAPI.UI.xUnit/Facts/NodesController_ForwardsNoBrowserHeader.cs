@@ -39,7 +39,9 @@ namespace DiGi.User.WebAPI.UI.xUnit
             using HttpRequestMessage httpRequestMessage_Get = new(HttpMethod.Get, "user/nodes/events?take=5");
             using HttpRequestMessage httpRequestMessage_Post = new(HttpMethod.Post, "user/nodes/settings") { Content = new StringContent("""{"Key":"nodes.maxPerAccount","Value":5}""", Encoding.UTF8, "application/json") };
 
-            foreach (HttpRequestMessage httpRequestMessage in new HttpRequestMessage[] { httpRequestMessage_Get, httpRequestMessage_Post })
+            using HttpRequestMessage httpRequestMessage_Counties = new(HttpMethod.Get, "user/nodes/counties?text=ryb");
+
+            foreach (HttpRequestMessage httpRequestMessage in new HttpRequestMessage[] { httpRequestMessage_Get, httpRequestMessage_Post, httpRequestMessage_Counties })
             {
                 httpRequestMessage.Headers.Add("Cookie", $"{Constants.Default.UserTokenCookieName}=good-token");
                 httpRequestMessage.Headers.Add("X-DiGi-Subject", "Assistant");
@@ -54,9 +56,12 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
             }
 
-            Assert.Equal(2, userServiceStub.Headers.Count);
+            Assert.Equal(3, userServiceStub.Headers.Count);
 
-            foreach (List<string> headerLines in userServiceStub.Headers)
+            // The county search is the service's anonymous route: no header at all goes with it, not even the token.
+            Assert.Empty(userServiceStub.Headers[2]);
+
+            foreach (List<string> headerLines in userServiceStub.Headers.Take(2))
             {
                 Assert.Contains("Authorization: Bearer good-token", headerLines);
                 Assert.Single(headerLines, x => x.StartsWith("Authorization:", StringComparison.Ordinal));
