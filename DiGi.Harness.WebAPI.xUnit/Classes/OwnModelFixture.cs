@@ -14,7 +14,7 @@ using System.Text.Json.Nodes;
 namespace DiGi.Harness.WebAPI.xUnit
 {
     /// <summary>
-    /// A stand-in for everything the routes about a user's own models talk to: the user service at <c>https://user.test</c>, the model service at <c>https://api.service.test/v1</c>, the server secrets and the host.
+    /// A stand-in for everything the own-model routes and the chat of such a host talk to: the user service at <c>https://user.test</c>, the user's model service at <c>https://api.service.test/v1</c>, the operator's model at <c>https://api.digi.test/v1</c>, the server secrets and the host.
     /// </summary>
     public sealed class OwnModelFixture : IHttpClientFactory, IHarnessHost, IHarnessModelHost, IDisposable
     {
@@ -42,6 +42,48 @@ namespace DiGi.Harness.WebAPI.xUnit
             Environment.SetEnvironmentVariable(Harness.Constants.ModelKey.EnvironmentVariableName, path);
             SealFor(Account);
         }
+
+        /// <summary>The setting of the account: 3 is all models, 2 own models, 1 off; null makes the route fail.</summary>
+        public int? AssistantAccess { get; set; } = 3;
+
+        /// <summary>The account's limits by key. A removed key is missing from the answer.</summary>
+        public Dictionary<string, long> Limits { get; } = new()
+        {
+            ["assistant.messagesPerHour"] = 60,
+            ["assistant.messagesPerDay"] = 100,
+            ["assistant.tokensPerDay"] = 100000,
+            ["assistant.ownMessagesPerDay"] = 200,
+        };
+
+        /// <summary>Today's use of the operator's models, as (messages, tokens). The usage route adds to it.</summary>
+        public (long Messages, long Tokens) Usage { get; set; }
+
+        /// <summary>Today's use of own models, as (messages, tokens). The usage route adds to it.</summary>
+        public (long Messages, long Tokens) Usage_Own { get; set; }
+
+        /// <summary>Whether the route that counts use fails.</summary>
+        public bool UsageFails { get; set; }
+
+        /// <summary>Messages added by somebody else between the reading of the limits and the count of this message.</summary>
+        public long UsageRace { get; set; }
+
+        /// <summary>Whether the one connection is still in the list.</summary>
+        public bool ModelListed { get; set; } = true;
+
+        /// <summary>The service of the one connection.</summary>
+        public string ModelService { get; set; } = "service";
+
+        /// <summary>Whether the one connection is the account's default.</summary>
+        public bool ModelIsDefault { get; set; }
+
+        /// <summary>The stored test result of the one connection: 1 works, 2 chat only.</summary>
+        public int ModelTestResult { get; set; } = 1;
+
+        /// <summary>The server tools the host offers.</summary>
+        public List<ITool> Tools { get; } = [];
+
+        /// <summary>The chat sessions; one store per fixture, so a session carries over between controllers.</summary>
+        public ChatSessionStore ChatSessionStore { get; } = new(TimeSpan.FromMinutes(5), 50);
 
         /// <summary>The identifier of the one connection.</summary>
         public Guid Id { get; } = Guid.NewGuid();
@@ -78,7 +120,9 @@ namespace DiGi.Harness.WebAPI.xUnit
         {
             UserProvider userProvider = new("service", "Service", Protocol.OpenAI, "https://api.service.test/v1", "https://service.test/keys", 0, false);
             UserProvider userProvider_Http = new("plain", "Plain", Protocol.OpenAI, "http://plain.test/v1", null, 0, false);
-            return new HarnessConfiguration(enabled, null, [], 4, 1000, 30, null, [userProvider, userProvider_Http]);
+            // The operator's model, at an address of its own so a call to it cannot be mistaken for one to the user's service.
+            ProviderConfiguration providerConfiguration = new("digi", "DiGi model", Protocol.OpenAI, "https://api.digi.test/v1", "model-digi", "sk-digi-000000000", null, 1000, null, false, false, false, true);
+            return new HarnessConfiguration(enabled, "digi", [providerConfiguration], 4, 1000, 30, null, [userProvider, userProvider_Http]);
         }
 
         /// <summary>Stores <see cref="Key"/> sealed for an account; another account's one does not open.</summary>
@@ -104,10 +148,31 @@ namespace DiGi.Harness.WebAPI.xUnit
                 defaultHttpContext.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
             }
 
-            return new HarnessChatController(HarnessConfiguration(enabled), new ChatSessionStore(TimeSpan.FromMinutes(5), 5), harnessHost ?? this, this, timeProvider ?? TimeProvider.System, RequestLimitStore)
+            return new HarnessChatController(HarnessConfiguration(enabled), ChatSessionStore, harnessHost ?? this, this, timeProvider ?? TimeProvider.System, RequestLimitStore)
             {
                 ControllerContext = new ControllerContext { HttpContext = defaultHttpContext },
             };
+        }
+
+        /// <summary>Adds a newer server secret, as after the secrets were renewed.</summary>
+        public void AddSecret()
+        {
+            string path = Path.Combine(directory, "ModelKeys.json");
+            JsonObject jsonObject = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+            jsonObject["Secrets"]!.AsArray().Add(new JsonObject { ["Version"] = 2, ["Secret"] = System.Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)) });
+            File.WriteAllText(path, jsonObject.ToJsonString());
+        }
+
+        /// <summary>A streamed text answer of a model that used 10 input and 5 output tokens.</summary>
+        public static (HttpStatusCode StatusCode, string Body, string MediaType) TextAnswer(string text = "Hello")
+        {
+            return (HttpStatusCode.OK, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"" + text + "\"}}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5}}\n\ndata: [DONE]\n\n", "text/event-stream");
+        }
+
+        /// <summary>A streamed answer that asks for a tool and used 10 input and 5 output tokens.</summary>
+        public static (HttpStatusCode StatusCode, string Body, string MediaType) ToolAnswer(string name = "connection_test")
+        {
+            return (HttpStatusCode.OK, "data: {\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"" + name + "\",\"arguments\":\"{}\"}}]}}]}\n\ndata: {\"choices\":[{\"index\":0,\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: {\"choices\":[],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":5}}\n\ndata: [DONE]\n\n", "text/event-stream");
         }
 
         /// <summary>What a controller wrote to the response body itself, as it does when a test takes long.</summary>
@@ -131,7 +196,7 @@ namespace DiGi.Harness.WebAPI.xUnit
         /// <inheritdoc/>
         public Task<IReadOnlyList<ITool>> ToolsAsync(HttpContext httpContext, HarnessUser harnessUser, CancellationToken cancellationToken = default)
         {
-            return Task.FromResult<IReadOnlyList<ITool>>([]);
+            return Task.FromResult<IReadOnlyList<ITool>>([.. Tools]);
         }
 
         /// <inheritdoc/>
@@ -162,7 +227,7 @@ namespace DiGi.Harness.WebAPI.xUnit
                 string url = request.RequestUri!.AbsoluteUri;
                 fixture.Requests.Add((request.Method.Method, url, request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken)));
 
-                if (url.StartsWith("https://api.service.test/", StringComparison.Ordinal))
+                if (url.StartsWith("https://api.service.test/", StringComparison.Ordinal) || url.StartsWith("https://api.digi.test/", StringComparison.Ordinal))
                 {
                     await Task.Delay(fixture.ServiceDelay, cancellationToken);
                     Assert.True(fixture.ServiceAnswers.Count != 0, "Unexpected request to the model service.");
@@ -173,17 +238,83 @@ namespace DiGi.Harness.WebAPI.xUnit
                 return url switch
                 {
                     "https://user.test/user/session" => Response(HttpStatusCode.OK, new JsonObject { ["email"] = Account, ["authTime"] = fixture.AuthTime.ToString("O") }.ToJsonString()),
-                    "https://user.test/user/models" => Response(HttpStatusCode.OK, new JsonArray(new JsonObject { ["Id"] = fixture.Id.ToString("D"), ["Kind"] = 1, ["Provider"] = "service", ["Model"] = "model-x" }).ToJsonString()),
+                    "https://user.test/user/models" => Response(HttpStatusCode.OK, Models()),
+                    "https://user.test/user/assistantaccess" => fixture.AssistantAccess is int assistantAccess ? Response(HttpStatusCode.OK, new JsonObject { ["AssistantAccess"] = assistantAccess }.ToJsonString()) : Response(HttpStatusCode.InternalServerError, "{}"),
+                    "https://user.test/user/assistant/settings" => Response(HttpStatusCode.OK, Settings()),
+                    "https://user.test/user/assistant/usage" => Count(fixture.Requests[^1].Body!),
                     _ when url.EndsWith("/secret", StringComparison.Ordinal) => Response(HttpStatusCode.OK, fixture.SealedKey),
                     _ when url.EndsWith("/status", StringComparison.Ordinal) => Response(HttpStatusCode.OK, "{}"),
                     _ => Response(HttpStatusCode.NotFound, "{}"),
                 };
+
+                string Models()
+                {
+                    JsonArray jsonArray = [];
+                    if (fixture.ModelListed)
+                    {
+                        jsonArray.Add(new JsonObject { ["Id"] = fixture.Id.ToString("D"), ["Kind"] = 1, ["Name"] = "Mine", ["Provider"] = fixture.ModelService, ["Model"] = "model-x", ["IsDefault"] = fixture.ModelIsDefault, ["TestResult"] = fixture.ModelTestResult });
+                    }
+
+                    return jsonArray.ToJsonString();
+                }
+
+                string Settings()
+                {
+                    JsonArray jsonArray = [.. fixture.Limits.Select(x => (JsonNode?)new JsonObject { ["Key"] = x.Key, ["Value"] = x.Value })];
+                    JsonArray jsonArray_Usage =
+                    [
+                        new JsonObject { ["OwnModel"] = true, ["Messages"] = fixture.Usage_Own.Messages, ["Tokens"] = fixture.Usage_Own.Tokens },
+                        new JsonObject { ["OwnModel"] = false, ["Messages"] = fixture.Usage.Messages, ["Tokens"] = fixture.Usage.Tokens },
+                    ];
+
+                    return new JsonObject { ["Settings"] = jsonArray, ["Usage"] = jsonArray_Usage }.ToJsonString();
+                }
+
+                HttpResponseMessage Count(string body)
+                {
+                    if (fixture.UsageFails)
+                    {
+                        return Response(HttpStatusCode.ServiceUnavailable, "{}");
+                    }
+
+                    JsonObject jsonObject = JsonNode.Parse(body)!.AsObject();
+                    bool ownModel = jsonObject["OwnModel"]!.GetValue<bool>();
+                    (long messages, long tokens) = ownModel ? fixture.Usage_Own : fixture.Usage;
+                    long added = jsonObject["Messages"]!.GetValue<long>();
+                    messages += added + (added > 0 ? fixture.UsageRace : 0);
+                    tokens += jsonObject["Tokens"]!.GetValue<long>();
+                    if (ownModel)
+                    {
+                        fixture.Usage_Own = (messages, tokens);
+                    }
+                    else
+                    {
+                        fixture.Usage = (messages, tokens);
+                    }
+
+                    return Response(HttpStatusCode.OK, new JsonObject { ["OwnModel"] = ownModel, ["Messages"] = messages, ["Tokens"] = tokens }.ToJsonString());
+                }
 
                 static HttpResponseMessage Response(HttpStatusCode httpStatusCode, string body, string mediaType = "application/json")
                 {
                     return new HttpResponseMessage(httpStatusCode) { Content = new StringContent(body, Encoding.UTF8, mediaType) };
                 }
             }
+        }
+    }
+
+    /// <summary>
+    /// A server tool named <c>own_tool</c> that answers nothing.
+    /// </summary>
+    public sealed class OwnModelTool : ITool
+    {
+        /// <inheritdoc/>
+        public ToolDefinition ToolDefinition { get; } = new("own_tool", "A tool of the host.", "{\"type\":\"object\",\"properties\":{}}");
+
+        /// <inheritdoc/>
+        public Task<ToolResultContent> InvokeAsync(ToolUseContent toolUseContent, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(new ToolResultContent(toolUseContent.Id ?? string.Empty, string.Empty, false));
         }
     }
 
