@@ -14,7 +14,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests that the shipped Nodes view holds what <c>wwwroot/js/user.js</c> reads and calls: every <c>data-role</c> hook, one element around the run form and the job list (<c>setupNodeJobs</c> reads both), and the wiring calls. The pairing block is rendered on both addresses, shown only by <c>/settings/nodes/pair</c>.
+        /// Tests that the shipped Nodes and download views hold what <c>wwwroot/js/user.js</c> reads and calls: every <c>data-role</c> hook, one element around the run form and the job list (<c>setupNodeJobs</c> reads both), and the wiring calls. The pairing block is rendered on both addresses, shown only by <c>/settings/nodes/pair</c>. The download page shows the warning before the button and types no version, checksum or number of days.
         /// </summary>
         [Fact]
         public async Task UserController_NodesView()
@@ -68,6 +68,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
 
             // The download address is resolved, not left with its "~".
             Assert.Contains("href=\"/settings/nodes/download\"", body, StringComparison.Ordinal);
+            Assert.Contains("href=\"/settings/nodes/download#collects\"", body, StringComparison.Ordinal);
             Assert.Matches(new Regex("<section id=\"settings-nodes-pairing\"[^>]* hidden=\"hidden\""), body);
 
             // The script imports the host's json-tree.js from the address the view gives it, "~" resolved.
@@ -76,6 +77,23 @@ namespace DiGi.User.WebAPI.UI.xUnit
             using HttpResponseMessage httpResponseMessage_Pair = await httpClient.GetAsync("settings/nodes/pair?code=abc");
             string body_Pair = await httpResponseMessage_Pair.Content.ReadAsStringAsync();
             Assert.Matches(new Regex("<section id=\"settings-nodes-pairing\"(?![^>]* hidden=)[^>]*>"), body_Pair);
+
+            using HttpResponseMessage httpResponseMessage_Download = await httpClient.GetAsync("settings/nodes/download");
+            string body_Download = await httpResponseMessage_Download.Content.ReadAsStringAsync();
+
+            foreach (string role in new[] { "release", "release-error", "button", "elsewhere", "checksum", "sha256", "copy", "copy-message" })
+            {
+                Assert.Contains($"data-role=\"{role}\"", body_Download, StringComparison.Ordinal);
+            }
+
+            Assert.Contains("digiUser.setupNodeDownload('settings-nodes-download');", body_Download, StringComparison.Ordinal);
+            Assert.Contains("href=\"/user/nodes/download\"", body_Download, StringComparison.Ordinal);
+            Assert.Contains("id=\"collects\"", body_Download, StringComparison.Ordinal);
+            Assert.Contains("data-setting=\"retention.jobDays\"", body_Download, StringComparison.Ordinal);
+            Assert.Contains("data-setting=\"retention.eventDays\"", body_Download, StringComparison.Ordinal);
+
+            int index_Warning = body_Download.IndexOf("Windows protected your PC", StringComparison.Ordinal);
+            Assert.InRange(index_Warning, 0, body_Download.IndexOf("data-role=\"button\"", StringComparison.Ordinal));
 
             Assert.Empty(userServiceStub.Requests);
 
