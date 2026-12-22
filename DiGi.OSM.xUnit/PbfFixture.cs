@@ -400,7 +400,7 @@ namespace DiGi.OSM.xUnit
             osmGeos.Add(Node(501, 51.1350, 16.9351));
             osmGeos.Add(Node(502, 51.1351, 16.9351));
 
-            osmGeos.Add(Way(1, [1, 2, 3, 4, 1], Tags("building", "yes", "building:levels", "2", "source", "orthophoto", "height", "7")));
+            osmGeos.Add(Way(1, [1, 2, 3, 4, 1], Tags("building", "yes", "building:levels", "2", "source", "orthophoto", "height", "7", "start_date", "1974", "name", "xunit")));
             osmGeos.Add(Way(2, [10, 11, 12], Tags("building", "yes")));
             osmGeos.Add(Way(3, [20, 21, 20], Tags("building", "no")));
             osmGeos.Add(Way(4, [30, 31, 32, 30], Tags("building", "yes")));

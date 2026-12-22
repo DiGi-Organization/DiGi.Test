@@ -89,7 +89,7 @@ namespace DiGi.OSM.xUnit
         }
 
         /// <summary>
-        /// Pins what travels with one footprint: the attribute bag holds every <c>building*</c> key and <c>source</c> but no other tag, the source identifier is the OSM type and id, and the provenance object carries the dataset key, the OSM type and id plus the PBF header timestamp and replication sequence in the shape the building_dataset register expects.
+        /// Pins what travels with one footprint: the attribute bag holds every <c>building*</c> key, <c>source</c>, <c>start_date</c> and <c>height</c> but no other tag, the source identifier is the OSM type and id, and the provenance object carries the dataset key, the OSM type and id plus the PBF header timestamp and replication sequence in the shape the building_dataset register expects.
         /// <para>Short test (under 2 s).</para>
         /// </summary>
         [Fact]
@@ -110,11 +110,13 @@ namespace DiGi.OSM.xUnit
             Assert.IsType<DiGi.Geometry.Planar.Classes.PolygonalFace2D>(footprint_Way.Geometry);
 
             Assert.NotNull(footprint_Way.Attributes);
-            Assert.Equal(3, footprint_Way.Attributes!.Count);
+            Assert.Equal(5, footprint_Way.Attributes!.Count);
+            Assert.Equal("1974", footprint_Way.Attributes["start_date"]?.GetValue<string>());
+            Assert.Equal("7", footprint_Way.Attributes["height"]?.GetValue<string>());
             Assert.Equal("yes", footprint_Way.Attributes["building"]?.GetValue<string>());
             Assert.Equal("2", footprint_Way.Attributes["building:levels"]?.GetValue<string>());
             Assert.Equal("orthophoto", footprint_Way.Attributes["source"]?.GetValue<string>());
-            Assert.Null(footprint_Way.Attributes["height"]);
+            Assert.Null(footprint_Way.Attributes["name"]);
 
             Assert.NotNull(footprint_Way.Provenance);
             Assert.Equal("osm", footprint_Way.Provenance!["dataset"]?.GetValue<string>());

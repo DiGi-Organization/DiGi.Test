@@ -83,7 +83,7 @@ namespace DiGi.GIS.PostgreSQL.xUnit
 
         /// <summary>
         /// Verifies that the attribute map answers null for an unusable dataset key and, for every served dataset, holds a non-empty list of attributes with unique keys, a known role and a flag whose value sets follow from the flag (DiGi.GIS.PostgreSQL#160).
-        /// <para>Three entries are pinned by name - the flagged height of eubucco, the unflagged building of osm and the role-less confidence of microsoft - so a re-ordered or re-keyed map cannot pass unnoticed. A flag implies both value sets; the absence of a flag implies both are null even where a role is set, because a role without a flag counts values only.</para>
+        /// <para>Entries are pinned by name - the flagged height of eubucco, the unflagged building of osm, both year built keys of osm (the standard start_date tag and building:start_date) and the role-less confidence of microsoft - so a re-ordered or re-keyed map cannot pass unnoticed. A flag implies both value sets; the absence of a flag implies both are null even where a role is set, because a role without a flag counts values only.</para>
         /// </summary>
         [Fact]
         public void OpenBuildingAttributes_MapCoversEveryDataset()
@@ -135,6 +135,13 @@ namespace DiGi.GIS.PostgreSQL.xUnit
             openBuildingAttribute = Assert.Single(osmAttributes, x => x.Key == "building");
             Assert.Equal(Constants.OpenBuildingAttributeRole.Function, openBuildingAttribute.Role);
             Assert.Null(openBuildingAttribute.FlagKey);
+
+            foreach (string attributeKey in new[] { "start_date", "building:start_date" })
+            {
+                openBuildingAttribute = Assert.Single(osmAttributes, x => x.Key == attributeKey);
+                Assert.Equal(Constants.OpenBuildingAttributeRole.YearBuilt, openBuildingAttribute.Role);
+                Assert.Null(openBuildingAttribute.FlagKey);
+            }
 
             List<OpenBuildingAttribute>? microsoftAttributes = Query.OpenBuildingAttributes("microsoft");
             Assert.NotNull(microsoftAttributes);
