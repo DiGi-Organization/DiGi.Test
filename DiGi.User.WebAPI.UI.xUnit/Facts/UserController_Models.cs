@@ -217,6 +217,10 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 Assert.Equal(StatusCodes.Status401Unauthorized, StatusCode(await UserController_Stub(userServiceStub, HttpContext_User("expired-token")).CreateModelAsync(UserModelCreateParameter_Cloud())));
                 Assert.DoesNotContain(userServiceStub.Requests, x => x.Method == HttpMethod.Post);
 
+                // A session that cannot be looked up is not an expired one: a 401 would sign the visitor out.
+                Assert.Equal(StatusCodes.Status503ServiceUnavailable, StatusCode(await UserController_Stub(userServiceStub, HttpContext_User("down-token")).CreateModelAsync(UserModelCreateParameter_Cloud())));
+                Assert.DoesNotContain(userServiceStub.Requests, x => x.Method == HttpMethod.Post);
+
                 IActionResult actionResult_Full = await UserController_Stub(userServiceStub, HttpContext_User("full-token")).CreateModelAsync(UserModelCreateParameter_Cloud());
                 Assert.Equal(StatusCodes.Status409Conflict, Assert.IsType<StatusCodeResult>(actionResult_Full).StatusCode);
 
@@ -379,13 +383,18 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// A user service that knows the account of <c>good-token</c> and <c>full-token</c> (which may store no further model) and two connections.
+        /// A user service that knows the account of <c>good-token</c> and <c>full-token</c> (which may store no further model) and two connections, and that cannot look up the session of <c>down-token</c> (503).
         /// </summary>
         private static UserServiceStub UserServiceStub_Models()
         {
             return new UserServiceStub((httpRequestMessage, body) =>
             {
                 string? token = httpRequestMessage.Headers.Authorization?.Parameter;
+                if (token == "down-token")
+                {
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                }
+
                 if (token is not ("good-token" or "full-token"))
                 {
                     return new HttpResponseMessage(HttpStatusCode.Unauthorized);
