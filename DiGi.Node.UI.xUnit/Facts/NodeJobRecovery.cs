@@ -76,8 +76,9 @@ namespace DiGi.Node.UI.xUnit
             await nodeJobHarness.UntilAsync(() => nodeJobHarness.Host.Worker(fakeNodeJob.Id) is not null);
             FakeNodeWorker fakeNodeWorker = nodeJobHarness.Host.Worker(fakeNodeJob.Id)!;
 
+            // The start of the resumed job runs beside the look that claims, so the two may arrive in either order.
             List<string> verbs = nodeJobHarness.Server.Verbs();
-            Assert.Equal(["complete", "resume", "claim"], verbs.Take(3));
+            Assert.Equal(["complete", "resume", "claim"], verbs.Where(x => x is "complete" or "resume" or "claim").Take(3));
             Assert.False(orphanAtResume);
             NodeJobResumeRequest nodeJobResumeRequest = new(nodeJobHarness.Server.Of("resume")[0].Body);
             Assert.False(nodeJobResumeRequest.WorkerAlive);

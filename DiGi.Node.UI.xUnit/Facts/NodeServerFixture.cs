@@ -218,6 +218,12 @@ namespace DiGi.Node.UI.xUnit
                 Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
             }
 
+            /// <summary>Writes an event about the machine to its owner, as the server does.</summary>
+            public async Task WriteOwnerEventAsync(Guid nodeId, DiGi.Node.Enums.NodeEventType nodeEventType, DiGi.Node.Enums.NodeEventSeverity nodeEventSeverity)
+            {
+                Assert.Equal(1, await DiGi.Node.PostgreSQL.Modify.InsertNodeOwnerEventAsync(npgsqlConnection, nodeId, nodeEventType, nodeEventSeverity, DiGi.Node.Enums.NodeEventActor.System));
+            }
+
             public async Task<object?> ScalarAsync(string commandText)
             {
                 await using NpgsqlCommand npgsqlCommand = new(commandText, npgsqlConnection);
