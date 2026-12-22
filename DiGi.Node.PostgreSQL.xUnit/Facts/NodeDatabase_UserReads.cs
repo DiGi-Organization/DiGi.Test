@@ -97,7 +97,13 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Guid jobId_Stale = await InsertJobRowAsync(npgsqlConnection, nodeUser_Reader, packageId, NodeJobStatus.Claimed, claimAgeSeconds: 121, claimedNodeId: nodeId);
             Guid jobId_Cancel = await InsertJobRowAsync(npgsqlConnection, nodeUser_Reader, packageId, NodeJobStatus.CancelRequested, claimAgeSeconds: 0, claimedNodeId: nodeId);
             Guid jobId_Interrupted = await InsertJobRowAsync(npgsqlConnection, nodeUser_Reader, packageId, NodeJobStatus.Interrupted, claimAgeSeconds: 500, claimedNodeId: nodeId);
-            await InsertJobRowAsync(npgsqlConnection, nodeUser_Reader, packageId, NodeJobStatus.Succeeded, claimAgeSeconds: 0, claimedNodeId: nodeId);
+            Guid jobId_Succeeded = await InsertJobRowAsync(npgsqlConnection, nodeUser_Reader, packageId, NodeJobStatus.Succeeded, claimAgeSeconds: 0, claimedNodeId: nodeId);
+
+            // Each held job reserves its own amount, so a sum shows which of them were counted.
+            foreach ((Guid jobId_Reserving, int threads, int memoryMiB) in new[] { (jobId_Running, 1, 100), (jobId_Stale, 2, 200), (jobId_Cancel, 4, 400), (jobId_Interrupted, 8, 800), (jobId_Succeeded, 16, 1600) })
+            {
+                await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET reserved_threads = {threads}, reserved_memory_mib = {memoryMiB} WHERE id = '{jobId_Reserving}';");
+            }
 
             List<NodeUserMachineResult> nodeUserMachineResults = (await npgsqlConnection.NodeUserMachineResultsAsync(nodeUser_Reader.UserId))!;
             NodeUserMachineResult nodeUserMachineResult = nodeUserMachineResults.Single(x => x.Node.Id == nodeId);
@@ -107,12 +113,18 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Assert.Equal(NodeJobStatus.Interrupted, nodeUserMachineResult.NodeJobs.Single(x => x.Id == jobId_Stale).Status);
             Assert.Equal(NodeJobStatus.Running, nodeUserMachineResult.NodeJobs.Single(x => x.Id == jobId_Running).Status);
 
+            // The running and the cancelled job count; the stale claim reads as interrupted and counts as neither.
+            Assert.Equal((2, 5, 500), (nodeUserMachineResult.RunningJobCount, nodeUserMachineResult.ReservedThreads, nodeUserMachineResult.ReservedMemoryMiB));
+
             NodeUserMachineResult nodeUserMachineResult_Idle = nodeUserMachineResults.Single(x => x.Node.Id == nodeId_Idle);
             Assert.Equal(0, nodeUserMachineResult_Idle.QueuedJobs);
             Assert.Empty(nodeUserMachineResult_Idle.NodeJobs);
+            Assert.Equal((0, 0, 0), (nodeUserMachineResult_Idle.RunningJobCount, nodeUserMachineResult_Idle.ReservedThreads, nodeUserMachineResult_Idle.ReservedMemoryMiB));
 
             nodeUserMachineResults = (await npgsqlConnection.NodeUserMachineResultsAsync(nodeUser_Reader.UserId, DateTimeOffset.UtcNow.AddMinutes(3)))!;
-            Assert.Equal(NodeJobStatus.Claimed, nodeUserMachineResults.Single(x => x.Node.Id == nodeId).NodeJobs.Single(x => x.Id == jobId_Stale).Status);
+            NodeUserMachineResult nodeUserMachineResult_Grace = nodeUserMachineResults.Single(x => x.Node.Id == nodeId);
+            Assert.Equal(NodeJobStatus.Claimed, nodeUserMachineResult_Grace.NodeJobs.Single(x => x.Id == jobId_Stale).Status);
+            Assert.Equal((3, 7, 700), (nodeUserMachineResult_Grace.RunningJobCount, nodeUserMachineResult_Grace.ReservedThreads, nodeUserMachineResult_Grace.ReservedMemoryMiB));
         }
 
         /// <summary>

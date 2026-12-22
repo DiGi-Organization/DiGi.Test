@@ -14,7 +14,7 @@ namespace DiGi.Node.WebAPI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Proves <c>GET node/user/nodes</c> (04 §6): the owner gets the machine with its status, live load and default choice, and a member of the shared machine gets the status and the hardware but none of what 15 §7 hides - the Windows machine name and version, the accounts, the live load and the dates. An account without machines gets an empty list.
+        /// Proves <c>GET node/user/nodes</c> (04 §6): the owner gets the machine with its status, live load and default choice, and a member of the shared machine gets the status and the hardware but none of what 15 §7 hides - the Windows machine name and version, the accounts, the live load and the dates. Both get the number of running jobs and the threads and memory they reserve. An account without machines gets an empty list.
         /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
         /// </summary>
         [MediumSkippableFact]
@@ -60,6 +60,21 @@ namespace DiGi.Node.WebAPI.xUnit
             foreach (string hidden in new[] { "SECRET-PC", "10.0.26100", nodeUser_Owner.Email!, "\"PL\"" })
             {
                 Assert.DoesNotContain(hidden, text_Member);
+            }
+
+            // A running job: the owner and the member get how many run and what they reserve, and nothing that names the job.
+            Assert.Equal(((int?)0, (int?)0, (int?)0), (nodeOverview_Owner.RunningJobCount, nodeOverview_Owner.ReservedThreads, nodeOverview_Owner.ReservedMemoryMiB));
+            Guid packageId = await InsertUserRoutePackageAsync(npgsqlConnection, "Overview fact", "1.0.0", null, null, null, null);
+            Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser_Owner, packageId, nodeId);
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.job SET status = {(int)NodeJobStatus.Running}, claimed_node_id = '{nodeId}', claim_id = gen_random_uuid(), claimed_at = now(), reserved_threads = 3, reserved_memory_mib = 1024 WHERE id = '{jobId}'");
+
+            foreach (NodeUser nodeUser in new[] { nodeUser_Owner, nodeUser_Member })
+            {
+                using HttpResponseMessage httpResponseMessage_Busy = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/nodes", SessionOf(nodeWebAPIHost, nodeUser));
+                string text_Busy = await httpResponseMessage_Busy.Content.ReadAsStringAsync();
+                NodeOverview nodeOverview_Busy = Assert.Single((await ReadAsync<NodeOverviewsResult>(httpResponseMessage_Busy)).NodeOverviews!);
+                Assert.Equal((NodeStatus.Busy, (int?)1, (int?)3, (int?)1024), (nodeOverview_Busy.Status, nodeOverview_Busy.RunningJobCount, nodeOverview_Busy.ReservedThreads, nodeOverview_Busy.ReservedMemoryMiB));
+                Assert.DoesNotContain(jobId.ToString(), text_Busy);
             }
 
             using HttpResponseMessage httpResponseMessage_None = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/nodes", SessionOf(nodeWebAPIHost, nodeUser_None));

@@ -72,6 +72,23 @@ namespace DiGi.Node.xUnit
         }
 
         /// <summary>
+        /// Verifies that a result carries the smallest own value of a user where the setting names one, also below the smallest value the operator may store, and none otherwise.
+        /// </summary>
+        /// <param name="key">The setting.</param>
+        /// <param name="minimum">The expected smallest value.</param>
+        /// <param name="userMinimum">The expected smallest own value of a user, or null.</param>
+        [Theory]
+        [InlineData("retention.jobDays", 30, 14)]
+        [InlineData("retention.outputDays", 14, 14)]
+        [InlineData("jobs.maxActive", 1, null)]
+        public void NodeSettingResult_UserMinimum(string key, int minimum, int? userMinimum)
+        {
+            NodeSettingResult nodeSettingResult = Query.NodeSettingResult(key, null, null, null)!;
+
+            Assert.Equal((minimum, (long?)userMinimum), ((int)nodeSettingResult.Minimum, nodeSettingResult.UserMinimum));
+        }
+
+        /// <summary>
         /// Verifies that an unknown key has no result, also one that differs only in case.
         /// </summary>
         [Fact]

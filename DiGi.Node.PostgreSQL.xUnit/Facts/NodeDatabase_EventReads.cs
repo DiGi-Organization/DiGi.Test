@@ -92,6 +92,60 @@ namespace DiGi.Node.PostgreSQL.xUnit
         }
 
         /// <summary>
+        /// Verifies the paging back of the feed: the pages of the older cursor give every event once, also where events share their time, the last page has no older cursor, and the filters and <c>after</c> still hold.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Events_UserFeed_Older()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+
+            // Three events of one time, as the sweep writes them in one transaction, between two others.
+            Guid nodeId = Guid.NewGuid();
+            Guid id_1 = await InsertEventRowAsync(npgsqlConnection, nodeUser_Reader, NodeEventType.NodeOffline, NodeEventSeverity.Notice, 10, nodeId);
+            List<Guid> ids_Tied = [];
+            for (int i = 0; i < 3; i++)
+            {
+                ids_Tied.Add(await InsertEventRowAsync(npgsqlConnection, nodeUser_Reader, NodeEventType.JobInterrupted, NodeEventSeverity.Warning, 20, nodeId, Guid.NewGuid()));
+            }
+
+            Guid id_5 = await InsertEventRowAsync(npgsqlConnection, nodeUser_Reader, NodeEventType.SettingChanged, NodeEventSeverity.Notice, 30);
+            await InsertEventRowAsync(npgsqlConnection, nodeUser_Stranger, NodeEventType.JobFailed, NodeEventSeverity.Warning, 5);
+
+            List<Guid> ids_All = (await npgsqlConnection.NodeUserEventsAsync(nodeUser_Reader.UserId))!.NodeEvents!.ConvertAll(x => x.Id);
+            Assert.Equal(5, ids_All.Count);
+            Assert.Equal(ids_Tied.ToHashSet(), ids_All.GetRange(1, 3).ToHashSet());
+
+            // A page of every size walks the whole feed in the same order, without a gap or a repeat.
+            for (int take = 1; take <= 5; take++)
+            {
+                List<Guid> ids = [];
+                string? before = null;
+                do
+                {
+                    NodeEventsResult nodeEventsResult = (await npgsqlConnection.NodeUserEventsAsync(nodeUser_Reader.UserId, take: take, before: before))!;
+                    ids.AddRange(nodeEventsResult.NodeEvents!.Select(x => x.Id));
+                    before = nodeEventsResult.OlderCursor;
+                }
+                while (before is not null && ids.Count <= ids_All.Count);
+
+                Assert.Equal(ids_All, ids);
+            }
+
+            // Exactly as many as asked for is the last page.
+            Assert.Null((await npgsqlConnection.NodeUserEventsAsync(nodeUser_Reader.UserId, take: 5))!.OlderCursor);
+            Assert.Null((await npgsqlConnection.NodeUserEventsAsync(1999))!.OlderCursor);
+
+            // The filters hold on an older page, and after keeps its lower end.
+            string? before_Newest = (await npgsqlConnection.NodeUserEventsAsync(nodeUser_Reader.UserId, take: 1))!.OlderCursor;
+            Assert.Equal([id_1], (await npgsqlConnection.NodeUserEventsAsync(nodeUser_Reader.UserId, nodeEventCategory: NodeEventCategory.Machines, before: before_Newest))!.NodeEvents!.Select(x => x.Id));
+            Assert.Equal(ids_All.GetRange(1, 3), (await npgsqlConnection.NodeUserEventsAsync(nodeUser_Reader.UserId, Serial(10), before: before_Newest))!.NodeEvents!.Select(x => x.Id));
+            Assert.Equal(id_5, ids_All[0]);
+
+            // A text that is no cursor reads nothing.
+            Assert.Empty((await npgsqlConnection.NodeUserEventsAsync(nodeUser_Reader.UserId, before: "abc"))!.NodeEvents ?? []);
+        }
+
+        /// <summary>
         /// Verifies the filters of the feed: machine, job and category, and that the events of severity Security can be left out, as for a personal access token, while the same call without the switch returns them.
         /// </summary>
         [MediumSkippableFact]

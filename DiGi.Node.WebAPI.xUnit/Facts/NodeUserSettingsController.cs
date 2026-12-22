@@ -263,6 +263,9 @@ namespace DiGi.Node.WebAPI.xUnit
             NodeSettingResult nodeSettingResult_Jobs = nodeSettingsResult.NodeSettingResults!.First(x => x.Key == "jobs.maxActive");
             Assert.Equal((25L, 25L, NodeSettingSource.Account, 30L, 25L, 20L, 1L, 200L), (nodeSettingResult_Jobs.Value, nodeSettingResult_Jobs.Allowed, nodeSettingResult_Jobs.Source, nodeSettingResult_Jobs.PlatformValue, nodeSettingResult_Jobs.AccountValue, nodeSettingResult_Jobs.DefaultValue, nodeSettingResult_Jobs.Minimum, nodeSettingResult_Jobs.Maximum));
             Assert.Null(nodeSettingResult_Jobs.UserValue);
+            Assert.Null(nodeSettingResult_Jobs.UserMinimum);
+            NodeSettingResult nodeSettingResult_Retention = nodeSettingsResult.NodeSettingResults!.First(x => x.Key == "retention.jobDays");
+            Assert.Equal((30L, (long?)14L), (nodeSettingResult_Retention.Minimum, nodeSettingResult_Retention.UserMinimum));
             Assert.Equal(["nodes.maxPerAccount=1", "jobs.maxActive=0", "jobs.maxPerHour=0"], nodeSettingsResult.NodeSettingUsages!.Select(x => $"{x.Key}={x.Value}"));
 
             // A free choice counts at once, as the user's own value.

@@ -70,7 +70,7 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Proves <c>GET node/user/events</c> (04 §6, 17 §7.3): the session reads the account's own events newest first with a cursor, <c>after</c> and <c>take</c> work, a personal access token of scope node.read reads the same feed without any event of severity Security while the same request with the session returns it, other scopes and no credential answer 401, and <c>X-DiGi-Subject: Assistant</c> changes nothing.
+        /// Proves <c>GET node/user/events</c> (04 §6, 17 §7.3): the session reads the account's own events newest first with a cursor, <c>after</c>, <c>take</c> and <c>before</c> work, a personal access token of scope node.read reads the same feed without any event of severity Security while the same request with the session returns it, other scopes and no credential answer 401, and <c>X-DiGi-Subject: Assistant</c> changes nothing.
         /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
         /// </summary>
         [MediumSkippableFact]
@@ -116,6 +116,16 @@ namespace DiGi.Node.WebAPI.xUnit
             using HttpResponseMessage httpResponseMessage_Take = await GetEventsAsync(nodeWebAPIHost, "node/user/events?take=2", token_Session);
             NodeEventsResult nodeEventsResult_Take = await ReadAsync<NodeEventsResult>(httpResponseMessage_Take);
             Assert.Equal([id_Offline, id_Paired], nodeEventsResult_Take.NodeEvents!.Select(x => x.Id));
+            Assert.Null(nodeEventsResult.OlderCursor);
+            Assert.NotNull(nodeEventsResult_Take.OlderCursor);
+            using HttpResponseMessage httpResponseMessage_Older = await GetEventsAsync(nodeWebAPIHost, $"node/user/events?take=2&before={nodeEventsResult_Take.OlderCursor}", token_Session);
+            NodeEventsResult nodeEventsResult_Older = await ReadAsync<NodeEventsResult>(httpResponseMessage_Older);
+            Assert.Equal([id_Failed, id_Started], nodeEventsResult_Older.NodeEvents!.Select(x => x.Id));
+            Assert.Null(nodeEventsResult_Older.OlderCursor);
+
+            // A token pages back over the events it may see.
+            using HttpResponseMessage httpResponseMessage_Token_Older = await GetEventsAsync(nodeWebAPIHost, $"node/user/events?before={nodeEventsResult_Take.OlderCursor}", token_Read);
+            Assert.Equal([id_Failed, id_Started], (await ReadAsync<NodeEventsResult>(httpResponseMessage_Token_Older)).NodeEvents!.Select(x => x.Id));
             string? serial_Failed = await ScalarAsync(npgsqlConnection, $"SELECT (extract(epoch FROM created_at) * 1000000)::bigint FROM node.event WHERE id = '{id_Failed}'");
             using HttpResponseMessage httpResponseMessage_After = await GetEventsAsync(nodeWebAPIHost, $"node/user/events?after={serial_Failed}", token_Session);
             Assert.Equal([id_Offline, id_Paired], (await ReadAsync<NodeEventsResult>(httpResponseMessage_After)).NodeEvents!.Select(x => x.Id));
@@ -148,7 +158,7 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Proves the refusals of <c>GET node/user/events</c>: 400 for a negative <c>after</c>, an unknown or undefined category and a malformed id, 404 for a machine or a job the account does not know (and 200 for one it does, a machine that is gone included).
+        /// Proves the refusals of <c>GET node/user/events</c>: 400 for a negative <c>after</c>, a <c>before</c> that is no cursor, an unknown or undefined category and a malformed id, 404 for a machine or a job the account does not know (and 200 for one it does, a machine that is gone included).
         /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
         /// </summary>
         [MediumSkippableFact]
@@ -176,7 +186,7 @@ namespace DiGi.Node.WebAPI.xUnit
 
             foreach (string token in new[] { token_Session, token_Read })
             {
-                foreach (string route in new[] { "node/user/events?after=-1", "node/user/events?category=Nonsense", "node/user/events?category=0", "node/user/events?category=Undefined", "node/user/events?category=99", "node/user/events?nodeId=abc", "node/user/events?jobId=abc", "node/user/events?after=abc" })
+                foreach (string route in new[] { "node/user/events?after=-1", "node/user/events?category=Nonsense", "node/user/events?category=0", "node/user/events?category=Undefined", "node/user/events?category=99", "node/user/events?nodeId=abc", "node/user/events?jobId=abc", "node/user/events?after=abc", "node/user/events?before=abc", "node/user/events?before=1766398215000000" })
                 {
                     using HttpResponseMessage httpResponseMessage = await GetEventsAsync(nodeWebAPIHost, route, token);
                     Assert.True(httpResponseMessage.StatusCode == HttpStatusCode.BadRequest, $"{route} with {(token == token_Session ? "the session" : "the token")}: {(int)httpResponseMessage.StatusCode}");
