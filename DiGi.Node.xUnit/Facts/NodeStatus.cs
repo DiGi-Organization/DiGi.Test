@@ -32,9 +32,10 @@ namespace DiGi.Node.xUnit
         [InlineData(NodeStatus.Unavailable, 200, "paused")]
         [InlineData(NodeStatus.Paused, 40, "paused liveJob")]
         [InlineData(NodeStatus.BusyConnectionDelayed, 31, "liveJob")]
-        [InlineData(NodeStatus.Busy, 30, "liveJob")]
+        [InlineData(NodeStatus.Busy, 30, "busy liveJob")]
         [InlineData(NodeStatus.Busy, 40, "busy")]
-        [InlineData(NodeStatus.Busy, 0, "updating")]
+        [InlineData(NodeStatus.Busy, 0, "updating liveJob")]
+        [InlineData(NodeStatus.Available, 30, "liveJob")]
         [InlineData(NodeStatus.Available, 0, "")]
         [InlineData(NodeStatus.Available, 0, "otherJob")]
         public void NodeStatus_Table(NodeStatus expected, int? silentSeconds, string change)
@@ -42,6 +43,29 @@ namespace DiGi.Node.xUnit
             NodeStatusOptions nodeStatusOptions = new() { MinimumVersion = "0.1.3", MinimumWindowsBuild = 26100, ServerStartedAt = now.AddSeconds(change.Contains("serverStarted", StringComparison.Ordinal) ? -100 : -100000) };
 
             Assert.Equal(expected, Machine(silentSeconds, change).NodeStatus(Jobs(change), nodeStatusOptions, false, now));
+        }
+
+        /// <summary>
+        /// Verifies that a machine running a job is Available while its node says it is idle, that is while it has room left, and Busy once the node says it takes nothing more, whatever the reason.
+        /// </summary>
+        /// <param name="expected">The expected status.</param>
+        /// <param name="nodeState">The state the node reports.</param>
+        /// <param name="nodeBusyReason">The reason the node reports.</param>
+        /// <param name="nodeJobStatus">The status of the job the machine holds.</param>
+        [Theory]
+        [InlineData(NodeStatus.Available, NodeState.Idle, NodeBusyReason.Undefined, NodeJobStatus.Claimed)]
+        [InlineData(NodeStatus.Available, NodeState.Idle, NodeBusyReason.Undefined, NodeJobStatus.Running)]
+        [InlineData(NodeStatus.Available, NodeState.Idle, NodeBusyReason.Undefined, NodeJobStatus.CancelRequested)]
+        [InlineData(NodeStatus.Busy, NodeState.Busy, NodeBusyReason.BudgetFull, NodeJobStatus.Running)]
+        [InlineData(NodeStatus.Busy, NodeState.Busy, NodeBusyReason.OtherWindowsUser, NodeJobStatus.Running)]
+        [InlineData(NodeStatus.Busy, NodeState.Busy, NodeBusyReason.LowMemory, NodeJobStatus.Running)]
+        public void NodeStatus_RunningJob(NodeStatus expected, NodeState nodeState, NodeBusyReason nodeBusyReason, NodeJobStatus nodeJobStatus)
+        {
+            JsonObject jsonObject = Machine(0, "").ToJsonObject()!;
+            jsonObject["State"] = (int)nodeState;
+            jsonObject["BusyReason"] = (int)nodeBusyReason;
+
+            Assert.Equal(expected, new Classes.Node(jsonObject).NodeStatus([Job(nodeJobStatus, 0)], null, false, now));
         }
 
         /// <summary>
@@ -54,7 +78,7 @@ namespace DiGi.Node.xUnit
             Assert.Equal(NodeStatus.Available, Machine(55, "").NodeStatus(null, nodeStatusOptions, false, now));
             Assert.Equal(NodeStatus.Unavailable, Machine(56, "").NodeStatus(null, nodeStatusOptions, false, now));
             Assert.Equal(NodeStatus.Available, Machine(56, "").NodeStatus(null, nodeStatusOptions, true, now));
-            Assert.Equal(NodeStatus.Busy, Machine(56, "").NodeStatus(Jobs("liveJob"), nodeStatusOptions, true, now));
+            Assert.Equal(NodeStatus.Available, Machine(56, "").NodeStatus(Jobs("liveJob"), nodeStatusOptions, true, now));
 
             nodeStatusOptions.MaxWaitSeconds = 0;
             Assert.Equal(NodeStatus.Available, Machine(45, "").NodeStatus(null, nodeStatusOptions, false, now));
@@ -158,7 +182,7 @@ namespace DiGi.Node.xUnit
 
             // While held, a live job is never shown as "connection delayed".
             Assert.Equal(NodeStatus.BusyConnectionDelayed, Machine(40, "liveJob").NodeStatus(Jobs("liveJob"), nodeStatusOptions, false, now));
-            Assert.Equal(NodeStatus.Busy, Machine(40, "liveJob").NodeStatus(Jobs("liveJob"), nodeStatusOptions, true, now));
+            Assert.Equal(NodeStatus.Available, Machine(40, "liveJob").NodeStatus(Jobs("liveJob"), nodeStatusOptions, true, now));
         }
 
         /// <summary>

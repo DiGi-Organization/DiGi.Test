@@ -62,19 +62,25 @@ namespace DiGi.Node.WebAPI.xUnit
                 Assert.DoesNotContain(hidden, text_Member);
             }
 
-            // A running job: the owner and the member get how many run and what they reserve, and nothing that names the job.
+            // A running job: the owner and the member get how many run and what they reserve, and nothing that names the job. The machine stays
+            // Available while it says it is idle, and is Busy once it says it takes nothing more.
             Assert.Equal(((int?)0, (int?)0, (int?)0), (nodeOverview_Owner.RunningJobCount, nodeOverview_Owner.ReservedThreads, nodeOverview_Owner.ReservedMemoryMiB));
             Guid packageId = await InsertUserRoutePackageAsync(npgsqlConnection, "Overview fact", "1.0.0", null, null, null, null);
             Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser_Owner, packageId, nodeId);
             await ExecuteAsync(npgsqlConnection, $"UPDATE node.job SET status = {(int)NodeJobStatus.Running}, claimed_node_id = '{nodeId}', claim_id = gen_random_uuid(), claimed_at = now(), reserved_threads = 3, reserved_memory_mib = 1024 WHERE id = '{jobId}'");
 
-            foreach (NodeUser nodeUser in new[] { nodeUser_Owner, nodeUser_Member })
+            foreach ((NodeState nodeState, NodeStatus nodeStatus) in new[] { (NodeState.Idle, NodeStatus.Available), (NodeState.Busy, NodeStatus.Busy) })
             {
-                using HttpResponseMessage httpResponseMessage_Busy = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/nodes", SessionOf(nodeWebAPIHost, nodeUser));
-                string text_Busy = await httpResponseMessage_Busy.Content.ReadAsStringAsync();
-                NodeOverview nodeOverview_Busy = Assert.Single((await ReadAsync<NodeOverviewsResult>(httpResponseMessage_Busy)).NodeOverviews!);
-                Assert.Equal((NodeStatus.Busy, (int?)1, (int?)3, (int?)1024), (nodeOverview_Busy.Status, nodeOverview_Busy.RunningJobCount, nodeOverview_Busy.ReservedThreads, nodeOverview_Busy.ReservedMemoryMiB));
-                Assert.DoesNotContain(jobId.ToString(), text_Busy);
+                await ExecuteAsync(npgsqlConnection, $"UPDATE node.node SET state = {(int)nodeState} WHERE id = '{nodeId}'");
+
+                foreach (NodeUser nodeUser in new[] { nodeUser_Owner, nodeUser_Member })
+                {
+                    using HttpResponseMessage httpResponseMessage_Running = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/nodes", SessionOf(nodeWebAPIHost, nodeUser));
+                    string text_Running = await httpResponseMessage_Running.Content.ReadAsStringAsync();
+                    NodeOverview nodeOverview_Running = Assert.Single((await ReadAsync<NodeOverviewsResult>(httpResponseMessage_Running)).NodeOverviews!);
+                    Assert.Equal((nodeStatus, (int?)1, (int?)3, (int?)1024), (nodeOverview_Running.Status, nodeOverview_Running.RunningJobCount, nodeOverview_Running.ReservedThreads, nodeOverview_Running.ReservedMemoryMiB));
+                    Assert.DoesNotContain(jobId.ToString(), text_Running);
+                }
             }
 
             using HttpResponseMessage httpResponseMessage_None = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/nodes", SessionOf(nodeWebAPIHost, nodeUser_None));
