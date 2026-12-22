@@ -28,6 +28,10 @@ namespace DiGi.Node.UI.xUnit
         {
             private readonly List<HttpClient> httpClients = [];
 
+            private readonly List<Guid> jobIds = [];
+
+            private readonly List<Guid> packageIds = [];
+
             private NpgsqlConnection? npgsqlConnection;
 
             private NodeServerFixture(NodeWebAPIHost nodeWebAPIHost, NodeTestClock nodeTestClock)
@@ -120,6 +124,16 @@ namespace DiGi.Node.UI.xUnit
                 {
                     await ExecuteAsync($"DELETE FROM node.event WHERE recipient_user_id = {User.UserId}");
                     await ExecuteAsync($"DELETE FROM node.pairing WHERE machine_name = '{MachineName}'");
+                    foreach (Guid jobId in jobIds)
+                    {
+                        await ExecuteAsync($"DELETE FROM node.job WHERE id = '{jobId}'");
+                    }
+
+                    foreach (Guid packageId in packageIds)
+                    {
+                        await ExecuteAsync($"DELETE FROM node.package WHERE id = '{packageId}'");
+                    }
+
                     await ExecuteAsync($"DELETE FROM node.node WHERE user_id = {User.UserId}");
                     await npgsqlConnection.DisposeAsync();
                 }
@@ -131,6 +145,39 @@ namespace DiGi.Node.UI.xUnit
 
                 await Host.DisposeAsync();
                 Directory.Delete(DirectoryPath, true);
+            }
+
+            /// <summary>Cancels a job as its owner does on the web.</summary>
+            public async Task CancelJobAsync(Guid jobId)
+            {
+                using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, $"node/user/jobs/{jobId}/cancel") { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
+                httpRequestMessage.Headers.Authorization = new("Bearer", UserToken());
+                using HttpResponseMessage httpResponseMessage = await Host.HttpClient.SendAsync(httpRequestMessage);
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            }
+
+            /// <summary>Queues a job of a new package for one machine of the account.</summary>
+            public async Task<Guid> OfferJobAsync(Guid nodeId)
+            {
+                Guid packageId = Guid.NewGuid();
+                byte[] content = packageId.ToByteArray();
+                DiGi.Node.Classes.PackageManifest packageManifest = new("UIJobsFact" + packageId.ToString("N"), "1.0.0", DiGi.Node.Enums.PackageTrust.System, DiGi.Node.Enums.PackageKind.Task, 1, null, null, null, null, DiGi.Node.Enums.NodeSandboxMode.Undefined, null, null, new DiGi.Node.Classes.PackageExecution(true, false, 5, false), null, null, new DiGi.Node.Classes.PackageLimits(null, 256, null, null));
+                packageIds.Add(packageId);
+                Assert.Equal(DiGi.Node.PostgreSQL.Enums.NodeInsertOutcome.Inserted, await DiGi.Node.PostgreSQL.Modify.InsertNodePackageAsync(npgsqlConnection, packageId, packageManifest, System.Convert.ToHexStringLower(System.Security.Cryptography.SHA256.HashData(content)), [1], DiGi.Node.Enums.NodeSignatureAlgorithm.EcdsaP256Sha256, content, null, null, DiGi.Node.Enums.NodePackageCreator.Pipeline, null, Encoding.UTF8.GetBytes(Core.Convert.ToSystem_String(packageManifest)!)));
+
+                DiGi.Node.Classes.NodeJob nodeJob = new(Guid.NewGuid(), User.UserId, User.Email, packageId, null, DiGi.Node.Enums.NodeJobTarget.Node, nodeId, null, null, null, "{}", null, DiGi.Node.Enums.NodeJobStatus.Queued, DiGi.Node.Enums.NodeJobReason.Undefined, null, null, null, 0, null, 0, null, null, null, null, null, null, null, null, false);
+                jobIds.Add(nodeJob.Id);
+                DiGi.Node.PostgreSQL.Classes.NodeJobInsertResult nodeJobInsertResult = await DiGi.Node.PostgreSQL.Modify.InsertNodeJobAsync(npgsqlConnection, nodeJob, DiGi.Node.Enums.NodeJobCreator.User, null, null);
+                Assert.Equal(DiGi.Node.PostgreSQL.Enums.NodeInsertOutcome.Inserted, nodeJobInsertResult.Outcome);
+
+                return nodeJob.Id;
+            }
+
+            /// <summary>What the server holds of a job: status, reason, claims made and progress.</summary>
+            public async Task<(DiGi.Node.Enums.NodeJobStatus Status, int Attempts)> JobAsync(Guid jobId)
+            {
+                return ((DiGi.Node.Enums.NodeJobStatus)System.Convert.ToInt32(await ScalarAsync($"SELECT status FROM node.job WHERE id = '{jobId}'"), System.Globalization.CultureInfo.InvariantCulture),
+                    System.Convert.ToInt32(await ScalarAsync($"SELECT attempts FROM node.job WHERE id = '{jobId}'"), System.Globalization.CultureInfo.InvariantCulture));
             }
 
             /// <summary>Makes the key of the machine old enough to be rotated.</summary>

@@ -33,6 +33,8 @@ namespace DiGi.Node.UI.xUnit
 
             public bool? OnBattery { get; set; } = false;
 
+            public int? Battery { get; set; } = 80;
+
             public int? Build { get; set; } = 26100;
 
             public int LogicalProcessors { get; set; } = 32;
@@ -43,6 +45,11 @@ namespace DiGi.Node.UI.xUnit
 
             /// <summary>The number of the next calls of <see cref="AvailableMemoryMiB"/> that throw.</summary>
             public int Failures { get; set; }
+
+            public int? BatteryPercent()
+            {
+                return Battery;
+            }
 
             public int? AvailableMemoryMiB()
             {
