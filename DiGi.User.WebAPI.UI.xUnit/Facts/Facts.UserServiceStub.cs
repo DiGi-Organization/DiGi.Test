@@ -47,12 +47,40 @@ namespace DiGi.User.WebAPI.UI.xUnit
             /// </summary>
             public List<string?> CloudflareAddresses { get; } = [];
 
+            /// <summary>
+            /// Gets every header of every request received, in order - request and content headers together, as <c>Name: value</c> lines - so a fact can prove that no header of the browser reaches the upstream request (DiGi-Organization/DiGi.User.WebAPI.UI#4).
+            /// </summary>
+            public List<List<string>> Headers { get; } = [];
+
             protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
             {
                 string? body = request.Content is null ? null : await request.Content.ReadAsStringAsync(cancellationToken);
                 Requests.Add((request.Method, request.RequestUri, request.Headers.Authorization?.ToString(), body));
                 ClientAddresses.Add(request.Headers.TryGetValues("X-DiGi-Client-IP", out IEnumerable<string>? values) ? string.Join(", ", values) : null);
                 CloudflareAddresses.Add(request.Headers.TryGetValues("CF-Connecting-IP", out IEnumerable<string>? values_Cloudflare) ? string.Join(", ", values_Cloudflare) : null);
+
+                List<string> headerLines = [];
+                foreach (KeyValuePair<string, IEnumerable<string>> header in request.Headers)
+                {
+                    foreach (string value in header.Value)
+                    {
+                        headerLines.Add(header.Key + ": " + value);
+                    }
+                }
+
+                if (request.Content is not null)
+                {
+                    foreach (KeyValuePair<string, IEnumerable<string>> header in request.Content.Headers)
+                    {
+                        foreach (string value in header.Value)
+                        {
+                            headerLines.Add(header.Key + ": " + value);
+                        }
+                    }
+                }
+
+                Headers.Add(headerLines);
+
                 return respond(request, body);
             }
         }
@@ -115,6 +143,17 @@ namespace DiGi.User.WebAPI.UI.xUnit
         private static UserController UserController_Stub(UserServiceStub userServiceStub, DefaultHttpContext defaultHttpContext)
         {
             return new UserController(new UserServiceStubHttpClientFactory(userServiceStub))
+            {
+                ControllerContext = new ControllerContext { HttpContext = defaultHttpContext }
+            };
+        }
+
+        /// <summary>
+        /// Creates a <see cref="NodesController"/> over the stub service, answering the given request.
+        /// </summary>
+        private static NodesController NodesController_Stub(UserServiceStub userServiceStub, DefaultHttpContext defaultHttpContext)
+        {
+            return new NodesController(new UserServiceStubHttpClientFactory(userServiceStub))
             {
                 ControllerContext = new ControllerContext { HttpContext = defaultHttpContext }
             };

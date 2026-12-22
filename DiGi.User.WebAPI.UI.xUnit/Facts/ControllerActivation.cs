@@ -14,7 +14,8 @@ namespace DiGi.User.WebAPI.UI.xUnit
         /// Asserts that every controller of <c>DiGi.User.WebAPI.UI</c> can be activated by MVC: exactly one public constructor and
         /// an object factory built through the activation path MVC uses (<c>ActivatorUtilities.CreateFactory(type, Type.EmptyTypes)</c>).
         /// <para>A second public constructor fails only at activation, as HTTP 500 on every action of the controller - here
-        /// <c>/login</c>, <c>user/login</c>, <c>user/me</c>, <c>user/session</c>, <c>user/session/refresh</c> and <c>user/logout</c>.</para>
+        /// <c>/login</c>, <c>user/login</c>, <c>user/me</c>, <c>user/session</c>, <c>user/session/refresh</c>, <c>user/logout</c> and the
+        /// <c>user/nodes</c> relay routes of <see cref="NodesController"/>.</para>
         /// </summary>
         [Fact]
         public void ControllerActivation_SingleApplicableConstructor()
@@ -28,7 +29,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                     .OrderBy(x => x.FullName)
             ];
 
-            Assert.Equal([typeof(UserController)], types);
+            Assert.Equal([typeof(NodesController), typeof(UserController)], types);
 
             foreach (Type type in types)
             {
