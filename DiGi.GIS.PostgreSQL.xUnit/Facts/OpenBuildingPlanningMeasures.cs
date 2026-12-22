@@ -160,6 +160,8 @@ namespace DiGi.GIS.PostgreSQL.xUnit
             Assert.Equal(4L, county.NearestHistogram.Sum());
             // 0, 0, 35, 100 (the cap).
             Assert.Equal(17.5, county.NearestMedian!.Value, 9);
+            // Without the touching pair: 35 and the cap.
+            Assert.Equal(67.5, county.NearestNonTouchingMedian!.Value, 9);
         }
 
         /// <summary>
@@ -344,7 +346,7 @@ namespace DiGi.GIS.PostgreSQL.xUnit
             Assert.Equal([0, 20], copy.MinAreas!.OrderBy(x => x));
             Assert.False(copy.Persist);
 
-            OpenBuildingPlanningMeasureResult openBuildingPlanningMeasureResult = new(1, "osm", 3, PlanningMeasureUnitType.GridCell, null, 1000, 5, 6, 10, 500, 1000000, 0.5, 4, 400, 3, 1, 1, 2, 5.5, 0, 9, [2, 0, 1], 1, 100, 141, new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero));
+            OpenBuildingPlanningMeasureResult openBuildingPlanningMeasureResult = new(1, "osm", 3, PlanningMeasureUnitType.GridCell, null, 1000, 5, 6, 10, 500, 1000000, 0.5, 4, 400, 3, 1, 1, 2, 5.5, 0, 9, 12, [2, 0, 1], 1, 100, 141, new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero));
             Core.xUnit.Query.SerializationCheck(openBuildingPlanningMeasureResult);
 
             OpenBuildingPlanningMeasureResult openBuildingPlanningMeasureResult_Copy = new(openBuildingPlanningMeasureResult);
@@ -369,6 +371,7 @@ namespace DiGi.GIS.PostgreSQL.xUnit
             Assert.Equal(5.5, openBuildingPlanningMeasureResult_Copy.NearestMedian);
             Assert.Equal(0, openBuildingPlanningMeasureResult_Copy.NearestP10);
             Assert.Equal(9, openBuildingPlanningMeasureResult_Copy.NearestP90);
+            Assert.Equal(12, openBuildingPlanningMeasureResult_Copy.NearestNonTouchingMedian);
             Assert.Equal([2L, 0L, 1L], openBuildingPlanningMeasureResult_Copy.NearestHistogram!);
             Assert.Equal(1L, openBuildingPlanningMeasureResult_Copy.LoD2BuildingCount);
             Assert.Equal(100, openBuildingPlanningMeasureResult_Copy.LoD2FootprintArea);
@@ -450,7 +453,7 @@ namespace DiGi.GIS.PostgreSQL.xUnit
         /// <returns>The row.</returns>
         private static OpenBuildingPlanningMeasureResult OpenBuildingPlanningMeasure_Row(int countyId, string datasetKey, double coverage)
         {
-            return new OpenBuildingPlanningMeasureResult(countyId, datasetKey, null, PlanningMeasureUnitType.County, countyId, null, null, null, 0, 500, 1000000, coverage, 0, 0, 0, 0, 0, 0, null, null, null, null, 0, 0, 0);
+            return new OpenBuildingPlanningMeasureResult(countyId, datasetKey, null, PlanningMeasureUnitType.County, countyId, null, null, null, 0, 500, 1000000, coverage, 0, 0, 0, 0, 0, 0, null, null, null, null, null, 0, 0, 0);
         }
     }
 }

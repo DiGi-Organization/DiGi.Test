@@ -91,6 +91,8 @@ namespace DiGi.GIS.PostgreSQL.xUnit
                 postgreSQLOpenBuildingPlanningMeasureTask.PostgreSQLOpenBuildingPlanningMeasureTaskOptions = new PostgreSQLOpenBuildingPlanningMeasureTaskOptions() { CountyIds = [countyId.Value], DatasetKeys = ["bdot10k", "eubucco", "osm"], CellSizes = [100], MinAreas = [0, 150] };
                 await OpenBuildingPlanningMeasure_RunAsync(postgreSQLOpenBuildingPlanningMeasureTask, true);
                 Assert.Equal(0, postgreSQLOpenBuildingPlanningMeasureTask.FailedGroupCount);
+                // Three datasets at two minimum areas, one county part.
+                Assert.Equal(6, postgreSQLOpenBuildingPlanningMeasureTask.CountyOpenBuildingPlanningMeasureResults.Count);
 
                 OpenBuildingPlanningMeasurePostgreSQLConverter openBuildingPlanningMeasurePostgreSQLConverter = new(connectionData_Storage);
 
@@ -111,6 +113,7 @@ namespace DiGi.GIS.PostgreSQL.xUnit
                 Assert.Equal(1L, counties[1].LoD2BuildingCount);
                 Assert.Equal(100 * Math.Sqrt(2), counties[1].LoD2RoofArea, 6);
                 Assert.Equal(21, counties[1].NearestMedian!.Value, 6);
+                Assert.Equal(21, counties[1].NearestNonTouchingMedian!.Value, 6);
 
                 Assert.Equal(1L, counties[2].BuildingCount);
                 Assert.Equal(0L, counties[2].LoD2BuildingCount);
