@@ -19,6 +19,7 @@ namespace DiGi.Node.xUnit
             Assert.Equal(["netstandard"], typeof(INodeJobContext).Assembly.GetReferencedAssemblies().Select(x => x.Name));
             Assert.Equal(typeof(string), typeof(INodeJobContext).GetProperty(nameof(INodeJobContext.CheckpointJson))!.PropertyType);
             Assert.Equal(typeof(Task<bool>), typeof(INodeJobContext).GetMethod(nameof(INodeJobContext.SaveCheckpointAsync), [typeof(string), typeof(CancellationToken)])!.ReturnType);
+            Assert.Equal(typeof(Task<string>), typeof(INodeTask).GetMethod(nameof(INodeTask.ExecuteAsync), [typeof(INodeJobContext)])!.ReturnType);
         }
 
         /// <summary>

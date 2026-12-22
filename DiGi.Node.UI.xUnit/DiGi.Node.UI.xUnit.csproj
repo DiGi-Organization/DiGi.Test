@@ -41,6 +41,9 @@
     <Reference Include="DiGi.Node">
       <HintPath>..\..\DiGi.Node\bin\DiGi.Node.dll</HintPath>
     </Reference>
+    <Reference Include="DiGi.Node.Runtime">
+      <HintPath>..\..\DiGi.Node\bin\DiGi.Node.Runtime.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.Node.UI">
       <HintPath>..\..\DiGi.Node.UI\bin\DiGi.Node.UI.dll</HintPath>
     </Reference>

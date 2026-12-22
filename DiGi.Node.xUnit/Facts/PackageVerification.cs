@@ -39,6 +39,7 @@ namespace DiGi.Node.xUnit
             { "Limits.OutputMiB=", "output limit" },
             { "Limits.MemoryMaxMiB=1", "raised memory" },
             { "Resources.Processes=0", "resources" },
+            { "Resources.Processes=2", "Lpac" },
             { "EntryPoint=", "entry point" },
             { "EntryPoint.Assembly=\"Other.dll\"", "entry point" },
             { "Files.0.Sha256=\"00\"", "SHA-256" },
@@ -116,6 +117,7 @@ namespace DiGi.Node.xUnit
             AssertRejected(Verify(Manifest("Trust=1"), true), "trust level");
             Assert.True(Verify(Manifest("Capabilities=[\"process.spawn\"]", "Limits.MemoryMaxMiB=8192"), false).Verified);
             Assert.True(Verify(Manifest("Capabilities=[\"gpu\"]", "Sandbox=1", "Requirements.Minimum.Gpu=true"), false).Verified);
+            Assert.True(Verify(Manifest("Sandbox=1", "Resources.Processes=8"), false).Verified);
         }
 
         /// <summary>
