@@ -10,7 +10,7 @@ namespace DiGi.Harness.xUnit
         private const string InputSchema_Path = """{"type":"object","properties":{"method":{"type":"string"},"path":{"type":"string"}},"required":["method","path"]}""";
 
         /// <summary>
-        /// Tests <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, CancellationToken)"/> on the Anthropic protocol: a tool call, its result returned in the next request, the final answer, the appended history, the summed usage and the event order.
+        /// Tests <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, Func{Usage, CancellationToken, Task{string?}}?, CancellationToken)"/> on the Anthropic protocol: a tool call, its result returned in the next request, the final answer, the appended history, the summed usage and the event order.
         /// </summary>
         [Fact]
         public async Task RunTurnAsync_Anthropic()
@@ -61,7 +61,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, CancellationToken)"/> on the OpenAI protocol with two parallel tool calls: an unknown tool and a known one, both answered in one message, the known result truncated to the limit with a note.
+        /// Tests <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, Func{Usage, CancellationToken, Task{string?}}?, CancellationToken)"/> on the OpenAI protocol with two parallel tool calls: an unknown tool and a known one, both answered in one message, the known result truncated to the limit with a note.
         /// </summary>
         [Fact]
         public async Task RunTurnAsync_OpenAI()
@@ -105,7 +105,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests the stops of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, CancellationToken)"/>: the iteration limit, whose tool-less final step fails at the provider, answers the last tool calls and ends with <see cref="ErrorCategory.MaxToolIterations"/>; invalid tool input is answered with an error without running the tool; a refusal ends with <see cref="ErrorCategory.Refusal"/>; an unreachable provider ends with <see cref="ErrorCategory.Unavailable"/>; and every stop ends with an <see cref="ErrorEvent"/> before <see cref="TurnCompletedEvent"/>.
+        /// Tests the stops of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, Func{Usage, CancellationToken, Task{string?}}?, CancellationToken)"/>: the iteration limit, whose tool-less final step fails at the provider, answers the last tool calls and ends with <see cref="ErrorCategory.MaxToolIterations"/>; invalid tool input is answered with an error without running the tool; a refusal ends with <see cref="ErrorCategory.Refusal"/>; an unreachable provider ends with <see cref="ErrorCategory.Unavailable"/>; and every stop ends with an <see cref="ErrorEvent"/> before <see cref="TurnCompletedEvent"/>.
         /// </summary>
         [Fact]
         public async Task RunTurnAsync_Stops()
@@ -158,7 +158,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests the final step of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, CancellationToken)"/> on the Anthropic protocol (DiGi.Harness#6): a model still calling tools at the iteration limit gets one more request with the tools offered but <c>tool_choice: none</c>, and its text answer ends the turn without an error.
+        /// Tests the final step of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, Func{Usage, CancellationToken, Task{string?}}?, CancellationToken)"/> on the Anthropic protocol (DiGi.Harness#6): a model still calling tools at the iteration limit gets one more request with the tools offered but <c>tool_choice: none</c>, and its text answer ends the turn without an error.
         /// </summary>
         [Fact]
         public async Task RunTurnAsync_MaxToolIterations_Anthropic()
@@ -203,7 +203,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests the final step of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, CancellationToken)"/> on the OpenAI protocol (DiGi.Harness#6): the request after the iteration limit sends <c>tool_choice: "none"</c> and the text answer ends the turn without an error.
+        /// Tests the final step of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, Func{Usage, CancellationToken, Task{string?}}?, CancellationToken)"/> on the OpenAI protocol (DiGi.Harness#6): the request after the iteration limit sends <c>tool_choice: "none"</c> and the text answer ends the turn without an error.
         /// </summary>
         [Fact]
         public async Task RunTurnAsync_MaxToolIterations_OpenAI()
@@ -234,7 +234,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests the final step of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, CancellationToken)"/> when the model ignores <c>tool_choice: none</c> and calls a tool anyway (DiGi.Harness#6): the call is answered with an error result without running it, and the turn ends with <see cref="ErrorCategory.MaxToolIterations"/>.
+        /// Tests the final step of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, Func{Usage, CancellationToken, Task{string?}}?, CancellationToken)"/> when the model ignores <c>tool_choice: none</c> and calls a tool anyway (DiGi.Harness#6): the call is answered with an error result without running it, and the turn ends with <see cref="ErrorCategory.MaxToolIterations"/>.
         /// </summary>
         [Fact]
         public async Task RunTurnAsync_MaxToolIterations_ToolCallIgnored()
@@ -269,7 +269,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests that cancelling <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, CancellationToken)"/> while a tool runs rethrows the cancellation and still answers the pending tool call, so the conversation never ends with an unanswered call.
+        /// Tests that cancelling <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, Func{Usage, CancellationToken, Task{string?}}?, CancellationToken)"/> while a tool runs rethrows the cancellation and still answers the pending tool call, so the conversation never ends with an unanswered call.
         /// </summary>
         [Fact]
         public async Task RunTurnAsync_Cancel()
@@ -287,7 +287,7 @@ namespace DiGi.Harness.xUnit
             });
 
             Classes.Conversation conversation = new("anthropic", [new Message(Role.User, [new TextContent("Question")])]);
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => conversation.RunTurnAsync(httpClient, ProviderConfiguration_Anthropic(), [recordingTool], null, null, cancellationTokenSource.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => conversation.RunTurnAsync(httpClient, ProviderConfiguration_Anthropic(), [recordingTool], null, null, cancellationToken: cancellationTokenSource.Token));
 
             Assert.Equal(3, conversation.Messages.Count);
             ToolResultContent toolResultContent = Assert.IsType<ToolResultContent>(conversation.Messages[2].Contents![0]);

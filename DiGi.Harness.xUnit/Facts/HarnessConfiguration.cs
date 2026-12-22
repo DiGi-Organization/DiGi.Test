@@ -50,7 +50,7 @@ namespace DiGi.Harness.xUnit
         public void HarnessConfiguration()
         {
             ProviderConfiguration providerConfiguration = ProviderConfiguration_Anthropic();
-            UserProvider userProvider = new("mistral", "Mistral", Protocol.OpenAI, "https://api.mistral.test/v1", "https://console.mistral.test/keys");
+            UserProvider userProvider = new("mistral", "Mistral", Protocol.OpenAI, "https://api.mistral.test/v1", "https://console.mistral.test/keys", 8000, true);
             Classes.HarnessConfiguration harnessConfiguration = new(true, "anthropic", [providerConfiguration, ProviderConfiguration_Local()], 8, 1000, 60, ["user-1"], [userProvider]);
 
             Assert.True(harnessConfiguration.Enabled);
@@ -77,6 +77,8 @@ namespace DiGi.Harness.xUnit
             Assert.Equal(Protocol.OpenAI, userProvider_Copy.Protocol);
             Assert.Equal("https://api.mistral.test/v1", userProvider_Copy.BaseUri);
             Assert.Equal("https://console.mistral.test/keys", userProvider_Copy.KeyUri);
+            Assert.Equal(8000, userProvider_Copy.MaxTokens);
+            Assert.True(userProvider_Copy.ReplayReasoning);
 
             ProviderConfiguration providerConfiguration_Copy = new(providerConfiguration);
             Assert.Equal(providerConfiguration.Name, providerConfiguration_Copy.Name);

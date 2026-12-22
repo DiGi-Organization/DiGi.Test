@@ -25,6 +25,8 @@ namespace DiGi.Harness.xUnit
                 (429, """{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}""", ErrorCategory.LimitReached, "current quota"),
                 (500, """{"error":{"message":"rate_limit_error"}}""", ErrorCategory.UpstreamFault, "rate_limit_error"),
                 (404, """{"error":"model not loaded"}""", ErrorCategory.UpstreamFault, "model not loaded"),
+                (404, """{"type":"error","error":{"type":"not_found_error","message":"model: claude-gone"}}""", ErrorCategory.ModelNotFound, "claude-gone"),
+                (400, """{"error":{"message":"Model Not Exist"}}""", ErrorCategory.ModelNotFound, "Model Not Exist"),
                 (400, "\"text\"", ErrorCategory.UpstreamFault, "text"),
                 (200, "data: {\"error\":\"model crashed\"}\n\n", ErrorCategory.UpstreamFault, "model crashed"),
                 (200, "data: {\"error\":{\"code\":402,\"message\":\"No money\"}}\n\n", ErrorCategory.LimitReached, "No money"),

@@ -8,7 +8,7 @@ namespace DiGi.Harness.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests the tool call limit of one step of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, CancellationToken)"/>: of 17 calls the first 16 run, the last is answered with an error so that no call stays unanswered, the results keep the order of the calls, and the turn goes on; 16 calls all run.
+        /// Tests the tool call limit of one step of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, Func{Usage, CancellationToken, Task{string?}}?, CancellationToken)"/>: of 17 calls the first 16 run, the last is answered with an error so that no call stays unanswered, the results keep the order of the calls, and the turn goes on; 16 calls all run.
         /// </summary>
         [Fact]
         public async Task RunTurnAsync_MaxToolCallsPerStep()
