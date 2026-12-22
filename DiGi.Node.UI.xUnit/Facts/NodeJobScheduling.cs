@@ -275,8 +275,7 @@ namespace DiGi.Node.UI.xUnit
             await nodeJobHarness.AdvanceAsync(5);
 
             Assert.False(fakeNodeWorkers[0].IsKilled);
-            Assert.Equal([5], fakeNodeWorkers[0].CpuPercents);
-            Assert.Equal([5], fakeNodeWorkers[1].CpuPercents);
+            Assert.Equal([75, 10], nodeJobHarness.Host.CpuPercents);
             Assert.True(nodeJobHarness.Manager.IsSlowed);
             Assert.Equal(NodeJobReason.UserActive, new NodeJobAbandonRequest(Assert.Single(nodeJobHarness.Server.Of("abandon")).Body).Reason);
             Assert.Empty(nodeJobHarness.Server.Of("resume"));
@@ -285,7 +284,7 @@ namespace DiGi.Node.UI.xUnit
             await nodeJobHarness.UntilAsync(() => nodeJobHarness.Host.Workers.Count == 4);
 
             Assert.False(nodeJobHarness.Manager.IsSlowed);
-            Assert.Equal([5, 75], fakeNodeWorkers[0].CpuPercents);
+            Assert.Equal([75, 10, 75], nodeJobHarness.Host.CpuPercents);
             Assert.Equal(fakeNodeJob_Gpu.Id, nodeJobHarness.Host.Workers[3].JobId);
         }
 

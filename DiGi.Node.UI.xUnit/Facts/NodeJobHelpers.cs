@@ -669,8 +669,6 @@ namespace DiGi.Node.UI.xUnit
             /// <summary>Whether a killed worker says it ended.</summary>
             public bool CompletesOnKill { get; set; } = true;
 
-            public List<int> CpuPercents { get; } = [];
-
             public bool IsDisposed { get; private set; }
 
             public bool IsKilled => KilledAt is not null;
@@ -715,11 +713,6 @@ namespace DiGi.Node.UI.xUnit
             {
                 Reported?.Invoke(this, new NodeWorkerReport(current, total, message, logLines, checkpointJson));
             }
-
-            public void SetCpuPercent(int cpuPercent)
-            {
-                CpuPercents.Add(cpuPercent);
-            }
         }
 
         /// <summary>
@@ -755,6 +748,9 @@ namespace DiGi.Node.UI.xUnit
 
             public string? WorkerVersion => "0.1.0";
 
+            /// <summary>The processor shares the host was given, in order.</summary>
+            public List<int> CpuPercents { get; } = [];
+
             /// <summary>The number of workers that existed at each call of <see cref="DeleteLeftoverProfiles"/>.</summary>
             public List<int> LeftoverDeletes { get; } = [];
 
@@ -783,6 +779,11 @@ namespace DiGi.Node.UI.xUnit
                 }
 
                 return PrepareOutcome;
+            }
+
+            public void SetCpuPercent(int cpuPercent)
+            {
+                CpuPercents.Add(cpuPercent);
             }
 
             public Task<INodeWorker?> StartAsync(NodeJobClaimResult nodeJobClaimResult, string jobDirectory, string? checkpointJson, CancellationToken cancellationToken = default)

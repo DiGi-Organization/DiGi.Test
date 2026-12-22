@@ -85,23 +85,23 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
-        /// A changed processor share reaches the running job at the next look, once; without a change the job is left alone.
+        /// A changed processor share reaches the worker host at the next look, once; without a change the host is left alone.
         /// </summary>
         [MediumFact]
         public async Task NodeMainWindowParts_ChangedCpuShareCountsForRunningJobs()
         {
             await using NodeJobHarness nodeJobHarness = new();
-            (_, FakeNodeWorker fakeNodeWorker) = await nodeJobHarness.RunJobAsync();
+            await nodeJobHarness.RunJobAsync();
             await nodeJobHarness.AdvanceAsync(2);
-            Assert.Empty(fakeNodeWorker.CpuPercents);
+            Assert.Equal([75], nodeJobHarness.Host.CpuPercents);
 
             nodeJobHarness.Settings = new NodeSettingOptions(nodeJobHarness.Settings) { MaxCpuPercent = 40 };
             await nodeJobHarness.AdvanceAsync(3);
-            Assert.Equal([40], fakeNodeWorker.CpuPercents);
+            Assert.Equal([75, 40], nodeJobHarness.Host.CpuPercents);
 
             nodeJobHarness.Settings = new NodeSettingOptions(nodeJobHarness.Settings) { MaxCpuPercent = 75 };
             await nodeJobHarness.AdvanceAsync(3);
-            Assert.Equal([40, 75], fakeNodeWorker.CpuPercents);
+            Assert.Equal([75, 40, 75], nodeJobHarness.Host.CpuPercents);
         }
     }
 }
