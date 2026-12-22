@@ -58,7 +58,7 @@ namespace DiGi.Harness.WebAPI.xUnit
                 defaultHttpContext.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));
             }
 
-            return new HarnessChatController(harnessConfiguration, chatSessionStore, harnessHost, stubHttpClientFactory, TimeProvider.System)
+            return new HarnessChatController(harnessConfiguration, chatSessionStore, harnessHost, stubHttpClientFactory, TimeProvider.System, new RequestLimitStore())
             {
                 ControllerContext = new ControllerContext { HttpContext = defaultHttpContext },
             };
