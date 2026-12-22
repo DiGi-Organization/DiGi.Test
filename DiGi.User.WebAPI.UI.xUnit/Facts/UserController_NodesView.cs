@@ -46,6 +46,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 "banners", "list", "empty", "status",
                 "pairing", "pairing-open", "pairing-code", "pairing-code-field", "pairing-machine", "pairing-error", "pairing-confirm", "pairing-name", "pairing-replace", "pairing-connect", "pairing-cancel",
                 "run-script", "run-input", "run-machine", "run-submit", "run-form", "run-empty", "run-requirements", "run-parameters", "run-json", "run-fit", "run-reason", "run-message",
+                "more", "job-missing",
                 "filter-node", "filter-job", "filter-category", "notifications"
             })
             {
@@ -67,6 +68,9 @@ namespace DiGi.User.WebAPI.UI.xUnit
             // The download address is resolved, not left with its "~".
             Assert.Contains("href=\"/settings/nodes/download\"", body, StringComparison.Ordinal);
             Assert.Matches(new Regex("<section id=\"settings-nodes-pairing\"[^>]* hidden=\"hidden\""), body);
+
+            // The script imports the host's json-tree.js from the address the view gives it, "~" resolved.
+            Assert.Contains("data-json-tree=\"/js/json-tree.js\"", body, StringComparison.Ordinal);
 
             using HttpResponseMessage httpResponseMessage_Pair = await httpClient.GetAsync("settings/nodes/pair?code=abc");
             string body_Pair = await httpResponseMessage_Pair.Content.ReadAsStringAsync();
