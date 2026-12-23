@@ -114,6 +114,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 Assert.Contains(inactiveTab, body, StringComparison.Ordinal);
                 Assert.DoesNotContain("href=\"/settings/integrations\"", body, StringComparison.Ordinal);
                 Assert.Contains("/css/settings.css", body, StringComparison.Ordinal);
+                Assert.DoesNotContain("Return to Main Menu", body, StringComparison.Ordinal);
             }
 
             // The pairing route renders the Nodes view in pairing mode.

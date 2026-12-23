@@ -293,7 +293,7 @@ namespace DiGi.Harness.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Tests the hourly limit: with one message per hour the first message of an own session gives 200, the second gives 429 with HourlyLimit and there is exactly one model request.
+        /// Tests the hourly limit: with one message per hour the first message of an own session gives 200, the second gives 429 with HourlyLimit and there is exactly one model request. The configuration names the counted messages: none before, one after, the refused one left out.
         /// </summary>
         [Fact]
         public async Task OwnModelChat_Message_HourlyLimit()
@@ -302,6 +302,7 @@ namespace DiGi.Harness.WebAPI.xUnit
             string ownProviderName = "own:" + ownModelFixture.Id.ToString("D");
             string sessionId = await OwnModelChat_SessionAsync(ownModelFixture, ownProviderName);
             ownModelFixture.Limits["assistant.messagesPerHour"] = 1;
+            Assert.Equal(0, await OwnModelChat_HourMessagesAsync(ownModelFixture));
 
             ownModelFixture.ServiceAnswers.Enqueue(OwnModelFixture.TextAnswer());
             (int status, string text, string retryAfter) = await OwnModelChat_MessageAsync(ownModelFixture, sessionId);
@@ -311,6 +312,33 @@ namespace DiGi.Harness.WebAPI.xUnit
             Assert.Equal(429, status);
             Assert.Contains("HourlyLimit", text);
             Assert.Equal(1, ownModelFixture.Requests.Count(x => x.Url.StartsWith("https://api.", StringComparison.Ordinal)));
+            Assert.Equal(1, await OwnModelChat_HourMessagesAsync(ownModelFixture));
+        }
+
+        /// <summary>
+        /// Tests that only the requests of the last hour are counted, that counting adds none, and that an unknown account and a missing store count as zero.
+        /// </summary>
+        [Fact]
+        public void Query_RequestCount()
+        {
+            RequestLimitStore requestLimitStore = new();
+            DateTimeOffset now = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+            Assert.True(requestLimitStore.TryAddRequest("anna", 5, now.AddMinutes(-60), out _));
+            Assert.True(requestLimitStore.TryAddRequest("anna", 5, now.AddMinutes(-59), out _));
+            Assert.True(requestLimitStore.TryAddRequest("anna", 5, now.AddMinutes(-1), out _));
+
+            Assert.Equal(2, requestLimitStore.RequestCount("anna", now));
+            Assert.Equal(2, requestLimitStore.RequestCount("anna", now));
+            Assert.Equal(0, requestLimitStore.RequestCount("anna", now.AddHours(2)));
+            Assert.Equal(0, requestLimitStore.RequestCount("piotr", now));
+            Assert.Equal(0, ((RequestLimitStore?)null).RequestCount("anna", now));
+        }
+
+        private static async Task<int?> OwnModelChat_HourMessagesAsync(OwnModelFixture ownModelFixture)
+        {
+            IActionResult actionResult = await ownModelFixture.Controller("{}").ConfigurationAsync();
+
+            return JsonNode.Parse(Assert.IsType<ContentResult>(actionResult).Content!)!["HourMessages"]?.GetValue<int>();
         }
 
         /// <summary>

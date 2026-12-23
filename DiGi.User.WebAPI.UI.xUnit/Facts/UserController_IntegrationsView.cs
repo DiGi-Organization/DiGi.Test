@@ -43,7 +43,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             foreach (string role in new[]
             {
                 "add", "add-reason", "status", "list", "empty",
-                "limits-status", "limits", "own-usage", "limit-form", "limit-value", "limit-reset", "limit-off", "limit-message", "other-limits",
+                "limits-status", "limits", "own-usage", "limit-form", "limit-value", "limit-range", "limit-reset", "limit-off", "limit-message", "other-limits",
                 "add-dialog", "add-form", "service", "key", "key-link", "fetch-models", "model", "name", "privacy", "service-name", "confirm", "add-message", "save", "cancel",
                 "key-dialog", "key-form", "key-model", "new-key", "key-message", "key-cancel"
             })
