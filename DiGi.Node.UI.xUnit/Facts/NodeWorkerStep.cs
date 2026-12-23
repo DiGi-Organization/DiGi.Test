@@ -23,7 +23,7 @@ namespace DiGi.Node.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Verifies in both sandboxes that the real worker runs a step: it reads objects and a file, gives objects and a file, and the tray hears of each output once and in the end of the summary.
+        /// Verifies in both sandboxes that the real worker runs a step: it reads objects and a file, gives objects and a file, and the tray hears of each output once, has them in the outbox when the job ends, and the sandbox folder is gone.
         /// </summary>
         [MediumFact]
         public async Task NodeWorkerStep_Completes()
@@ -39,18 +39,24 @@ namespace DiGi.Node.UI.xUnit
                 Assert.Equal((3.5, "a,b"), ((double)jsonNode["sum"]!, (string?)jsonNode["written"]));
                 Assert.EndsWith(@"\scratch", (string?)jsonNode["scratch"], StringComparison.Ordinal);
                 Assert.Equal([("con", 0L, "report.csv", "text/csv"), ("doubled", 0L, null, null)], windowsNodeWorker.Outputs.Select(x => (x.Name, x.Id, x.FileName, x.MediaType)));
+
+                Assert.Equal([("doubled", 1), ("con", 1)], nodeWorkerOutcome.Outputs!.Select(x => (x.Name, x.PartCount)));
+                string directory_Outbox = Assert.Single(Directory.GetDirectories(Path.Combine(sandboxHarness.DirectoryPath, "outbox")));
+                Assert.Equal([3d, 4d], Core.Convert.ToDiGi<NodeSandboxObject>(CollectContent(directory_Outbox, 0, 1))!.Select(x => x!.Number));
+                Assert.Equal("a,b", Encoding.UTF8.GetString(CollectContent(directory_Outbox, 1, 1)));
+                Assert.Equal(["inputs"], Directory.GetDirectories(Assert.Single(Directory.GetDirectories(Path.Combine(sandboxHarness.DirectoryPath, "jobs")))).Select(Path.GetFileName));
                 Assert.Empty(Query.SandboxProfileNames(sandboxHarness.ProfilePrefix));
             }
         }
 
         /// <summary>
-        /// Verifies the other ends of a step: without a summary it still has a result, a failure keeps its reason, and no result, a task in its place and an output line of job code fail the job.
+        /// Verifies the other ends of a step: without a summary it still has a result, a failure keeps its reason, and no result, no output where one belongs, a task in its place and an output line of job code fail the job.
         /// </summary>
         [MediumFact]
         public async Task NodeWorkerStep_Ends()
         {
             using SandboxHarness sandboxHarness = new();
-            NodeWorkerOutcome[] nodeWorkerOutcomes = await Task.WhenAll(new string[] { "quiet", "fail", "null", "forge", "task" }.Select(async x =>
+            NodeWorkerOutcome[] nodeWorkerOutcomes = await Task.WhenAll(new string[] { "quiet", "fail", "null", "forge", "task", "nothing" }.Select(async x =>
             {
                 using WindowsNodeWorker windowsNodeWorker = StartStep(sandboxHarness, x, NodeSandboxMode.Lpac, x == "task" ? typeof(NodeSandboxTask) : typeof(NodeSandboxStep));
                 return await EndAsync(windowsNodeWorker);
@@ -61,6 +67,36 @@ namespace DiGi.Node.UI.xUnit
             Assert.Equal((NodeOutboxKind.Fail, "The step gave no result."), (nodeWorkerOutcomes[2].Kind, nodeWorkerOutcomes[2].Message));
             Assert.Equal((NodeOutboxKind.Fail, "Protocol"), (nodeWorkerOutcomes[3].Kind, nodeWorkerOutcomes[3].ErrorType));
             Assert.Contains("is no INodeStep", nodeWorkerOutcomes[4].Message, StringComparison.Ordinal);
+            Assert.Equal((NodeOutboxKind.Fail, NodeJobReason.OutputMismatch), (nodeWorkerOutcomes[5].Kind, nodeWorkerOutcomes[5].Reason));
+
+            // Only the quiet one kept something.
+            Assert.Single(Directory.GetDirectories(Path.Combine(sandboxHarness.DirectoryPath, "outbox")));
+        }
+
+        /// <summary>
+        /// Verifies that a job killed while its outputs are collected ends as canceled and leaves nothing in the outbox, so that it runs again, and that a step does not start when nothing would take its outputs.
+        /// </summary>
+        [MediumFact]
+        public async Task NodeWorkerStep_KilledWhileCollecting()
+        {
+            using SandboxHarness sandboxHarness = new();
+            Assert.Throws<InvalidOperationException>(() => StartStep(sandboxHarness, "sum", NodeSandboxMode.Lpac, isCollected: false));
+
+            TaskCompletionSource<WindowsNodeWorker> taskCompletionSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            bool isCollecting = false;
+            using WindowsNodeWorker windowsNodeWorker = StartStep(sandboxHarness, "sum", NodeSandboxMode.Lpac, func_HasSpace: () =>
+            {
+                WindowsNodeWorker windowsNodeWorker_Collecting = taskCompletionSource.Task.GetAwaiter().GetResult();
+                isCollecting = windowsNodeWorker_Collecting.IsCollecting;
+                windowsNodeWorker_Collecting.Kill();
+                return true;
+            });
+            taskCompletionSource.SetResult(windowsNodeWorker);
+
+            NodeWorkerOutcome nodeWorkerOutcome = await EndAsync(windowsNodeWorker);
+            Assert.True(isCollecting);
+            Assert.Equal((NodeOutboxKind.Canceled, null), (nodeWorkerOutcome.Kind, nodeWorkerOutcome.ResultJson));
+            Assert.Empty(Directory.GetDirectories(Path.Combine(sandboxHarness.DirectoryPath, "outbox")));
         }
 
         /// <summary>
@@ -355,7 +391,7 @@ namespace DiGi.Node.UI.xUnit
                 packagePorts_Output: [new PackagePort("doubled", NodeArtifactKind.Object, PackagePortCount.Many, [typeof(NodeSandboxObject).FullName!], null), new PackagePort("con", NodeArtifactKind.File, PackagePortCount.One, null, ["text/csv"])]);
         }
 
-        private static WindowsNodeWorker StartStep(SandboxHarness sandboxHarness, string action, NodeSandboxMode nodeSandboxMode, Type? type = null)
+        private static WindowsNodeWorker StartStep(SandboxHarness sandboxHarness, string action, NodeSandboxMode nodeSandboxMode, Type? type = null, bool isCollected = true, Func<bool>? func_HasSpace = null)
         {
             Guid jobId = Guid.NewGuid();
             string directory = Path.Combine(sandboxHarness.DirectoryPath, "jobs", jobId.ToString("D"));
@@ -374,11 +410,13 @@ namespace DiGi.Node.UI.xUnit
             NodeStepRequest nodeStepRequest = new(
                 new JsonObject() { ["do"] = action }.ToJsonString(),
                 [new NodeStepRequestInput("models", NodeArtifactKind.Object, 2, 2, [new string('a', 64)], null, null), new NodeStepRequestInput("weather", NodeArtifactKind.File, 1, 1, [new string('b', 64)], ["w.csv"], ["text/csv"])]);
+            PackageManifest packageManifest = StepManifest(type ?? typeof(NodeSandboxStep), nodeSandboxMode);
             return sandboxHarness.Launcher.Start(new NodeWorkerStart()
             {
                 JobId = jobId,
                 JobDirectory = directory,
-                PackageManifest = StepManifest(type ?? typeof(NodeSandboxStep), nodeSandboxMode),
+                PackageManifest = packageManifest,
+                NodeOutputCollector = isCollected ? new NodeOutputCollector(packageManifest, new NodeOutboxStore(sandboxHarness.DirectoryPath).OutputDirectory(jobId), func_HasSpace) : null,
                 Paths = new Dictionary<string, string>() { ["lib/Step.dll"] = sandboxHarness.PackagePath, ["lib/DiGi.Core.dll"] = path_Core },
                 InputPaths = new Dictionary<string, IReadOnlyList<string>>() { ["models"] = [path_Models], ["weather"] = [path_Weather] },
                 InputJson = Core.Convert.ToSystem_String((ISerializableObject)nodeStepRequest),

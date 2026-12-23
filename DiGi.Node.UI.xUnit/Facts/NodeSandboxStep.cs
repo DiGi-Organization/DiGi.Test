@@ -34,6 +34,11 @@ namespace DiGi.Node.UI.xUnit
                     return NodeStepResult.Succeeded(new JsonObject() { ["sum"] = sum, ["scratch"] = nodeStepContext.ScratchDirectory, ["written"] = File.ReadAllText(Path.Combine(nodeStepContext.ScratchDirectory!, "..", "outputs", "1", "0")) }.ToJsonString());
 
                 case "quiet":
+                    File.WriteAllText(Path.Combine(nodeStepContext.ScratchDirectory!, "report.csv"), "a");
+                    await nodeStepContext.AddOutputFileAsync("con", "report.csv");
+                    return NodeStepResult.Succeeded();
+
+                case "nothing":
                     return NodeStepResult.Succeeded();
 
                 case "fail":

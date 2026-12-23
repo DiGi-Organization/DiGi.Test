@@ -683,6 +683,8 @@ namespace DiGi.Node.UI.xUnit
             /// <summary>Whether a killed worker says it ended.</summary>
             public bool CompletesOnKill { get; set; } = true;
 
+            public bool IsCollecting { get; set; }
+
             public bool IsDisposed { get; private set; }
 
             public bool IsKilled => KilledAt is not null;
@@ -704,9 +706,9 @@ namespace DiGi.Node.UI.xUnit
                 }
             }
 
-            public void Complete(string? resultJson = "{\"done\":1}")
+            public void Complete(string? resultJson = "{\"done\":1}", IEnumerable<NodeOutboxOutput>? nodeOutboxOutputs = null)
             {
-                taskCompletionSource.TrySetResult(new NodeWorkerOutcome(NodeOutboxKind.Complete, NodeJobReason.Undefined, resultJson, null, null, null));
+                taskCompletionSource.TrySetResult(new NodeWorkerOutcome(NodeOutboxKind.Complete, NodeJobReason.Undefined, resultJson, null, null, null, nodeOutboxOutputs));
             }
 
             public void Dispose()
