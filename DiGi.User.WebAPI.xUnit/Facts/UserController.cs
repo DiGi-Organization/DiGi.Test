@@ -181,7 +181,7 @@ namespace DiGi.User.WebAPI.xUnit
         [Fact]
         public async Task UserController_Logout_MissingJti()
         {
-            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync(new UserWebAPISessionsValidFromProvider());
 
             byte[] key = userWebAPIHost.SecurityKeyManager.GetActive()!.GetBytes();
             SecurityTokenDescriptor tokenDescriptor = new()

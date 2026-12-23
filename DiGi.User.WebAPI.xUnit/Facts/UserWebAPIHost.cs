@@ -51,11 +51,18 @@ namespace DiGi.User.WebAPI.xUnit
         /// <summary>
         /// Builds and starts the in-memory server, wiring authentication, revocation checking and the UserController through Modify.InitializeAsync.
         /// </summary>
+        /// <param name="sessionsValidFromProvider">Replaces the database read of <c>sessions_valid_from</c>, for the facts that need no database; null keeps the one the extension registers.</param>
         /// <returns>A started <see cref="UserWebAPIHost"/>.</returns>
-        public static async Task<UserWebAPIHost> CreateAsync()
+        public static async Task<UserWebAPIHost> CreateAsync(DiGi.WebAPI.Interfaces.ISessionsValidFromProvider? sessionsValidFromProvider = null)
         {
             WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();
             webApplicationBuilder.WebHost.UseTestServer();
+
+            // Registered first, so it wins over the extension's own.
+            if (sessionsValidFromProvider is not null)
+            {
+                _ = webApplicationBuilder.Services.AddSingleton(sessionsValidFromProvider);
+            }
 
             await webApplicationBuilder.Services.InitializeAsync();
 

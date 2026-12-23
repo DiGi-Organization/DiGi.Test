@@ -14,7 +14,7 @@ namespace DiGi.User.WebAPI.xUnit
         [Fact]
         public async Task UserController_Refresh_KeepsAuthTime()
         {
-            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync(new UserWebAPISessionsValidFromProvider());
 
             DateTimeOffset authenticatedAt = DateTimeOffset.FromUnixTimeSeconds(DateTimeOffset.UtcNow.AddHours(-3).ToUnixTimeSeconds());
             SetBearer(userWebAPIHost.HttpClient, userWebAPIHost.SecurityKeyManager.TokenString("xunit.fresh@example.com", authenticatedAt)!);

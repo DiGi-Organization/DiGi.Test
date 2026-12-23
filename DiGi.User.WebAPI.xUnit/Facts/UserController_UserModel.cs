@@ -18,7 +18,7 @@ namespace DiGi.User.WebAPI.xUnit
         [Fact]
         public async Task UserController_Models_WhoMayCall()
         {
-            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync(new UserWebAPISessionsValidFromProvider());
             HttpClient httpClient = userWebAPIHost.HttpClient;
 
             string path = $"user/models/{Guid.NewGuid()}";
@@ -86,7 +86,7 @@ namespace DiGi.User.WebAPI.xUnit
         [Fact]
         public async Task UserController_Models_InvalidValues()
         {
-            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync(new UserWebAPISessionsValidFromProvider());
             HttpClient httpClient = userWebAPIHost.HttpClient;
             SetBearer(httpClient, userWebAPIHost.SecurityKeyManager.TokenString("xunit.models.invalid@example.com", DateTimeOffset.UtcNow)!);
 

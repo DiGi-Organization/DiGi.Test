@@ -18,7 +18,7 @@ namespace DiGi.User.WebAPI.xUnit
         [Fact]
         public async Task UserController_AccessTokens_Refusals()
         {
-            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync(new UserWebAPISessionsValidFromProvider());
 
             Assert.Equal(HttpStatusCode.Unauthorized, (await userWebAPIHost.HttpClient.GetAsync("user/accesstokens")).StatusCode);
             Assert.Equal(HttpStatusCode.Unauthorized, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 30, null)).StatusCode);

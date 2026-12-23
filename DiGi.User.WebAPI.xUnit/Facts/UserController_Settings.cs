@@ -14,7 +14,7 @@ namespace DiGi.User.WebAPI.xUnit
         [Fact]
         public async Task UserController_Settings_Refusals()
         {
-            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync(new UserWebAPISessionsValidFromProvider());
 
             Assert.Equal(HttpStatusCode.Unauthorized, (await PostSettingsAsync(userWebAPIHost.HttpClient, "Anna", "Nowak")).StatusCode);
 

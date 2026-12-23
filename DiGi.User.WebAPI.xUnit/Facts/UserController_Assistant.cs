@@ -51,7 +51,7 @@ namespace DiGi.User.WebAPI.xUnit
         [Fact]
         public async Task UserController_Assistant_Refusals()
         {
-            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync(new UserWebAPISessionsValidFromProvider());
             HttpClient httpClient = userWebAPIHost.HttpClient;
 
             (HttpMethod HttpMethod, string Path, object? Body)[] requests =
