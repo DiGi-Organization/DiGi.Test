@@ -73,6 +73,10 @@
     <Reference Include="DiGi.Serilog">
       <HintPath>..\..\DiGi.Serilog\bin\DiGi.Serilog.dll</HintPath>
     </Reference>
+    <!-- The relay under test (DiGi-Organization/DiGi.User.WebAPI.UI#20): NodesController end to end against this host. -->
+    <Reference Include="DiGi.User.WebAPI.UI">
+      <HintPath>..\..\DiGi.User.WebAPI.UI\bin\DiGi.User.WebAPI.UI.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.Weather">
       <HintPath>..\..\DiGi.EPW\bin\DiGi.Weather.dll</HintPath>
     </Reference>
