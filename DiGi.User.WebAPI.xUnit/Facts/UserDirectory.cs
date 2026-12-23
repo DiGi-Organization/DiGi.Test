@@ -43,6 +43,9 @@ namespace DiGi.User.WebAPI.xUnit
             using CancellationTokenSource cancellationTokenSource = new();
             await cancellationTokenSource.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => userDirectory.ExistingUserIdsAsync([1], cancellationToken: cancellationTokenSource.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => userDirectory.TryGetUserAsync("xunit.directory@example.com", cancellationToken: cancellationTokenSource.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => userDirectory.TryGetUserAsync(1, cancellationToken: cancellationTokenSource.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => userDirectory.IsSharedDataWriterAsync(1, cancellationToken: cancellationTokenSource.Token));
         }
 
         /// <summary>
@@ -73,6 +76,10 @@ namespace DiGi.User.WebAPI.xUnit
             Assert.Null(await userDirectory.TryGetUserAsync("xunit.directory.nobody@example.com"));
             Assert.Null(await userDirectory.TryGetUserAsync(int.MaxValue));
             Assert.False(await userDirectory.IsSharedDataWriterAsync(int.MaxValue));
+
+            List<int>? existingUserIds = await userDirectory.ExistingUserIdsAsync([int.MaxValue]);
+            Assert.NotNull(existingUserIds);
+            Assert.Empty(existingUserIds);
         }
     }
 }
