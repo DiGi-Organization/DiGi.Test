@@ -43,6 +43,11 @@
     <None Include="..\..\DiGi.Node\files\Node*.json" Link="Defaults\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
+  <!-- The guards of the development server, as files: a reference would stop the build of the facts while that server runs. -->
+  <ItemGroup>
+    <Compile Include="..\DiGi.Node.DevelopmentServer\Query\Is*.cs" LinkBase="DevelopmentServer" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\DiGi.Core.xUnit\DiGi.Core.xUnit.csproj" />
   </ItemGroup>
