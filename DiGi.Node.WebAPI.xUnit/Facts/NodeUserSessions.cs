@@ -187,7 +187,7 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
-        /// The body of a request of a user route: the two routes that read theirs before anything else get one that is valid, every other one the empty default.
+        /// The body of a request of a user route: the routes that read theirs before anything else get one that is valid, every other one the empty default.
         /// </summary>
         /// <param name="method">The method of the route.</param>
         /// <param name="route">The route.</param>
@@ -197,6 +197,7 @@ namespace DiGi.Node.WebAPI.xUnit
             return $"{method} {route}" switch
             {
                 "POST node/user/jobs" => new NodeJobCreateRequest(Guid.NewGuid(), NodeJobTarget.Node, Guid.NewGuid(), "{}", Guid.NewGuid()),
+                "POST node/user/workflows" => new NodeWorkflowCreateRequest("study", "1.0.0", "{}", NodeJobTarget.OwnNodes, null, Guid.NewGuid()),
                 "POST node/user/events/read" => new NodeEventReadRequest([Guid.NewGuid()], null),
                 _ => null,
             };

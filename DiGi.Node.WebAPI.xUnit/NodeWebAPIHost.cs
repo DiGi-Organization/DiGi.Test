@@ -121,7 +121,7 @@ namespace DiGi.Node.WebAPI.xUnit
             // written beside the extension assembly, where NodeServiceState reads it.
             if (!string.IsNullOrWhiteSpace(directory_Extension))
             {
-                await File.WriteAllTextAsync(Path.Combine(directory_Extension, "Node.json"), "{ \"Enabled\": true, \"ArtifactsDirectory\": \"artifacts\" }");
+                await File.WriteAllTextAsync(Path.Combine(directory_Extension, "Node.json"), "{ \"Enabled\": true, \"ArtifactsDirectory\": \"artifacts\", \"WorkflowsDirectory\": \"workflows\" }");
             }
 
             WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();

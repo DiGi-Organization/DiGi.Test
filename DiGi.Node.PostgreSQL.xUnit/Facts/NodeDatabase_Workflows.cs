@@ -60,7 +60,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Guid jobId = await InsertTestNodeJobAsync(npgsqlConnection, nodeUser, await InsertTestPackageAsync(npgsqlConnection));
             await ExecuteAsync(npgsqlConnection,
                 $"DROP TABLE {TableName.WorkflowStep}, {TableName.Workflow}, {TableName.ArtifactUpload}, {TableName.ArtifactReference}, {TableName.Artifact}; " +
-                $"ALTER TABLE {TableName.Job} DROP COLUMN step_id, DROP COLUMN memo_key, DROP COLUMN input_artifacts, DROP COLUMN output_artifacts; " +
+                $"ALTER TABLE {TableName.Job} DROP COLUMN step_id, DROP COLUMN memo_key, DROP COLUMN input_artifacts, DROP COLUMN output_artifacts, DROP COLUMN outputs, DROP COLUMN element_index, DROP COLUMN element_count, DROP COLUMN reused_at; " +
                 $"DROP INDEX IF EXISTS node.{IndexName.JobWorkflow};");
 
             Assert.True(await DiGi.Node.PostgreSQL.Create.TablesAsync(npgsqlConnection));
@@ -71,7 +71,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
             }
 
             Assert.Equal("2", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM pg_indexes WHERE schemaname = 'node' AND indexname IN ('{IndexName.JobWorkflow}', '{IndexName.JobMemo}')"));
-            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Job, $"id = '{jobId}' AND step_id IS NULL AND memo_key IS NULL AND input_artifacts IS NULL AND output_artifacts IS NULL"));
+            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Job, $"id = '{jobId}' AND step_id IS NULL AND memo_key IS NULL AND input_artifacts IS NULL AND output_artifacts IS NULL AND outputs IS NULL AND element_index IS NULL AND element_count = 1 AND reused_at IS NULL"));
         }
 
         /// <summary>
@@ -86,6 +86,21 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Assert.True(await DiGi.Node.PostgreSQL.Create.TablesAsync(npgsqlConnection));
 
             Assert.Equal("1", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'node' AND table_name = 'job' AND column_name = 'output_artifacts'"));
+        }
+
+        /// <summary>
+        /// Verifies that the workflows of the version before the engine get the column of their input artifacts.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Tables_MissingWorkflowColumn_IsAdded()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            await InsertTestWorkflowAsync(npgsqlConnection, new NodeUser(1, "a@b.c"));
+            await ExecuteAsync(npgsqlConnection, $"ALTER TABLE {TableName.Workflow} DROP COLUMN input_artifacts;");
+
+            Assert.True(await DiGi.Node.PostgreSQL.Create.TablesAsync(npgsqlConnection));
+
+            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Workflow, "input_artifacts IS NULL"));
         }
 
         /// <summary>

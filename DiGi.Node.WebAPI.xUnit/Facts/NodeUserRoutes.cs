@@ -87,6 +87,11 @@ namespace DiGi.Node.WebAPI.xUnit
                 "POST node/user/artifacts/uploads/{uploadId}/commit",
                 "GET node/user/artifacts/{sha256}",
                 "POST node/user/artifacts/{sha256}/pin",
+                "GET node/user/workflows/definitions",
+                "GET node/user/workflows",
+                "POST node/user/workflows",
+                "GET node/user/workflows/{id}",
+                "POST node/user/workflows/{id}/cancel",
             ];
             Assert.Empty(routes_Required.Except(routes.Select(x => $"{x.Method} {x.Route}")));
 
@@ -97,12 +102,15 @@ namespace DiGi.Node.WebAPI.xUnit
             string sessionToken_Node = await SessionTokenAsync(nodeWebAPIHost, nodeId, eCDsa);
             Guid packageId = await InsertUserRoutePackageAsync(npgsqlConnection, "RoutesFact", "1.0.0", null, null, null, null);
             Guid jobId = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+            Guid workflowId = Guid.NewGuid();
+            await ExecuteAsync(npgsqlConnection, $"INSERT INTO node.workflow (id, owner_user_id, owner_email, definition_hash, definition, target, status, created_by) VALUES ('{workflowId}', {nodeUser.UserId}, '{nodeUser.Email}', 'hash', '{{}}', 2, 3, 1)");
 
             string Path(string route)
             {
                 string result = route.StartsWith("node/user/nodes/", StringComparison.Ordinal) ? route.Replace("{id}", nodeId.ToString())
                     : route.StartsWith("node/user/packages/", StringComparison.Ordinal) ? route.Replace("{id}", packageId.ToString())
                     : route.StartsWith("node/user/jobs/", StringComparison.Ordinal) ? route.Replace("{id}", jobId.ToString())
+                    : route.StartsWith("node/user/workflows/", StringComparison.Ordinal) ? route.Replace("{id}", workflowId.ToString())
                     : route;
 
                 // A parameter of a route the fact has no thing for gets an id nobody has.
@@ -187,10 +195,11 @@ namespace DiGi.Node.WebAPI.xUnit
                     string path = route.StartsWith("node/user/nodes/", StringComparison.Ordinal) ? route.Replace("{id}", nodeId.ToString()) : route.Replace("{id}", jobId.ToString());
                     path = Regex.Replace(path, @"\{[^}]+\}", Guid.NewGuid().ToString());
 
-                    // The two routes that read their body before anything else get one that is valid.
+                    // The routes that read their body before anything else get one that is valid.
                     DiGi.Core.Interfaces.ISerializableObject? serializableObject = $"{method} {route}" switch
                     {
                         "POST node/user/jobs" => new NodeJobCreateRequest(packageId, NodeJobTarget.Node, nodeId, "{}", Guid.NewGuid()),
+                        "POST node/user/workflows" => new NodeWorkflowCreateRequest("study", "1.0.0", "{}", NodeJobTarget.OwnNodes, null, Guid.NewGuid()),
                         "POST node/user/events/read" => new NodeEventReadRequest([Guid.NewGuid()], null),
                         _ => null,
                     };
@@ -250,10 +259,11 @@ namespace DiGi.Node.WebAPI.xUnit
 
                 foreach ((string method, string route) in routes)
                 {
-                    // The two routes that read their body before anything else get one that is valid.
+                    // The routes that read their body before anything else get one that is valid.
                     DiGi.Core.Interfaces.ISerializableObject? serializableObject = $"{method} {route}" switch
                     {
                         "POST node/user/jobs" => new NodeJobCreateRequest(Guid.NewGuid(), NodeJobTarget.Node, Guid.NewGuid(), "{}", Guid.NewGuid()),
+                        "POST node/user/workflows" => new NodeWorkflowCreateRequest("study", "1.0.0", "{}", NodeJobTarget.OwnNodes, null, Guid.NewGuid()),
                         "POST node/user/events/read" => new NodeEventReadRequest([Guid.NewGuid()], null),
                         _ => null,
                     };
