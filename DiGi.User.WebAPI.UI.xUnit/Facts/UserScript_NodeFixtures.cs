@@ -87,7 +87,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             NodeJob nodeJob_Failed = NodeJobFixture(guid_Job_Failed, guid_Package, guid_Node_Laptop, NodeJobStatus.Failed, NodeJobReason.Crash, null, null, dateTimeOffset);
 
             List<NodeSettingResult> nodeSettingResults = [];
-            foreach (string key in new[] { "nodes.maxPerAccount", "jobs.maxActive", "jobs.maxPerHour", "workflows.maxRunning", "artifacts.quotaGB", "jobs.waitingDays", "retention.jobDays", "retention.outputDays", "retention.eventDays" })
+            foreach (string key in new[] { "nodes.maxPerAccount", "jobs.maxActive", "jobs.maxPerHour", "workflows.maxRunning", "artifacts.quotaGB", "jobs.waitingDays", "retention.jobDays", "retention.outputDays", "retention.eventDays", "notify.cannotStartMinutes" })
             {
                 NodeSettingResult? nodeSettingResult = DiGi.Node.Query.NodeSettingResult(key, null, null, null);
                 Assert.NotNull(nodeSettingResult);
@@ -109,7 +109,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                     "1"),
                 "NodeEvents", "Type", "Actor", "NodeId", "JobId", "CreatedAt", "ReadAt", "Text");
             WriteFixture(directory, "summary", new NodeEventSummaryResult(1, false, true), "Unread", "Pinned", "Poll");
-            WriteFixture(directory, "settings", new NodeSettingsResult(nodeSettingResults, [new NodeSettingUsage("nodes.maxPerAccount", 2), new NodeSettingUsage("jobs.maxActive", 1), new NodeSettingUsage("jobs.maxPerHour", 6)]), "NodeSettingResults", "NodeSettingUsages", "Key", "Value", "Allowed", "Minimum", "UserMinimum");
+            WriteFixture(directory, "settings", new NodeSettingsResult(nodeSettingResults, [new NodeSettingUsage("nodes.maxPerAccount", 2), new NodeSettingUsage("jobs.maxActive", 1), new NodeSettingUsage("jobs.maxPerHour", 6)]), "NodeSettingResults", "NodeSettingUsages", "Key", "Value", "Allowed", "Minimum", "Maximum", "UserMinimum", "DefaultValue");
             WriteFixture(directory, "notifications", new NodeNotificationPreferenceSet([new NodeNotificationPreference(NodeEventCategory.Security, [NodeNotificationChannel.Bell, NodeNotificationChannel.Email])]), "NodeNotificationPreferences", "Category", "Channels");
             WriteFixture(directory, "packageFits", new NodePackageFitsResult([new NodePackageFit(guid_Package, "Solar radiation", "1.0.0", nodeFitResult)]), "NodePackageFits", "Fit", "NodeFit", "NodeFitItems", "Message");
             WriteFixture(directory, "machineFits", new NodeMachineFitsResult([new NodeMachineFit(guid_Node_Workstation, "Studio workstation", NodeStatus.Available, nodeFitResult)]), "NodeMachineFits", "NodeId", "Name", "Status", "Fit");

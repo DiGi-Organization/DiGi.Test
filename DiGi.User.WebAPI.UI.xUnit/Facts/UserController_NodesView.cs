@@ -48,7 +48,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 "run-script", "run-input", "run-machine", "run-submit", "run-form", "run-empty", "run-requirements", "run-parameters", "run-json", "run-fit", "run-reason", "run-message",
                 "more", "job-missing",
                 "filter-node", "filter-job", "filter-category", "notifications",
-                "message", "older", "notifications-open", "notifications-dialog", "notifications-message", "notifications-save", "notifications-close"
+                "message", "older", "notifications-open", "notifications-dialog", "notifications-message", "notifications-save", "notifications-reset", "notifications-close"
             })
             {
                 Assert.Contains($"data-role=\"{role}\"", body, StringComparison.Ordinal);
