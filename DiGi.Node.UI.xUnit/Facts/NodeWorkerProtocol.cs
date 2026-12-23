@@ -87,6 +87,13 @@ namespace DiGi.Node.UI.xUnit
         [InlineData("{\"type\":\"log\",\"level\":5,\"message\":\"m\"}")]
         [InlineData("{\"type\":\"checkpoint\",\"json\":\"{}\"}")]
         [InlineData("{\"type\":\"checkpoint\",\"id\":1}")]
+        [InlineData("{\"type\":\"output\",\"id\":0}")]
+        [InlineData("{\"type\":\"output\",\"name\":\"a/b\",\"id\":0}")]
+        [InlineData("{\"type\":\"output\",\"name\":\"a\"}")]
+        [InlineData("{\"type\":\"output\",\"name\":\"a\",\"id\":-1}")]
+        [InlineData("{\"type\":\"output\",\"name\":\"a\",\"id\":1000}")]
+        [InlineData("{\"type\":\"output\",\"name\":\"a\",\"id\":0,\"fileName\":\"a.csv\"}")]
+        [InlineData("{\"type\":\"output\",\"name\":\"a\",\"id\":0,\"fileName\":\"a.csv\",\"mediaType\":\"csv\"}")]
         public void NodeWorker_MessageBroken(string? line)
         {
             Assert.Null(Create.NodeWorkerMessage(line));

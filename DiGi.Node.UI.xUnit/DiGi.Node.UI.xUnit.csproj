@@ -50,6 +50,11 @@
     <Reference Include="DiGi.Node.UI">
       <HintPath>..\..\DiGi.Node.UI\bin\DiGi.Node.UI.dll</HintPath>
     </Reference>
+    <!-- Both it and the tray compile the names of their protocol, so its types are reached through the alias only. -->
+    <Reference Include="DiGi.Node.Worker">
+      <HintPath>..\..\DiGi.Node.UI\bin\DiGi.Node.Worker.dll</HintPath>
+      <Aliases>Worker</Aliases>
+    </Reference>
     <Reference Include="DiGi.Node.PostgreSQL">
       <HintPath>..\..\DiGi.Node\bin\DiGi.Node.PostgreSQL.dll</HintPath>
     </Reference>
