@@ -1,3 +1,4 @@
+using Microsoft.IdentityModel.Tokens;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -35,16 +36,29 @@ namespace DiGi.User.WebAPI.xUnit
             tokenRevocationStore.Revoke(string.Empty, expiresAt);
             Assert.Equal(1, tokenRevocationStore.Count);
 
-            // An entry past its expiration is not reported revoked: the token it revokes is invalid regardless.
+            // The retention has to outlast the clock skew within which a lifetime check still accepts an expired token.
+            TimeSpan timeSpan_Retention = TimeSpan.FromSeconds(DiGi.WebAPI.Constants.Session.RevocationRetentionSeconds);
+            Assert.True(timeSpan_Retention > TokenValidationParameters.DefaultClockSkew);
+
+            // An expired entry is still reported while such a check could accept its token, and no longer past that.
+            string jti_Skew = Guid.NewGuid().ToString("N");
+            tokenRevocationStore.Revoke(jti_Skew, DateTimeOffset.UtcNow - TokenValidationParameters.DefaultClockSkew);
+            Assert.True(tokenRevocationStore.IsRevoked(jti_Skew));
+
             string jti_Expired = Guid.NewGuid().ToString("N");
-            tokenRevocationStore.Revoke(jti_Expired, DateTimeOffset.UtcNow.AddSeconds(-1));
+            tokenRevocationStore.Revoke(jti_Expired, DateTimeOffset.UtcNow - timeSpan_Retention - TimeSpan.FromSeconds(1));
             Assert.False(tokenRevocationStore.IsRevoked(jti_Expired));
 
-            // Expired revocations can never accumulate past the threshold: the sweep inside revoke drops them
-            // on the way past it, so memory stays bounded by the token lifetime while a live entry survives every sweep.
+            // The furthest expiry there is does not overflow the arithmetic.
+            string jti_Unbounded = Guid.NewGuid().ToString("N");
+            tokenRevocationStore.Revoke(jti_Unbounded, DateTimeOffset.MaxValue);
+            Assert.True(tokenRevocationStore.IsRevoked(jti_Unbounded));
+
+            // Revocations past their retention can never accumulate past the threshold: the sweep inside revoke drops
+            // them on the way past it, so memory stays bounded by the token lifetime while a live entry survives every sweep.
             for (int i = 0; i < DiGi.WebAPI.Classes.TokenRevocationStore.SweepThreshold + 10; i++)
             {
-                tokenRevocationStore.Revoke(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow.AddSeconds(-1));
+                tokenRevocationStore.Revoke(Guid.NewGuid().ToString("N"), DateTimeOffset.UtcNow - timeSpan_Retention - TimeSpan.FromSeconds(1));
             }
 
             Assert.True(tokenRevocationStore.Count <= DiGi.WebAPI.Classes.TokenRevocationStore.SweepThreshold, $"Sweep failed to bound memory! Count: {tokenRevocationStore.Count}.");

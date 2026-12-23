@@ -157,6 +157,26 @@ namespace DiGi.GIS.WebAPI.xUnit
             Assert.Null(await Query.SessionUserEmailAsync(securityKeyManager, tokenRevocationStore, CreateSessionValidityStore(), "Bearer " + token));
         }
 
+        /// <summary>
+        /// A revoked token that has just expired stays refused: the lifetime check accepts it within its clock skew, so the revocation has to outlive the expiry.
+        /// </summary>
+        [Fact]
+        public async Task SessionUserEmailAsync_RevokedTokenWithinClockSkew_ReturnsNull()
+        {
+            SecurityKeyManager securityKeyManager = new();
+            _ = securityKeyManager.Generate();
+            TokenRevocationStore tokenRevocationStore = new();
+
+            DateTime expires = DateTime.UtcNow.AddMinutes(-1);
+            string token = CreateToken(securityKeyManager, "reviewer@example.com", expires);
+
+            Assert.Equal("reviewer@example.com", await Query.SessionUserEmailAsync(securityKeyManager, tokenRevocationStore, CreateSessionValidityStore(), "Bearer " + token));
+
+            tokenRevocationStore.Revoke(JtiOf(token), new DateTimeOffset(expires, TimeSpan.Zero));
+
+            Assert.Null(await Query.SessionUserEmailAsync(securityKeyManager, tokenRevocationStore, CreateSessionValidityStore(), "Bearer " + token));
+        }
+
         [Fact]
         public async Task SessionUserEmailAsync_ExpiredToken_ReturnsNull()
         {
