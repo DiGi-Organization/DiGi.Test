@@ -50,6 +50,26 @@ namespace DiGi.Node.UI.xUnit
                     manualResetEventSlim.Set();
                     return new JsonObject() { ["count"] = Environment.ProcessorCount, ["used"] = used, ["priority"] = Process.GetCurrentProcess().PriorityClass.ToString() }.ToJsonString();
 
+                case "measured":
+                    // Two threads until they have used 20 s of processor time together: 10 s each, or longer on a busy computer.
+                    for (int i = 0; i < 128; i++)
+                    {
+                        blocks.Add(new byte[8 * 1024 * 1024]);
+                        Array.Fill(blocks[^1], (byte)1);
+                    }
+
+                    ManualResetEventSlim manualResetEventSlim_Measured = new(false);
+                    Stopwatch stopwatch_Measured = Stopwatch.StartNew();
+                    TimeSpan timeSpan_Measured = Process.GetCurrentProcess().TotalProcessorTime;
+                    Array.ForEach([1, 2], _ => new Thread(() => { while (!manualResetEventSlim_Measured.IsSet) { } }).Start());
+                    while (Process.GetCurrentProcess().TotalProcessorTime - timeSpan_Measured < TimeSpan.FromSeconds(20))
+                    {
+                        Thread.Sleep(20);
+                    }
+
+                    manualResetEventSlim_Measured.Set();
+                    return new JsonObject() { ["seconds"] = stopwatch_Measured.Elapsed.TotalSeconds }.ToJsonString();
+
                 case "greedy":
                     while (true)
                     {

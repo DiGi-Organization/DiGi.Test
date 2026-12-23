@@ -470,7 +470,8 @@ namespace DiGi.Node.UI.xUnit
         [Fact]
         public void ReleaseFeedUri()
         {
-            Assert.Equal(new Uri(DiGi.Node.Constants.Default.NodeWebAPIUri).Host, Query.ReleaseFeedUri().Host);
+            Assert.Equal(new Uri(DiGi.Node.Constants.Default.NodeWebAPIUri), Query.NodeServerUri());
+            Assert.Equal(Query.NodeServerUri().Host, Query.ReleaseFeedUri().Host);
             Assert.EndsWith("/node/releases/", Query.ReleaseFeedUri().AbsoluteUri);
             Assert.Null(Create.NodeUpdater());
         }

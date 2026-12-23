@@ -145,6 +145,26 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
+        /// Verifies the measurements the server gets: a job that holds 1 GB and uses 20 s of processor time on 2 threads is reported within 10 % (25 §11), and its time covers the work.
+        /// <para>Medium test (11 s): runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
+        /// </summary>
+        [MediumFact]
+        public async Task NodeWorkerLauncher_Measures()
+        {
+            using SandboxHarness sandboxHarness = new();
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            using WindowsNodeWorker windowsNodeWorker = sandboxHarness.Launcher.Start(sandboxHarness.Job("measured", NodeSandboxMode.Lpac, 2, 2048)) ?? throw new InvalidOperationException("The worker did not start.");
+
+            NodeWorkerOutcome nodeWorkerOutcome = await windowsNodeWorker.Completion.WaitAsync(TimeSpan.FromSeconds(90));
+
+            Assert.True(nodeWorkerOutcome.Kind == NodeOutboxKind.Complete, string.Concat(nodeWorkerOutcome.ErrorType, " ", nodeWorkerOutcome.Message));
+            Assert.InRange(nodeWorkerOutcome.Measures!.PeakMemoryMiB!.Value, 1024 * 0.9, 1024 * 1.1);
+            Assert.InRange(nodeWorkerOutcome.Measures.CpuSeconds!.Value, 20 * 0.9, 20 * 1.1);
+            Assert.InRange(nodeWorkerOutcome.Measures.RunSeconds!.Value, (double)JsonNode.Parse(nodeWorkerOutcome.ResultJson!)!["seconds"]!, stopwatch.Elapsed.TotalSeconds);
+            Assert.Equal(2, nodeWorkerOutcome.Measures.GrantedThreads);
+        }
+
+        /// <summary>
         /// Verifies that a job over its memory limit fails alone and says why, while another job in the same budget runs on.
         /// </summary>
         [MediumFact]

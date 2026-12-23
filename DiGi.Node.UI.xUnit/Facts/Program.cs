@@ -14,12 +14,12 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
-        /// Verifies that a build made the normal way trusts no trial key. Only <c>PackNode.ps1 -Trial</c> compiles one in.
+        /// Verifies that a build made the normal way trusts no trial key and has no development server. Only <c>PackNode.ps1 -Trial</c> compiles one in.
         /// </summary>
         [Fact]
         public void ReleasePackageKeys_NoTrialKey()
         {
-            Assert.DoesNotContain(typeof(App).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>(), x => x.Key == "NodeTrialKey");
+            Assert.DoesNotContain(typeof(App).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>(), x => x.Key.StartsWith("NodeTrial", System.StringComparison.Ordinal));
             Assert.DoesNotContain(Query.ReleasePackageKeys(), x => x.KeyId!.StartsWith("trial-", System.StringComparison.Ordinal));
             Assert.All(Query.ReleasePackageKeys(), x => Assert.NotNull(DiGi.Node.Convert.ToSystem_ECParameters(x)));
         }
