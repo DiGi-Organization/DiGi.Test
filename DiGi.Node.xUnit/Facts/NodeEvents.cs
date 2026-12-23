@@ -11,7 +11,7 @@ namespace DiGi.Node.xUnit
     public partial class Facts
     {
         // Every field the sentences of 17 §3 read, with a value that is easy to find in the text.
-        private const string eventData_Full = "{\"machineName\":\"Studio PC\",\"packageName\":\"Solar radiation\",\"packageVersion\":\"1.2.0\",\"reason\":5,\"version\":\"0.2.1\",\"days\":\"7\",\"country\":\"PL\",\"summary\":\"12000 buildings, 3 failed\",\"key\":\"jobs.maxActive\",\"oldValue\":20,\"newValue\":30,\"effectiveAt\":\"2027-01-15T00:00:00+00:00\",\"failedApprovals\":10,\"newName\":\"Desk\",\"count\":2,\"alarm\":\"free space\",\"change\":\"memory\",\"tokenName\":\"my token\"}";
+        private const string eventData_Full = "{\"machineName\":\"Studio PC\",\"packageName\":\"Solar radiation\",\"packageVersion\":\"1.2.0\",\"reason\":5,\"version\":\"0.2.1\",\"days\":\"7\",\"country\":\"PL\",\"summary\":\"12000 buildings, 3 failed\",\"key\":\"jobs.maxActive\",\"oldValue\":20,\"newValue\":30,\"effectiveAt\":\"2027-01-15T00:00:00+00:00\",\"failedApprovals\":10,\"newName\":\"Desk\",\"count\":2,\"alarm\":\"free space\",\"change\":\"memory\",\"tokenName\":\"my token\",\"workflowName\":\"Roof variants\",\"workflowVersion\":\"1.0.0\"}";
 
         /// <summary>
         /// Gets every type of event except <see cref="NodeEventType.Undefined"/>, so a type added later is covered without a change here.
@@ -35,6 +35,7 @@ namespace DiGi.Node.xUnit
             string[] expected = nodeEventType switch
             {
                 NodeEventType.JobCreated or NodeEventType.JobStarted or NodeEventType.JobInterrupted or NodeEventType.JobResumed or NodeEventType.JobMoved or NodeEventType.JobHandedBack or NodeEventType.JobSucceeded or NodeEventType.JobFailed or NodeEventType.JobCanceled or NodeEventType.JobExpired or NodeEventType.JobFinishedLate or NodeEventType.JobResultUnused or NodeEventType.JobDeletionUpcoming or NodeEventType.JobCannotStart or NodeEventType.JobWaitingLong => ["Solar radiation"],
+                NodeEventType.WorkflowStarted or NodeEventType.WorkflowSucceeded or NodeEventType.WorkflowFailed or NodeEventType.WorkflowCanceled or NodeEventType.WorkflowStuck => ["Workflow 'Roof variants 1.0.0'"],
                 NodeEventType.SettingChanged => ["jobs.maxActive", "from 20 to 30"],
                 NodeEventType.RetentionShortened => ["jobs.maxActive", "2027-01-15"],
                 NodeEventType.PairingLocked => ["10 failed"],
@@ -185,6 +186,9 @@ namespace DiGi.Node.xUnit
                 (NodeEventType.OperatorAlarm, NodeEventSeverity.Warning, NodeEventCategory.Operator),
                 (NodeEventType.OperatorAlarm, NodeEventSeverity.Security, NodeEventCategory.Operator),
                 (NodeEventType.NodeUnused, NodeEventSeverity.Notice, NodeEventCategory.Machines),
+                (NodeEventType.WorkflowStarted, NodeEventSeverity.Info, NodeEventCategory.Info),
+                (NodeEventType.WorkflowSucceeded, NodeEventSeverity.Notice, NodeEventCategory.Jobs),
+                (NodeEventType.WorkflowStuck, NodeEventSeverity.Warning, NodeEventCategory.Jobs),
             ];
 
             foreach ((NodeEventType nodeEventType, NodeEventSeverity nodeEventSeverity, NodeEventCategory nodeEventCategory) in expected)

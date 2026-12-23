@@ -1,4 +1,5 @@
 using DiGi.Node.Classes;
+using DiGi.Node.Enums;
 using System.Collections.Generic;
 
 namespace DiGi.Node.xUnit
@@ -64,6 +65,25 @@ namespace DiGi.Node.xUnit
             Assert.Equal(["simulate", "compare"], nodeWorkflow.NodeWorkflowFinalStepIds(["compare"]));
             Assert.Equal(["variants", "simulate", "compare"], nodeWorkflow.NodeWorkflowFinalStepIds(["simulate", "compare"]));
             Assert.Equal([sha256], nodeWorkflow.NodeWorkflowInputArtifactIds($"{{\"model\":\"{sha256}\",\"weather\":\"{sha256}\",\"count\":3}}"));
+        }
+
+        /// <summary>
+        /// Verifies the sentences about the end of a workflow: the counts only when they are there, the cause of the failed elements, and no more than the data tells.
+        /// </summary>
+        /// <param name="nodeEventType">The type of the event.</param>
+        /// <param name="dataJson">The data of the event.</param>
+        /// <param name="expected">The sentence.</param>
+        [Theory]
+        [InlineData(NodeEventType.WorkflowSucceeded, """{"workflowName":"A","failedCount":0,"totalCount":0}""", "Workflow 'A' finished.")]
+        [InlineData(NodeEventType.WorkflowSucceeded, """{"workflowName":"A","failedCount":2,"totalCount":50}""", "Workflow 'A' finished: 48 of 50 elements succeeded, 2 failed.")]
+        [InlineData(NodeEventType.WorkflowFailed, """{"workflowName":"A","stepId":"s","reason":33,"failedCount":1,"totalCount":1,"cause":12}""", "Workflow 'A' failed at step 's': the script stopped unexpectedly. Open the workflow to see what failed.")]
+        [InlineData(NodeEventType.WorkflowFailed, """{"workflowName":"A","stepId":"s","reason":33,"failedCount":12,"totalCount":118,"hasOutputs":true}""", "Workflow 'A' failed at step 's': 12 of 118 elements failed. The finished results were kept. Open the workflow to see what failed.")]
+        [InlineData(NodeEventType.WorkflowFailed, """{"workflowName":"A","reason":32,"hasOutputs":false}""", "Workflow 'A' failed: it did not end before its deadline. Start it with fewer elements, or on more machines.")]
+        [InlineData(NodeEventType.WorkflowFailed, """{"stepId":"s","reason":31}""", "A workflow failed at step 's': a step would have made more jobs than allowed. Start it with fewer elements.")]
+        [InlineData(NodeEventType.WorkflowFailed, "{}", "A workflow failed.")]
+        public void NodeEventText_Workflow(NodeEventType nodeEventType, string dataJson, string expected)
+        {
+            Assert.Equal(expected, Query.NodeEventText(nodeEventType, dataJson));
         }
     }
 }

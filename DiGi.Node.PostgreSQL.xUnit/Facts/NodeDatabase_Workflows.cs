@@ -96,11 +96,11 @@ namespace DiGi.Node.PostgreSQL.xUnit
         {
             await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
             await InsertTestWorkflowAsync(npgsqlConnection, new NodeUser(1, "a@b.c"));
-            await ExecuteAsync(npgsqlConnection, $"ALTER TABLE {TableName.Workflow} DROP COLUMN input_artifacts;");
+            await ExecuteAsync(npgsqlConnection, $"ALTER TABLE {TableName.Workflow} DROP COLUMN input_artifacts, DROP COLUMN stuck_since;");
 
             Assert.True(await DiGi.Node.PostgreSQL.Create.TablesAsync(npgsqlConnection));
 
-            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Workflow, "input_artifacts IS NULL"));
+            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Workflow, "input_artifacts IS NULL AND stuck_since IS NULL"));
         }
 
         /// <summary>

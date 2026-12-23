@@ -253,5 +253,44 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.Equal("2", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.workflow WHERE status = 11 AND reason = {(int)NodeJobReason.ArtifactMissing}"));
             Assert.Equal("2", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.job"));
         }
+
+        /// <summary>
+        /// Proves that the timer tells once about a workflow no machine can go on with, that the feed names the workflow, and that the time starts anew when a machine that could take its jobs is there.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeWorkflow_StuckEvent()
+        {
+            (NodeWebAPIHost nodeWebAPIHost, NpgsqlConnection npgsqlConnection) = await WorkflowHostAsync();
+            await using NodeWebAPIHost nodeWebAPIHost_Dispose = nodeWebAPIHost;
+            await using NpgsqlConnection npgsqlConnection_Dispose = npgsqlConnection;
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            string token = SessionOf(nodeWebAPIHost, nodeUser);
+            string sha256 = await StoreCollectionAsync(npgsqlConnection, nodeUser, "{\"_type\":\"A.B\"}", "{\"_type\":\"A.B\",\"v\":1}");
+            Guid workflowId;
+            using (HttpResponseMessage httpResponseMessage = await StartWorkflowAsync(nodeWebAPIHost, token, sha256))
+            {
+                workflowId = (await ReadAsync<NodeWorkflowStateResult>(httpResponseMessage)).Id;
+            }
+
+            await WaitForAsync(npgsqlConnection, "SELECT count(*) FROM node.job WHERE status = 1", "2");
+
+            async Task SweepAsync() => Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, nodeWebAPIHost.Services.GetRequiredService<DiGi.Node.Interfaces.INodeMailSender>(), nodeWebAPIHost.UserDirectory, TimeProvider.System));
+
+            await SweepAsync();
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.workflow WHERE stuck_since IS NOT NULL"));
+            await ExecuteAsync(npgsqlConnection, "UPDATE node.workflow SET stuck_since = stuck_since - interval '10 minutes'");
+            await SweepAsync();
+            await SweepAsync();
+
+            using (HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/events", token))
+            {
+                List<NodeEvent> nodeEvents = (await ReadAsync<NodeEventsResult>(httpResponseMessage)).NodeEvents!;
+                Assert.Equal([(NodeEventType.WorkflowStuck, workflowId), (NodeEventType.WorkflowStarted, workflowId)], nodeEvents.Select(x => (x.Type, x.WorkflowId!.Value)));
+            }
+
+            await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            await SweepAsync();
+            Assert.Equal("0", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.workflow WHERE stuck_since IS NOT NULL"));
+        }
     }
 }
