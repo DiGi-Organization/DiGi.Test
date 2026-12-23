@@ -284,7 +284,7 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Proves <c>GET</c> and <c>POST node/user/notifications/preferences</c> (04 §6, 17 §6): the defaults for a new account, a write replaces the categories it names, Security cannot be muted and a fresh read shows it, unknown categories and channels and a category given twice answer 400, a token of any scope and no credential answer 401.
+        /// Proves <c>GET</c> and <c>POST node/user/notifications/preferences</c> (04 §6, 17 §6): the defaults for a new account, which are seven categories without the Operator one, a write replaces the categories it names, Security cannot be muted and a fresh read shows it, unknown categories and channels and a category given twice answer 400, a token of any scope and no credential answer 401.
         /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
         /// </summary>
         [MediumSkippableFact]
@@ -304,7 +304,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 return string.Join(" ", nodeNotificationPreferenceSet.NodeNotificationPreferences!.Select(x => $"{(int)x.Category}:{string.Join(",", x.Channels!.Select(y => (int)y))}"));
             }
 
-            string text_Default = "1:1,2,3 2:1,2,3 3:1,2,3 4:1,2 5:1,2 6:1,2,3 7: 8:1,3";
+            string text_Default = "1:1,2,3 2:1,2,3 3:1,2,3 4:1,2 5:1,2 6:1,2,3 7:";
 
             using HttpResponseMessage httpResponseMessage_Default = await GetEventsAsync(nodeWebAPIHost, "node/user/notifications/preferences", token_Session);
             Assert.Equal(text_Default, Text(await ReadAsync<NodeNotificationPreferenceSet>(httpResponseMessage_Default)));
@@ -317,7 +317,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 new NodeNotificationPreference(NodeEventCategory.Info, [NodeNotificationChannel.Bell, NodeNotificationChannel.Email]),
             ]);
             using HttpResponseMessage httpResponseMessage_Write = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, "node/user/notifications/preferences", token_Session, nodeNotificationPreferenceSet, DiGi.Node.Constants.HeaderName.SubjectAssistant);
-            string text_Written = "1:1,2,3 2:1,2,3 3:2 4:1,2 5:1,2 6:1,2,3 7:1,3 8:1,3";
+            string text_Written = "1:1,2,3 2:1,2,3 3:2 4:1,2 5:1,2 6:1,2,3 7:1,3";
             Assert.Equal(text_Written, Text(await ReadAsync<NodeNotificationPreferenceSet>(httpResponseMessage_Write)));
 
             using HttpResponseMessage httpResponseMessage_Read = await GetEventsAsync(nodeWebAPIHost, "node/user/notifications/preferences", token_Session);
@@ -332,7 +332,7 @@ namespace DiGi.Node.WebAPI.xUnit
             using HttpResponseMessage httpResponseMessage_Unknown = await GetEventsAsync(nodeWebAPIHost, "node/user/notifications/preferences", token_Session);
             Assert.Equal(text_Written, Text(await ReadAsync<NodeNotificationPreferenceSet>(httpResponseMessage_Unknown)));
             using HttpResponseMessage httpResponseMessage_Rewrite = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, "node/user/notifications/preferences", token_Session, new NodeNotificationPreferenceSet([new NodeNotificationPreference(NodeEventCategory.Jobs, [NodeNotificationChannel.Bell])]));
-            Assert.Equal("1:1,2,3 2:1,2,3 3:1 4:1,2 5:1,2 6:1,2,3 7:1,3 8:1,3", Text(await ReadAsync<NodeNotificationPreferenceSet>(httpResponseMessage_Rewrite)));
+            Assert.Equal("1:1,2,3 2:1,2,3 3:1 4:1,2 5:1,2 6:1,2,3 7:1,3", Text(await ReadAsync<NodeNotificationPreferenceSet>(httpResponseMessage_Rewrite)));
             Assert.Equal("[1, 99]", await ScalarAsync(npgsqlConnection, $"SELECT preferences -> '3' FROM node.notification_preference WHERE user_id = {nodeUser.UserId}"));
             Assert.Equal("[2]", await ScalarAsync(npgsqlConnection, $"SELECT preferences -> '77' FROM node.notification_preference WHERE user_id = {nodeUser.UserId}"));
 
@@ -355,7 +355,7 @@ namespace DiGi.Node.WebAPI.xUnit
             using HttpResponseMessage httpResponseMessage_NotJson = await PostRawAsync(nodeWebAPIHost, "node/user/notifications/preferences", token_Session, "x", "text/plain");
             Assert.Equal(HttpStatusCode.UnsupportedMediaType, httpResponseMessage_NotJson.StatusCode);
             using HttpResponseMessage httpResponseMessage_Unchanged = await GetEventsAsync(nodeWebAPIHost, "node/user/notifications/preferences", token_Session);
-            Assert.Equal("1:1,2,3 2:1,2,3 3:1 4:1,2 5:1,2 6:1,2,3 7:1,3 8:1,3", Text(await ReadAsync<NodeNotificationPreferenceSet>(httpResponseMessage_Unchanged)));
+            Assert.Equal("1:1,2,3 2:1,2,3 3:1 4:1,2 5:1,2 6:1,2,3 7:1,3", Text(await ReadAsync<NodeNotificationPreferenceSet>(httpResponseMessage_Unchanged)));
 
             // Only the session: tokens of every scope and no credential are refused.
             foreach (string scope in new[] { DiGi.WebAPI.Constants.AccessTokenScope.NodeRead, DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead })
@@ -369,6 +369,78 @@ namespace DiGi.Node.WebAPI.xUnit
 
             using HttpResponseMessage httpResponseMessage_Anonymous = await GetEventsAsync(nodeWebAPIHost, "node/user/notifications/preferences", null);
             Assert.Equal(HttpStatusCode.Unauthorized, httpResponseMessage_Anonymous.StatusCode);
+        }
+
+        /// <summary>
+        /// Proves the Operator category of the preferences (17 §6, D92): an account no setting names is shown the seven other categories on a GET and on the answer of a POST that names Operator, which is stored but never answered; an account of <c>OperatorUserIds</c> is shown eight and its own write is answered; the stored choice of a hidden operator comes back when the account is named again; and emptying the list deletes nothing.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeUserNotificationsController_OperatorCategory()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            NodeUser nodeUser_Operator = nodeWebAPIHost.UserDirectory.CreateUser();
+            string token_NonOperator = SessionOf(nodeWebAPIHost, nodeUser);
+            string token_Operator = SessionOf(nodeWebAPIHost, nodeUser_Operator);
+
+            string Text(NodeNotificationPreferenceSet nodeNotificationPreferenceSet)
+            {
+                return string.Join(" ", nodeNotificationPreferenceSet.NodeNotificationPreferences!.Select(x => $"{(int)x.Category}:{string.Join(",", x.Channels!.Select(y => (int)y))}"));
+            }
+
+            async Task<string> ReadPreferencesAsync(string token)
+            {
+                using HttpResponseMessage httpResponseMessage = await GetEventsAsync(nodeWebAPIHost, "node/user/notifications/preferences", token);
+                return Text(await ReadAsync<NodeNotificationPreferenceSet>(httpResponseMessage));
+            }
+
+            string text_Seven = "1:1,2,3 2:1,2,3 3:1,2,3 4:1,2 5:1,2 6:1,2,3 7:";
+            string text_Eight = $"{text_Seven} 8:1,3";
+
+            // The Node.json of the host names no operator, so both accounts are shown the seven other categories.
+            Assert.Equal(text_Seven, await ReadPreferencesAsync(token_NonOperator));
+            Assert.Equal(text_Seven, await ReadPreferencesAsync(token_Operator));
+
+            try
+            {
+                // A write that names Operator from an account no setting names is stored and never answered.
+                using HttpResponseMessage httpResponseMessage_Write = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, "node/user/notifications/preferences", token_NonOperator, new NodeNotificationPreferenceSet([new NodeNotificationPreference(NodeEventCategory.Operator, [NodeNotificationChannel.Tray, NodeNotificationChannel.Email])]));
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Write.StatusCode);
+                Assert.Equal(text_Seven, Text(await ReadAsync<NodeNotificationPreferenceSet>(httpResponseMessage_Write)));
+                Assert.Equal("[1, 2, 3]", await ScalarAsync(npgsqlConnection, $"SELECT preferences -> '8' FROM node.notification_preference WHERE user_id = {nodeUser.UserId}"));
+
+                // The account of the list is shown the Operator category with the defaults, the other one still is not, and its stored choice is untouched.
+                await WriteAlarmNodeConfigurationAsync($"\"OperatorUserIds\": [{nodeUser_Operator.UserId}]");
+                Assert.Equal(text_Eight, await ReadPreferencesAsync(token_Operator));
+                Assert.Equal(text_Seven, await ReadPreferencesAsync(token_NonOperator));
+                Assert.Equal("[1, 2, 3]", await ScalarAsync(npgsqlConnection, $"SELECT preferences -> '8' FROM node.notification_preference WHERE user_id = {nodeUser.UserId}"));
+
+                // The write of the operator is answered with the Operator category.
+                using HttpResponseMessage httpResponseMessage_Operator = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, "node/user/notifications/preferences", token_Operator, new NodeNotificationPreferenceSet([new NodeNotificationPreference(NodeEventCategory.Operator, [NodeNotificationChannel.Tray])]));
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Operator.StatusCode);
+                Assert.Equal($"{text_Seven} 8:1,2", Text(await ReadAsync<NodeNotificationPreferenceSet>(httpResponseMessage_Operator)));
+                Assert.Equal($"{text_Seven} 8:1,2", await ReadPreferencesAsync(token_Operator));
+
+                // The stored choice of the account that was not an operator comes back when it is named one.
+                await WriteAlarmNodeConfigurationAsync($"\"OperatorUserIds\": [{nodeUser_Operator.UserId}, {nodeUser.UserId}]");
+                Assert.Equal($"{text_Seven} 8:1,2,3", await ReadPreferencesAsync(token_NonOperator));
+
+                // Nobody is an operator: both are shown seven categories again and nothing is deleted.
+                await WriteAlarmNodeConfigurationAsync("\"OperatorUserIds\": []");
+                Assert.Equal(text_Seven, await ReadPreferencesAsync(token_NonOperator));
+                Assert.Equal(text_Seven, await ReadPreferencesAsync(token_Operator));
+                Assert.Equal("[1, 2, 3]", await ScalarAsync(npgsqlConnection, $"SELECT preferences -> '8' FROM node.notification_preference WHERE user_id = {nodeUser.UserId}"));
+                Assert.Equal("[1, 2]", await ScalarAsync(npgsqlConnection, $"SELECT preferences -> '8' FROM node.notification_preference WHERE user_id = {nodeUser_Operator.UserId}"));
+            }
+            finally
+            {
+                await RestoreAlarmNodeConfigurationAsync();
+            }
         }
 
         /// <summary>
