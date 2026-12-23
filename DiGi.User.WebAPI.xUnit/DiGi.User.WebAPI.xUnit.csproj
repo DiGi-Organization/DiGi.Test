@@ -51,6 +51,9 @@
     </Reference>
     <!-- The ProjectReference above does not carry DiGi.User.WebAPI's own HintPath references onward,
          so the assemblies its public surface exposes have to be declared here too (CS0234). -->
+    <Reference Include="DiGi.Node">
+      <HintPath>..\..\DiGi.Node\bin\DiGi.Node.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.PostgreSQL">
       <HintPath>..\..\DiGi.PostgreSQL\bin\DiGi.PostgreSQL.dll</HintPath>
     </Reference>
