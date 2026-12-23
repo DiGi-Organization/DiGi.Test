@@ -185,9 +185,9 @@ namespace DiGi.Node.UI.xUnit
             await nodeJobHarness.UntilAsync(() => nodeJobHarness.Server.Of("progress").Count == 1, seconds: 30);
 
             fakeNodeWorker.Complete();
-            await nodeJobHarness.SettleAsync();
 
-            Assert.True(File.Exists(nodeJobHarness.OutboxPath(fakeNodeJob.Id)));
+            // The write to the disk is no request the harness waits for.
+            await nodeJobHarness.UntilAsync(() => File.Exists(nodeJobHarness.OutboxPath(fakeNodeJob.Id)), seconds: 3, tick: false);
             Assert.Equal(0, Assert.Single(nodeJobHarness.Server.Of("progress")).Status);
         }
 

@@ -86,7 +86,10 @@ namespace DiGi.Node.UI.xUnit
             Assert.Equal(2, fakeNodeJob.Attempts);
             Assert.Equal(1, fakeNodeJob_Finished.AppliedCount("complete"));
             Assert.Equal(texts, paths_Kept.Select(File.ReadAllText));
-            Assert.All(paths_Deleted, x => Assert.False(File.Exists(x), x));
+
+            // The journal is written again for the resumed job, through a file of the same name as the leftover.
+            await nodeJobHarness.UntilAsync(() => !File.Exists(paths_Deleted[2]), seconds: 3);
+            Assert.All(paths_Deleted.Where((x, i) => i != 2), x => Assert.False(File.Exists(x), x));
             Assert.False(Directory.Exists(directory_Orphan));
 
             await nodeJobHarness.AdvanceAsync(3);

@@ -66,11 +66,13 @@ namespace DiGi.Node.UI.xUnit
             using PackageHarness packageHarness = new();
             using WindowsNodeWorkerHost windowsNodeWorkerHost = WorkerHost(sandboxHarness, packageHarness.Cache());
 
-            NodeJobClaimResult nodeJobClaimResult = Claim(packageHarness, "sum", PackageKind.Step, NodeSandboxMode.Lpac);
+            // The server allows the job more memory than the signed package does.
+            NodeJobClaimResult nodeJobClaimResult_Offered = Claim(packageHarness, "sum", PackageKind.Task, NodeSandboxMode.Lpac);
+            NodeJobClaimResult nodeJobClaimResult = new(Guid.NewGuid(), Guid.NewGuid(), 120, 0, 0, null, null, 0, 1, nodeJobClaimResult_Offered.Package, "{}", null, null, null, null, new NodeJobLimits(5, 1024 * 1024, null, null), null);
             NodeWorkerOutcome? nodeWorkerOutcome = await windowsNodeWorkerHost.PrepareAsync(nodeJobClaimResult, sandboxHarness.DirectoryPath, new NodeJobToken(null));
 
             Assert.Equal(NodeJobReason.PackageRejected, nodeWorkerOutcome?.Reason);
-            Assert.Contains("steps", nodeWorkerOutcome!.Message, StringComparison.Ordinal);
+            Assert.Contains("memory limit of the job", nodeWorkerOutcome!.Message, StringComparison.Ordinal);
             Assert.Null(await windowsNodeWorkerHost.StartAsync(nodeJobClaimResult, sandboxHarness.DirectoryPath, null));
             Assert.Null(windowsNodeWorkerHost.SandboxOk);
 

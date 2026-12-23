@@ -51,15 +51,15 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
-        /// The two cache sizes, which nothing reads yet, say so beside their range; the disk space they are a part of does not.
+        /// The two cache sizes, which are read now, no longer say that they have no effect; a setting nothing reads yet does.
         /// </summary>
         [Fact]
-        public void NodeSettingsWindow_CacheSizesSayTheyHaveNoEffect()
+        public void NodeSettingsWindow_OnlyUnusedSettingsSayTheyHaveNoEffect()
         {
             RunSta(() =>
             {
                 SettingsWindow settingsWindow = new(new NodeSettingOptions(), false, null);
-                foreach ((string key, bool noEffect) in new[] { ("PackageCacheGiB", true), ("ArtifactCacheGiB", true), ("MaxDataDiskGiB", false), ("MinFreeDiskGiB", false) })
+                foreach ((string key, bool noEffect) in new[] { ("PackageCacheGiB", false), ("ArtifactCacheGiB", false), ("AcceptSharedJobs", true), ("MaxDataDiskGiB", false), ("MinFreeDiskGiB", false) })
                 {
                     Assert.Equal(noEffect, Named<StackPanel>(settingsWindow, "Panel_" + key).Children.OfType<TextBlock>().Any(x => x.Text.Contains("Has no effect yet.", StringComparison.Ordinal)));
                 }

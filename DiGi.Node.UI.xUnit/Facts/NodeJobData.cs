@@ -43,6 +43,16 @@ namespace DiGi.Node.UI.xUnit
             NodeOutboxOutput nodeOutboxOutput_Copy = new(nodeOutboxOutput);
             Assert.Equal(("tables", NodeArtifactKind.File, "abc", "text/csv", "a.csv", 2), (nodeOutboxOutput_Copy.Name, nodeOutboxOutput_Copy.Kind, nodeOutboxOutput_Copy.Sha256, nodeOutboxOutput_Copy.MediaType, nodeOutboxOutput_Copy.FileName, nodeOutboxOutput_Copy.PartCount));
 
+            NodeOutboxTransfer nodeOutboxTransfer = new(Guid.NewGuid(), 3, true);
+            DiGi.Core.xUnit.Query.SerializationCheck(nodeOutboxTransfer);
+            NodeOutboxTransfer nodeOutboxTransfer_Copy = new(nodeOutboxTransfer);
+            Assert.Equal((nodeOutboxTransfer.UploadId, 3, true), (nodeOutboxTransfer_Copy.UploadId, nodeOutboxTransfer_Copy.PartCount, nodeOutboxTransfer_Copy.IsCommitted));
+
+            NodeOutboxUpload nodeOutboxUpload = new([nodeOutboxTransfer], new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero));
+            DiGi.Core.xUnit.Query.SerializationCheck(nodeOutboxUpload);
+            NodeOutboxUpload nodeOutboxUpload_Copy = new(nodeOutboxUpload);
+            Assert.Equal((nodeOutboxTransfer.UploadId, nodeOutboxUpload.CommittedAt), (Assert.Single(nodeOutboxUpload_Copy.NodeOutboxTransfers!).UploadId, nodeOutboxUpload_Copy.CommittedAt));
+
             NodeWorkerOutcome nodeWorkerOutcome = new(NodeOutboxKind.Fail, NodeJobReason.Crash, null, "type", "message", nodeJobMeasures, [CollectOutput()]);
             DiGi.Core.xUnit.Query.SerializationCheck(nodeWorkerOutcome);
             NodeWorkerOutcome nodeWorkerOutcome_Copy = new(nodeWorkerOutcome);

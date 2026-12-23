@@ -26,7 +26,8 @@ namespace DiGi.Node.UI.xUnit
         [InlineData(PackageKind.Task, null, null, 0, "memory limit of the job")]
         [InlineData(PackageKind.Task, "gis.read", null, 4096, "data route")]
         [InlineData(PackageKind.Task, "files.read.user-picked", null, 4096, "data route")]
-        [InlineData(PackageKind.Step, null, null, 4096, "steps")]
+        [InlineData(PackageKind.Step, null, null, 4096, null)]
+        [InlineData(PackageKind.Step, null, null, 4097, "memory limit of the job")]
         [InlineData(PackageKind.Library, null, null, 4096, "nothing to run")]
         [InlineData(PackageKind.Tool, null, null, 4096, "nothing to run")]
         public void NodeWorker_RejectionMessage(PackageKind packageKind, string? capability, int? memoryMaxMiB, int? memoryMiB_Job, string? message)

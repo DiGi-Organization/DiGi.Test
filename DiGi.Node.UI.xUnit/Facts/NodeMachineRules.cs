@@ -239,6 +239,9 @@ namespace DiGi.Node.UI.xUnit
             Assert.Contains("7 GB", Query.ActivityText(nodeSettingOptions, NodeBusyReason.LowMemory));
             Assert.Null(Query.ActivityText(null, NodeBusyReason.OnBattery));
 
+            Assert.Contains("Sending results", Query.ActivityText(nodeSettingOptions, NodeBusyReason.Undefined, isSending: true));
+            Assert.Contains("battery", Query.ActivityText(nodeSettingOptions, NodeBusyReason.OnBattery, isSending: true));
+
             nodeSettingOptions.Paused = true;
             Assert.StartsWith("Paused", Query.ActivityText(nodeSettingOptions, NodeBusyReason.OnBattery));
 

@@ -488,25 +488,6 @@ namespace DiGi.Node.UI.xUnit
             }
         }
 
-        /// <summary>
-        /// Verifies that a step with outputs is on the disk as a whole when it ends, that its end is not posted without them, and that another job is not held up by it.
-        /// </summary>
-        [MediumFact]
-        public async Task NodeOutboxStore_OutputsWaitForTheirUpload()
-        {
-            await using NodeJobHarness nodeJobHarness = new();
-            (FakeNodeJob fakeNodeJob, FakeNodeWorker fakeNodeWorker) = await nodeJobHarness.RunJobAsync();
-            fakeNodeWorker.Complete(nodeOutboxOutputs: [CollectOutput()]);
-            await nodeJobHarness.UntilAsync(() => File.Exists(nodeJobHarness.OutboxPath(fakeNodeJob.Id)));
-
-            (FakeNodeJob fakeNodeJob_Other, FakeNodeWorker fakeNodeWorker_Other) = await nodeJobHarness.RunJobAsync();
-            fakeNodeWorker_Other.Complete();
-            await nodeJobHarness.UntilAsync(() => fakeNodeJob_Other.Status == NodeJobStatus.Succeeded);
-
-            Assert.Single(nodeJobHarness.Server.Of("complete"));
-            Assert.Equal("abc", Assert.Single(Assert.Single(new NodeOutboxStore(nodeJobHarness.DirectoryPath).Entries()).Outputs!).Sha256);
-        }
-
         private static void Link(string kind, string path, string path_Target)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);

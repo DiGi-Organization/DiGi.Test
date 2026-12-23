@@ -8,9 +8,11 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net.Http;
+using System.Text;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
@@ -186,6 +188,15 @@ namespace DiGi.Node.UI.xUnit
 
             public List<string> LogLines { get; } = [];
 
+            /// <summary>The outputs a step must give; without all of them its end is a mismatch.</summary>
+            public int OutputCount { get; set; }
+
+            public string? DeliveryToken { get; set; }
+
+            public DateTimeOffset DeliveryTokenExpiresAt { get; set; }
+
+            public Dictionary<Guid, FakeNodeUpload> Uploads { get; } = [];
+
             /// <summary>The token that is valid now: a claim, a resume and every progress post replace it.</summary>
             public string? Token { get; private set; }
 
@@ -211,7 +222,27 @@ namespace DiGi.Node.UI.xUnit
         /// </summary>
         private sealed record FakeNodeRequest(string Verb, Guid JobId, JsonObject Body, DateTimeOffset At)
         {
+            public Guid UploadId { get; init; }
+
+            public int Number { get; init; }
+
+            public byte[] Content { get; init; } = [];
+
+            public string? Token { get; init; }
+
             public int Status { get; set; }
+        }
+
+        /// <summary>
+        /// One upload of an output.
+        /// </summary>
+        private sealed class FakeNodeUpload
+        {
+            public NodeArtifactUploadRequest Request { get; init; } = new(null as NodeArtifactUploadRequest);
+
+            public SortedDictionary<int, byte[]> Parts { get; } = [];
+
+            public bool IsCommitted { get; set; }
         }
 
         private enum FakeNodeFault
@@ -246,6 +277,8 @@ namespace DiGi.Node.UI.xUnit
 
             private int sessions;
 
+            private int parts_Now;
+
             private long version;
 
             public FakeNodeJobServer(NodeJobClock nodeJobClock)
@@ -263,6 +296,12 @@ namespace DiGi.Node.UI.xUnit
             public Action<FakeNodeRequest>? Arriving { get; set; }
 
             public Dictionary<Guid, FakeNodeJob> Jobs { get; } = [];
+
+            /// <summary>What every part waits for on its way, or null.</summary>
+            public TaskCompletionSource? PartGate { get; set; }
+
+            /// <summary>The most requests with a part that were under way at once.</summary>
+            public int MostParts { get; private set; }
 
             /// <summary>Whether nothing reaches the server.</summary>
             public bool Offline { get; set; }
@@ -334,7 +373,9 @@ namespace DiGi.Node.UI.xUnit
                 try
                 {
                     string route = request.RequestUri!.AbsolutePath.TrimStart('/');
-                    string body = request.Content is null ? "{}" : await request.Content.ReadAsStringAsync(cancellationToken);
+                    byte[] content = request.Content is null ? [] : await request.Content.ReadAsByteArrayAsync(cancellationToken);
+                    bool isPart = request.Method == HttpMethod.Put;
+                    string body = request.Content is null || isPart ? "{}" : Encoding.UTF8.GetString(content);
 
                     if (route.StartsWith("node/session", StringComparison.Ordinal))
                     {
@@ -349,10 +390,43 @@ namespace DiGi.Node.UI.xUnit
                     }
 
                     string[] parts = route.Split('/');
-                    string verb = parts[^1];
-                    Guid jobId = parts.Length == 4 ? Guid.Parse(parts[2]) : Guid.Empty;
-                    await TransferAsync(body.Length, cancellationToken);
-                    FakeNodeRequest fakeNodeRequest = new(verb, jobId, (JsonNode.Parse(body) as JsonObject)!, nodeJobClock.GetUtcNow());
+                    string verb = isPart ? "part" : parts[^1];
+                    Guid jobId = parts.Length >= 4 ? Guid.Parse(parts[2]) : Guid.Empty;
+                    if (isPart)
+                    {
+                        lock (@lock)
+                        {
+                            MostParts = Math.Max(MostParts, ++parts_Now);
+                        }
+                    }
+
+                    try
+                    {
+                        if (isPart && PartGate is TaskCompletionSource taskCompletionSource)
+                        {
+                            await taskCompletionSource.Task.WaitAsync(cancellationToken);
+                        }
+
+                        await TransferAsync(content.Length, cancellationToken);
+                    }
+                    finally
+                    {
+                        if (isPart)
+                        {
+                            lock (@lock)
+                            {
+                                parts_Now--;
+                            }
+                        }
+                    }
+
+                    FakeNodeRequest fakeNodeRequest = new(verb, jobId, (JsonNode.Parse(body) as JsonObject)!, nodeJobClock.GetUtcNow())
+                    {
+                        UploadId = parts.Length > 6 ? Guid.Parse(parts[5]) : Guid.Empty,
+                        Number = isPart ? int.Parse(parts[^1], CultureInfo.InvariantCulture) : 0,
+                        Content = isPart ? content : [],
+                        Token = request.Headers.Authorization?.Parameter
+                    };
 
                     (string Verb, FakeNodeFault Fault, int Status, TimeSpan? RetryAfter)? fault = null;
                     lock (@lock)
@@ -445,6 +519,45 @@ namespace DiGi.Node.UI.xUnit
                 fakeNodeJob.ClaimUsed = true;
             }
 
+            private HttpResponseMessage Upload(FakeNodeRequest fakeNodeRequest, FakeNodeJob fakeNodeJob)
+            {
+                if (fakeNodeJob.DeliveryToken is null || fakeNodeRequest.Token != fakeNodeJob.DeliveryToken || nodeJobClock.GetUtcNow() >= fakeNodeJob.DeliveryTokenExpiresAt)
+                {
+                    return Refusal(401);
+                }
+
+                if (fakeNodeRequest.Verb == "uploads")
+                {
+                    Guid uploadId = Guid.NewGuid();
+                    fakeNodeJob.Uploads[uploadId] = new FakeNodeUpload() { Request = new NodeArtifactUploadRequest(fakeNodeRequest.Body.DeepClone() as JsonObject) };
+                    return JsonAnswer(200, new NodeArtifactUploadResult(uploadId));
+                }
+
+                if (!fakeNodeJob.Uploads.TryGetValue(fakeNodeRequest.UploadId, out FakeNodeUpload? fakeNodeUpload))
+                {
+                    return Refusal(404);
+                }
+
+                if (fakeNodeRequest.Verb == "part")
+                {
+                    if (fakeNodeUpload.IsCommitted)
+                    {
+                        return JsonAnswer(409, new NodeErrorResult(DiGi.Node.Constants.NodeErrorCode.Conflict, "No."));
+                    }
+
+                    fakeNodeUpload.Parts[fakeNodeRequest.Number] = fakeNodeRequest.Content;
+                    return new HttpResponseMessage(System.Net.HttpStatusCode.NoContent);
+                }
+
+                if (fakeNodeUpload.Parts.Count == 0 || fakeNodeUpload.Parts.Keys.Last() != fakeNodeUpload.Parts.Count)
+                {
+                    return JsonAnswer(409, new NodeErrorResult(DiGi.Node.Constants.NodeErrorCode.Conflict, "A part is missing."));
+                }
+
+                fakeNodeUpload.IsCommitted = true;
+                return JsonAnswer(200, new NodeArtifactResult(fakeNodeUpload.Request.Sha256, fakeNodeUpload.Request.Kind, null, null, 1, 1));
+            }
+
             private HttpResponseMessage Answer(FakeNodeRequest fakeNodeRequest)
             {
                 if (fakeNodeRequest.Verb == "claim")
@@ -474,11 +587,26 @@ namespace DiGi.Node.UI.xUnit
                     fakeNodeJob.LeaseExpiries++;
                 }
 
+                if (fakeNodeRequest.Verb is "uploads" or "part" or "commit")
+                {
+                    return Upload(fakeNodeRequest, fakeNodeJob);
+                }
+
                 Guid claimId = new NodeJobRequest(fakeNodeRequest.Body.DeepClone() as JsonObject).ClaimId;
                 bool isCurrent = claimId == fakeNodeJob.ClaimId;
 
                 switch (fakeNodeRequest.Verb)
                 {
+                    case "deliver":
+                        if (!isCurrent || (IsTerminal(fakeNodeJob.Status) && fakeNodeJob.Status != NodeJobStatus.Expired))
+                        {
+                            return Refusal(409);
+                        }
+
+                        fakeNodeJob.DeliveryToken = "digi_job_" + Guid.NewGuid().ToString("N");
+                        fakeNodeJob.DeliveryTokenExpiresAt = nodeJobClock.GetUtcNow() + TimeSpan.FromMinutes(15);
+                        return JsonAnswer(200, new NodeJobDeliveryResult(fakeNodeJob.DeliveryToken, 900));
+
                     case "start":
                         if (!isCurrent)
                         {
@@ -522,6 +650,13 @@ namespace DiGi.Node.UI.xUnit
                         if (IsTerminal(fakeNodeJob.Status) && fakeNodeJob.Status != NodeJobStatus.Expired)
                         {
                             return Refusal(409);
+                        }
+
+                        if (fakeNodeJob.OutputCount != fakeNodeJob.Uploads.Values.Where(x => x.IsCommitted).Select(x => x.Request.OutputName).Distinct().Count())
+                        {
+                            fakeNodeJob.Status = NodeJobStatus.Failed;
+                            fakeNodeJob.Reason = NodeJobReason.OutputMismatch;
+                            return State(fakeNodeJob);
                         }
 
                         fakeNodeJob.Status = NodeJobStatus.Succeeded;

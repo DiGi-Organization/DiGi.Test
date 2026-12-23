@@ -446,7 +446,23 @@ namespace DiGi.Node.UI.xUnit
             {
                 Assert.Empty(Query.SandboxProfileNames(ProfilePrefix));
                 Assert.All(directories, x => Assert.Empty(Directory.EnumerateFileSystemEntries(x)));
-                Assert.DoesNotContain(Process.GetProcessesByName("DiGi.Node.Worker"), x => x.MainModule?.FileName.StartsWith(DirectoryPath, StringComparison.OrdinalIgnoreCase) == true);
+                Assert.DoesNotContain(Process.GetProcessesByName("DiGi.Node.Worker"), x => FileName(x)?.StartsWith(DirectoryPath, StringComparison.OrdinalIgnoreCase) == true);
+
+                // A process of another run that starts or ends at this moment cannot be read yet, or is gone.
+                static string? FileName(Process process)
+                {
+                    for (int i = 0; ; i++)
+                    {
+                        try
+                        {
+                            return process.HasExited ? null : process.MainModule?.FileName;
+                        }
+                        catch (Exception exception) when (i < 100 && exception is (System.ComponentModel.Win32Exception or InvalidOperationException))
+                        {
+                            Thread.Sleep(20);
+                        }
+                    }
+                }
             }
 
             public void Dispose()

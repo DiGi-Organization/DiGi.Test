@@ -281,8 +281,16 @@ namespace DiGi.Node.UI.xUnit
             Assert.True(nodeArtifactCache.TryMakeSpace(gibibyte - 4999));
             Assert.Equal(["new.partial", "last.gz"], left());
 
+            // The outputs the server refused go once the cache cannot give enough, not before.
+            string directory_Rejected = Directory.CreateDirectory(Path.Combine(artifactHarness.DirectoryPath, "outbox", "rejected", "a")).FullName;
+            File.WriteAllBytes(Path.Combine(directory_Rejected, "0.1.gz"), new byte[500]);
+            Assert.True(nodeArtifactCache.TryMakeSpace(gibibyte - 4500));
+            Assert.True(Directory.Exists(directory_Rejected));
+
             using (new FileStream(Path.Combine(artifactHarness.ArtifactsPath, "last.gz"), FileMode.Open, FileAccess.Read, FileShare.Read))
             {
+                Assert.True(nodeArtifactCache.TryMakeSpace(gibibyte - 4000));
+                Assert.False(Directory.Exists(directory_Rejected));
                 Assert.False(nodeArtifactCache.TryMakeSpace(gibibyte));
                 Assert.Equal(["new.partial", "last.gz"], left());
             }
