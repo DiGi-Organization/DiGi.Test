@@ -44,7 +44,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="UserController.RefreshAsync(System.Threading.CancellationToken)"/>: 401 without a cookie and nothing asked; a renewed token replaces the cookie; an unreachable service 503 with the cookie kept; a refused refresh ends the session (cookie deleted, status relayed); a 200 without a token 502 with the cookie deleted.
+        /// Tests <see cref="UserController.RefreshAsync(System.Threading.CancellationToken)"/>: 401 without a cookie and nothing asked; a renewed token replaces the cookie; an unreachable service 503 with the cookie kept; a refused refresh (401) ends the session (cookie deleted, status relayed); a 200 without a token 502 with the cookie deleted.
         /// </summary>
         [Fact]
         public async Task UserController_RefreshAsync()
@@ -77,7 +77,34 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="UserController.LogoutAsync(System.Threading.CancellationToken)"/>: 200 and the cookie deleted whatever the service answers - signed out, revoked, refused or unreachable; the token is presented to <see cref="Constants.Default.UserLogoutUri"/> for revocation; without a cookie nothing is asked.
+        /// Tests that <see cref="UserController.RefreshAsync(System.Threading.CancellationToken)"/> ends a session only on an answer about the token: a limit (429), a failing service or gateway (500, 502, 503, 504) and the edge proxy's refusal (403, reported as 502) keep the cookie and relay the status.
+        /// </summary>
+        [Fact]
+        public async Task UserController_RefreshAsync_KeepsCookie()
+        {
+            (HttpStatusCode HttpStatusCode, int StatusCode)[] statusCodes =
+            [
+                (HttpStatusCode.TooManyRequests, StatusCodes.Status429TooManyRequests),
+                (HttpStatusCode.InternalServerError, StatusCodes.Status500InternalServerError),
+                (HttpStatusCode.BadGateway, StatusCodes.Status502BadGateway),
+                (HttpStatusCode.ServiceUnavailable, StatusCodes.Status503ServiceUnavailable),
+                (HttpStatusCode.GatewayTimeout, StatusCodes.Status504GatewayTimeout),
+                (HttpStatusCode.Forbidden, StatusCodes.Status502BadGateway)
+            ];
+
+            foreach ((HttpStatusCode httpStatusCode, int statusCode) in statusCodes)
+            {
+                UserServiceStub userServiceStub = new((httpRequestMessage, body) => new HttpResponseMessage(httpStatusCode));
+
+                DefaultHttpContext defaultHttpContext = HttpContext_User("good-token");
+                Assert.Equal(statusCode, StatusCode(await UserController_Stub(userServiceStub, defaultHttpContext).RefreshAsync()));
+                Assert.Single(userServiceStub.Requests);
+                Assert.Null(SetCookie_UserToken(defaultHttpContext.Response));
+            }
+        }
+
+        /// <summary>
+        /// Tests <see cref="UserController.LogoutAsync(System.Threading.CancellationToken)"/>:200 and the cookie deleted whatever the service answers - signed out, revoked, refused or unreachable; the token is presented to <see cref="Constants.Default.UserLogoutUri"/> for revocation; without a cookie nothing is asked.
         /// </summary>
         [Fact]
         public async Task UserController_LogoutAsync()
