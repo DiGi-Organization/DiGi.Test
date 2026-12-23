@@ -59,6 +59,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 OperatorRefusal(eCDsa_Release, "operator.fact.path", "path", path: "lib/con.dll"),
                 OperatorRefusal(eCDsa_Release, "operator.fact.traversal", "path", path: "lib/../a.dll"),
                 OperatorRefusal(eCDsa_Release, "operator.fact.user", "trust", packageTrust: PackageTrust.User),
+                OperatorRefusal(eCDsa_Release, "server.fact", "steps of the server"),
                 OperatorRefusal(eCDsa_Release, "operator.fact.wallclock", "wall-clock", wallClockMinutes: 721),
             })
             {

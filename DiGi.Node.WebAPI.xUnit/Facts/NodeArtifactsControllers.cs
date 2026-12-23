@@ -393,7 +393,7 @@ namespace DiGi.Node.WebAPI.xUnit
             Directory.CreateDirectory(Path.Combine(directory_Uploads, "keep"));
             await ExecuteAsync(npgsqlConnection, $"UPDATE node.artifact_upload SET updated_at = now() - interval '25 hours' WHERE id = '{uploadIds[0]}'; DELETE FROM node.artifact_upload WHERE id = '{uploadIds[1]}'");
 
-            Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, nodeWebAPIHost.Services.GetRequiredService<DiGi.Node.Interfaces.INodeMailSender>(), nodeWebAPIHost.UserDirectory, nodeWebAPIHost.Services.GetRequiredService<TimeProvider>()));
+            Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, nodeWebAPIHost.Services.GetRequiredService<DiGi.Node.Interfaces.INodeMailSender>(), nodeWebAPIHost.UserDirectory, nodeWebAPIHost.Services.GetRequiredService<TimeProvider>(), nodeWebAPIHost.Services.GetRequiredService<NodeServerStepQueue>()));
 
             Assert.Equal(new[] { uploadIds[2].ToString("N"), "keep" }.Order(StringComparer.Ordinal), Directory.GetDirectories(directory_Uploads).Select(x => Path.GetFileName(x)).Order(StringComparer.Ordinal));
             await AssertDoneAsync(CommitAsync(nodeWebAPIHost, route, token, uploadIds[2]));

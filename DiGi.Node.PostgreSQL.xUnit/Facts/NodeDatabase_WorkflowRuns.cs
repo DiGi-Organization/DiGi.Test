@@ -306,6 +306,43 @@ namespace DiGi.Node.PostgreSQL.xUnit
         }
 
         /// <summary>
+        /// Verifies the boundaries of D87: a workflow of 50 jobs runs in an account that may have 20 and counts there as one, tells two things and nothing per job, and a changed number of running workflows counts for the next start.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task WorkflowRun_CountsAsOneJob()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            NodeUser nodeUser = new(1, "a@b.c");
+            await InsertWorkflowPackagesAsync(npgsqlConnection);
+            string sha256_Model = await InsertWorkflowArtifactAsync(npgsqlConnection, 1, "model", "A.Model");
+            Guid workflowId = (await StartTestWorkflowAsync(npgsqlConnection, nodeUser, TestWorkflow(maxFailed: 1), sha256_Model)).WorkflowId!.Value;
+            NodeWorkflowFiles nodeWorkflowFiles = TestWorkflowFiles();
+            await npgsqlConnection.AdvanceNodeWorkflowAsync(workflowId, nodeWorkflowFiles);
+            await FinishWorkflowJobsAsync(npgsqlConnection, workflowId, "variants", "models", "A.Model", 50);
+            string sha256_Collection = (await npgsqlConnection.AdvanceNodeWorkflowAsync(workflowId, nodeWorkflowFiles)).CollectionSha256!;
+            nodeWorkflowFiles.Elements[sha256_Collection] = TestWorkflowElements("element", 50);
+            Assert.Equal(50, (await npgsqlConnection.AdvanceNodeWorkflowAsync(workflowId, nodeWorkflowFiles)).JobCount);
+
+            Assert.Equal(1, (await npgsqlConnection.NodeSettingUsagesAsync(1))!.First(x => x.Key == "jobs.maxActive").Value);
+            Guid packageId = await InsertTestPackageAsync(npgsqlConnection);
+            for (int i = 0; i < 19; i++)
+            {
+                await InsertTestNodeJobAsync(npgsqlConnection, nodeUser, packageId);
+            }
+
+            Assert.Equal(NodeInsertOutcome.LimitReached, (await npgsqlConnection.InsertNodeJobAsync(TestNodeJob(nodeUser, packageId), NodeJobCreator.User, null, null)).Outcome);
+            await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET status = 10, finished_at = now() WHERE workflow_id IS NULL;");
+            Assert.Equal(NodeSettingChangeOutcome.Stored, (await npgsqlConnection.SetNodeSettingAsync("workflows.maxRunning", NodeSettingSource.Platform, null, 1, "fact")).Outcome);
+            Assert.Equal(NodeInsertOutcome.LimitReached, (await StartTestWorkflowAsync(npgsqlConnection, nodeUser, TestWorkflow(), sha256_Model)).Outcome);
+
+            await FinishWorkflowJobsAsync(npgsqlConnection, workflowId, "simulate", "result", "A.Result");
+            await npgsqlConnection.AdvanceNodeWorkflowAsync(workflowId, nodeWorkflowFiles);
+            await FinishWorkflowJobsAsync(npgsqlConnection, workflowId, "compare", "table", null);
+            Assert.Equal(NodeWorkflowStatus.Succeeded, (await npgsqlConnection.AdvanceNodeWorkflowAsync(workflowId, nodeWorkflowFiles)).Status);
+            Assert.Equal($"{(int)NodeEventType.WorkflowStarted} {(int)NodeEventType.WorkflowSucceeded}", await ScalarAsync(npgsqlConnection, $"SELECT string_agg(type::text, ' ' ORDER BY type) FROM {TableName.Event} WHERE workflow_id = '{workflowId}' OR job_id IN (SELECT id FROM {TableName.Job} WHERE workflow_id = '{workflowId}')"));
+        }
+
+        /// <summary>
         /// Verifies the reasons a step cannot expand for; none of them leaves a job of that step.
         /// </summary>
         [MediumSkippableFact]

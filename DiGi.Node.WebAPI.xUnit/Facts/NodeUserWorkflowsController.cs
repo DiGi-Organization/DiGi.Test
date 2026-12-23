@@ -54,6 +54,10 @@ namespace DiGi.Node.WebAPI.xUnit
             WriteWorkflowDefinition("foreign.json", eCDsa_Foreign, RouteWorkflow("foreign"));
             WriteWorkflowDefinition("purpose.json", eCDsa, RouteWorkflow("purpose"), SignaturePurpose.Release);
             WriteWorkflowDefinition("unknown.json", eCDsa, RouteWorkflow("unknown", "routes.other"));
+            WriteWorkflowDefinition("upload.json", eCDsa, RouteWorkflow("upload", ServerStep.Upload));
+            NodeWorkflow serverWorkflow(string name, string binding, NodeWorkflowMap? nodeWorkflowMap) => new(name, "1.0.0", RouteWorkflow().ParametersJson, [new NodeWorkflowStep("result", ServerStep.Result, "1.0.0", [new NodeWorkflowInput("results", binding)], null, nodeWorkflowMap, false)], null);
+            WriteWorkflowDefinition("result.json", eCDsa, serverWorkflow("result", "$params.models", null));
+            WriteWorkflowDefinition("resultmap.json", eCDsa, serverWorkflow("resultmap", "$item", new NodeWorkflowMap("$params.models", 1)));
             File.WriteAllText(Path.Combine(workflowsDirectory, "broken.json"), "{");
 
             NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(false, null, [new PackageKey("release", System.Convert.ToBase64String(eCDsa.ExportSubjectPublicKeyInfo()))]));
@@ -107,8 +111,7 @@ namespace DiGi.Node.WebAPI.xUnit
 
             using (HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/workflows/definitions", token))
             {
-                NodeWorkflow nodeWorkflow = Assert.Single((await ReadAsync<NodeWorkflowDefinitionsResult>(httpResponseMessage)).NodeWorkflows!);
-                Assert.Equal(("study", "1.0.0"), (nodeWorkflow.Name, nodeWorkflow.Version));
+                Assert.Equal([("result", "1.0.0"), ("study", "1.0.0")], (await ReadAsync<NodeWorkflowDefinitionsResult>(httpResponseMessage)).NodeWorkflows!.Select(x => (x.Name, x.Version)).Order());
             }
 
             // The second element is written with its type last and with spaces; the third is the first one again.
@@ -246,7 +249,7 @@ namespace DiGi.Node.WebAPI.xUnit
             }
 
             nodeWebAPIHost.ServiceState.StorageState = NodeStorageState.Undefined;
-            Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, nodeWebAPIHost.Services.GetRequiredService<DiGi.Node.Interfaces.INodeMailSender>(), nodeWebAPIHost.UserDirectory, TimeProvider.System, nodeWebAPIHost.Services.GetRequiredService<NodeArtifactDisk>(), CancellationToken.None));
+            Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, nodeWebAPIHost.Services.GetRequiredService<DiGi.Node.Interfaces.INodeMailSender>(), nodeWebAPIHost.UserDirectory, TimeProvider.System, nodeWebAPIHost.Services.GetRequiredService<NodeServerStepQueue>(), nodeWebAPIHost.Services.GetRequiredService<NodeArtifactDisk>(), CancellationToken.None));
 
             Assert.Equal(NodeStorageState.Available, nodeWebAPIHost.ServiceState.StorageState);
             Assert.Equal($"{sha256_Whole},3,0", await ScalarAsync(npgsqlConnection, "SELECT concat_ws(',', definition_hash, status, reason) FROM node.workflow WHERE status = 3"));
@@ -274,7 +277,7 @@ namespace DiGi.Node.WebAPI.xUnit
 
             await WaitForAsync(npgsqlConnection, "SELECT count(*) FROM node.job WHERE status = 1", "2");
 
-            async Task SweepAsync() => Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, nodeWebAPIHost.Services.GetRequiredService<DiGi.Node.Interfaces.INodeMailSender>(), nodeWebAPIHost.UserDirectory, TimeProvider.System));
+            async Task SweepAsync() => Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, nodeWebAPIHost.Services.GetRequiredService<DiGi.Node.Interfaces.INodeMailSender>(), nodeWebAPIHost.UserDirectory, TimeProvider.System, nodeWebAPIHost.Services.GetRequiredService<NodeServerStepQueue>()));
 
             await SweepAsync();
             Assert.Equal("1", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.workflow WHERE stuck_since IS NOT NULL"));

@@ -64,7 +64,8 @@ namespace DiGi.Node.WebAPI.xUnit
                     nodeWebAPIHost.HeartbeatSignal,
                     serviceProvider.GetRequiredService<INodeMailSender>(),
                     nodeWebAPIHost.UserDirectory,
-                    serviceProvider.GetRequiredService<TimeProvider>());
+                    serviceProvider.GetRequiredService<TimeProvider>(),
+                    serviceProvider.GetRequiredService<NodeServerStepQueue>());
             }
         }
 
@@ -124,7 +125,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 await WriteAlarmNodeConfigurationAsync("\"SolverVersion\": 2");
 
                 IServiceProvider serviceProvider = nodeWebAPIHost.Services;
-                Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, serviceProvider.GetRequiredService<INodeMailSender>(), nodeWebAPIHost.UserDirectory, serviceProvider.GetRequiredService<TimeProvider>()));
+                Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, serviceProvider.GetRequiredService<INodeMailSender>(), nodeWebAPIHost.UserDirectory, serviceProvider.GetRequiredService<TimeProvider>(), serviceProvider.GetRequiredService<NodeServerStepQueue>()));
                 Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.package WHERE id = '{packageId}' AND disabled_at IS NOT NULL"));
 
                 using HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId}/complete", sessionToken, new NodeJobCompleteRequest(claimId, "{\"done\": 1}", null, null));

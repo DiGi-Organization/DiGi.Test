@@ -20,6 +20,21 @@ namespace DiGi.Node.xUnit
         }
 
         /// <summary>
+        /// Verifies that a step the server itself runs takes everything and fits after a mapped step, but takes no map itself.
+        /// </summary>
+        [Fact]
+        public void NodeWorkflowErrors_ServerStep()
+        {
+            List<PackageManifest> packageManifests = [.. Manifests(), Manifest_Step("server.result", [new PackagePort("results", NodeArtifactKind.Undefined, PackagePortCount.Many, null, null)], [])];
+            NodeWorkflowStep step(string binding, NodeWorkflowMap? nodeWorkflowMap) => new("result", "server.result", "1.0.0", [new NodeWorkflowInput("results", binding)], null, nodeWorkflowMap, false);
+            NodeWorkflow workflow(NodeWorkflowStep nodeWorkflowStep) => new("a", "1.0.0", workflowParametersJson, [.. Workflow().Steps!, nodeWorkflowStep], null);
+
+            Assert.Equal([], workflow(step("simulate.result[*]", null)).NodeWorkflowErrors(packageManifests));
+            Assert.Equal("Step 'result': a server step runs once and takes no map.", Assert.Single(workflow(step("$item", new NodeWorkflowMap("variants.models", 1))).NodeWorkflowErrors(packageManifests)));
+            Assert.Equal((true, false, false), (DiGi.Node.Query.IsServerStepName("Server.x"), DiGi.Node.Query.IsServerStepName("serverx"), DiGi.Node.Query.IsServerStepName(null)));
+        }
+
+        /// <summary>
         /// Verifies that each broken rule is reported once, with the id of its step.
         /// </summary>
         /// <param name="change">What is broken.</param>
