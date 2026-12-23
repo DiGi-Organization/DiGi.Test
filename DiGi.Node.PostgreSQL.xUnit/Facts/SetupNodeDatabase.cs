@@ -8,7 +8,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Returns the path of the one-time setup script <c>DiGi.Maintenance/Scripts/SetupNodeDatabase.ps1</c> of this workspace.
+        /// Returns the path of the one-time setup script <c>DiGi.Node/Scripts/SetupNodeDatabase.ps1</c> of this workspace.
         /// <para>The script lives in a sibling repository, so it is reached from <c>DiGi.Test/files</c> the way the other facts reach a committed file outside their own project.</para>
         /// </summary>
         /// <returns>The path of the script.</returns>
@@ -20,13 +20,13 @@ namespace DiGi.Node.PostgreSQL.xUnit
             DirectoryInfo? directoryInfo_Workspace = Directory.GetParent(directory_Files!)?.Parent;
             Assert.NotNull(directoryInfo_Workspace);
 
-            string path = Path.Combine(directoryInfo_Workspace!.FullName, "DiGi.Maintenance", "Scripts", "SetupNodeDatabase.ps1");
+            string path = Path.Combine(directoryInfo_Workspace!.FullName, "DiGi.Node", "Scripts", "SetupNodeDatabase.ps1");
             Assert.True(File.Exists(path), $"The one-time setup script of DiGi-Organization/DiGi.Maintenance#23 was not found at '{path}'.");
             return path;
         }
 
         /// <summary>
-        /// Verifies that the setup script of DiGi-Organization/DiGi.Maintenance#23 exists where the issue puts it: a PowerShell script with comment-based help, a parameter block, the stop-on-error preference, an ASCII body without a byte-order mark, and the sentence that it is never run against production without the owner.
+        /// Verifies that the setup script of DiGi-Organization/DiGi.Maintenance#23 exists in the scripts folder of DiGi.Node: a PowerShell script with comment-based help, a parameter block, the stop-on-error preference, an ASCII body without a byte-order mark, and the sentence that it is never run against production without the owner.
         /// </summary>
         [Fact]
         public void SetupNodeDatabase_ScriptExists()

@@ -24,7 +24,7 @@ namespace DiGi.Node.UI.xUnit
             get
             {
                 string result = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "DiGi.Node.UI", "publish"));
-                Assert.True(File.Exists(Path.Combine(result, FileName.Worker)), "The published worker is missing. Run DiGi.Maintenance/Scripts/PublishNode.ps1 first.");
+                Assert.True(File.Exists(Path.Combine(result, FileName.Worker)), "The published worker is missing. Run DiGi.Node/Scripts/PublishNode.ps1 first.");
                 return result;
             }
         }
