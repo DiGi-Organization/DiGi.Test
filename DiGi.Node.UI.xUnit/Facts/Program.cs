@@ -23,5 +23,15 @@ namespace DiGi.Node.UI.xUnit
             Assert.DoesNotContain(Query.ReleasePackageKeys(), x => x.KeyId!.StartsWith("trial-", System.StringComparison.Ordinal));
             Assert.All(Query.ReleasePackageKeys(), x => Assert.NotNull(DiGi.Node.Convert.ToSystem_ECParameters(x)));
         }
+
+        /// <summary>
+        /// Verifies that a normal build trusts two different release keys, the current and the next one: with one alone a lost drive would end all updates.
+        /// </summary>
+        [Fact]
+        public void ReleasePackageKeys_CurrentAndNext()
+        {
+            Assert.Equal(2, Query.ReleasePackageKeys().Select(x => x.KeyId).Distinct().Count());
+            Assert.Equal(2, Query.ReleasePackageKeys().Select(x => x.PublicKey).Distinct().Count());
+        }
     }
 }
