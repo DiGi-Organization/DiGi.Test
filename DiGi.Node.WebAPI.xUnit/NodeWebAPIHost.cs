@@ -22,7 +22,7 @@ namespace DiGi.Node.WebAPI.xUnit
     {
         private readonly WebApplication webApplication;
 
-        private NodeWebAPIHost(WebApplication webApplication, HttpClient httpClient, TestUserDirectory testUserDirectory, NodePostgreSQLConverter nodePostgreSQLConverter, SecurityKeyManager securityKeyManager, DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal nodeHeartbeatSignal, TestAccessTokenValidator testAccessTokenValidator, bool hasDatabase)
+        private NodeWebAPIHost(WebApplication webApplication, HttpClient httpClient, TestUserDirectory testUserDirectory, NodePostgreSQLConverter nodePostgreSQLConverter, SecurityKeyManager securityKeyManager, DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal nodeHeartbeatSignal, TestAccessTokenValidator testAccessTokenValidator, TestSessionsValidFromProvider testSessionsValidFromProvider, bool hasDatabase)
         {
             this.webApplication = webApplication;
             HttpClient = httpClient;
@@ -31,6 +31,7 @@ namespace DiGi.Node.WebAPI.xUnit
             SecurityKeyManager = securityKeyManager;
             HeartbeatSignal = nodeHeartbeatSignal;
             AccessTokenValidator = testAccessTokenValidator;
+            SessionsValidFromProvider = testSessionsValidFromProvider;
             HasDatabase = hasDatabase;
         }
 
@@ -63,6 +64,11 @@ namespace DiGi.Node.WebAPI.xUnit
         /// Gets the validator the facts issue their personal access tokens with.
         /// </summary>
         public TestAccessTokenValidator AccessTokenValidator { get; }
+
+        /// <summary>
+        /// Gets the source of the time from which the sessions of an account are valid, the values the session store of the host reads.
+        /// </summary>
+        public TestSessionsValidFromProvider SessionsValidFromProvider { get; }
 
         /// <summary>
         /// Gets the settings for everybody that the host keeps in memory, the same instance the controllers renew after a change.
@@ -135,6 +141,7 @@ namespace DiGi.Node.WebAPI.xUnit
             securityKeyManager.Add(new SecurityKey());
 
             TestAccessTokenValidator testAccessTokenValidator = new();
+            TestSessionsValidFromProvider testSessionsValidFromProvider = new();
 
             // Registrations after InitializeAsync win over its fail-closed ones, as another extension's would.
             webApplicationBuilder.Services.AddSingleton(nodePostgreSQLConverter);
@@ -142,6 +149,7 @@ namespace DiGi.Node.WebAPI.xUnit
             webApplicationBuilder.Services.AddSingleton<DiGi.Node.Interfaces.IUserDirectory>(testUserDirectory);
             webApplicationBuilder.Services.AddSingleton(securityKeyManager);
             webApplicationBuilder.Services.AddSingleton(new TokenRevocationStore());
+            webApplicationBuilder.Services.AddSingleton(new SessionValidityStore(testSessionsValidFromProvider));
             webApplicationBuilder.Services.AddSingleton<DiGi.WebAPI.Interfaces.IAccessTokenValidator>(testAccessTokenValidator);
             if (nodeAdminConfiguration is not null)
             {
@@ -180,7 +188,7 @@ namespace DiGi.Node.WebAPI.xUnit
 
             HttpClient httpClient = webApplication.GetTestClient();
             DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal nodeHeartbeatSignal = webApplication.Services.GetRequiredService<DiGi.Node.WebAPI.Classes.NodeHeartbeatSignal>();
-            return new NodeWebAPIHost(webApplication, httpClient, testUserDirectory, nodePostgreSQLConverter, securityKeyManager, nodeHeartbeatSignal, testAccessTokenValidator, hasDatabase);
+            return new NodeWebAPIHost(webApplication, httpClient, testUserDirectory, nodePostgreSQLConverter, securityKeyManager, nodeHeartbeatSignal, testAccessTokenValidator, testSessionsValidFromProvider, hasDatabase);
 
             static (NodePostgreSQLConverter, bool) CreateConverter()
             {

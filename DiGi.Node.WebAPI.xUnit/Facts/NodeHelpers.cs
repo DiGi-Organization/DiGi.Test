@@ -1,5 +1,6 @@
 using System;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace DiGi.Node.WebAPI.xUnit
 {
@@ -9,7 +10,7 @@ namespace DiGi.Node.WebAPI.xUnit
         /// Tests the small helpers of the pairing and session routes: the typed user code is looked up without its hyphen and case, the shown one has two groups of four, the stored hashes are SHA-256 hexadecimal of the text as it travels, the country of a request only accepts what Cloudflare attaches, outside text with control characters is told from clean text, and a key older than 30 days calls for its rotation.
         /// </summary>
         [Fact]
-        public void NodeHelpers()
+        public async Task NodeHelpers()
         {
             // A typed code is normalized to the characters of the alphabet, uppercased.
             Assert.Equal("K7Q4MZ23", Query.UserCodeKey("K7Q-4MZ-23"));
@@ -62,29 +63,30 @@ namespace DiGi.Node.WebAPI.xUnit
 
             // The user session check denies without a manager or a revocation store - a host without the user
             // extension has neither - and a machine's token is never a user session.
-            Assert.Null(Query.UserEmail(null, null, "Bearer abc"));
+            Assert.Null((await Query.SessionUserEmailAsync(null, null, null, "Bearer abc")).Email);
             DiGi.WebAPI.Classes.SecurityKeyManager securityKeyManager = new();
             securityKeyManager.Add(new DiGi.WebAPI.Classes.SecurityKey());
             DiGi.WebAPI.Classes.TokenRevocationStore tokenRevocationStore = new();
-            Assert.Null(Query.UserEmail(securityKeyManager, tokenRevocationStore, null));
-            Assert.Null(Query.UserEmail(securityKeyManager, tokenRevocationStore, "Bearer not-a-jwt"));
-            Assert.Null(Query.UserEmail(securityKeyManager, tokenRevocationStore, "Bearer digi_node_abc"));
-            Assert.Null(Query.UserEmail(securityKeyManager, tokenRevocationStore, "digi_node_abc"));
+            DiGi.WebAPI.Classes.SessionValidityStore sessionValidityStore = new(new TestSessionsValidFromProvider());
+            Assert.Null((await Query.SessionUserEmailAsync(securityKeyManager, tokenRevocationStore, sessionValidityStore, null)).Email);
+            Assert.Null((await Query.SessionUserEmailAsync(securityKeyManager, tokenRevocationStore, sessionValidityStore, "Bearer not-a-jwt")).Email);
+            Assert.Null((await Query.SessionUserEmailAsync(securityKeyManager, tokenRevocationStore, sessionValidityStore, "Bearer digi_node_abc")).Email);
+            Assert.Null((await Query.SessionUserEmailAsync(securityKeyManager, tokenRevocationStore, sessionValidityStore, "digi_node_abc")).Email);
 
             // A session its own manager signed resolves to its account.
             string token = TokenString(securityKeyManager, "xunit.node@example.com")!;
-            Assert.Equal("xunit.node@example.com", Query.UserEmail(securityKeyManager, tokenRevocationStore, "Bearer " + token));
+            Assert.Equal("xunit.node@example.com", (await Query.SessionUserEmailAsync(securityKeyManager, tokenRevocationStore, sessionValidityStore, "Bearer " + token)).Email);
 
             // A token a key of another manager signed is refused: the signature is checked against the keys of
             // this manager.
             DiGi.WebAPI.Classes.SecurityKeyManager securityKeyManager_Other = new();
             securityKeyManager_Other.Add(new DiGi.WebAPI.Classes.SecurityKey());
-            Assert.Null(Query.UserEmail(securityKeyManager, tokenRevocationStore, "Bearer " + TokenString(securityKeyManager_Other, "xunit.node@example.com")));
+            Assert.Null((await Query.SessionUserEmailAsync(securityKeyManager, tokenRevocationStore, sessionValidityStore, "Bearer " + TokenString(securityKeyManager_Other, "xunit.node@example.com"))).Email);
 
             // A revoked session is refused from then on.
             string token_Revoked = TokenString(securityKeyManager, "xunit.node@example.com")!;
             tokenRevocationStore.Revoke(Jti(token_Revoked), DateTimeOffset.UtcNow.AddHours(1));
-            Assert.Null(Query.UserEmail(securityKeyManager, tokenRevocationStore, "Bearer " + token_Revoked));
+            Assert.Null((await Query.SessionUserEmailAsync(securityKeyManager, tokenRevocationStore, sessionValidityStore, "Bearer " + token_Revoked)).Email);
 
             static DiGi.Node.Classes.Node Node(DateTimeOffset keyCreatedAt)
             {
