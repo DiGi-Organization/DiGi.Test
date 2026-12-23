@@ -5,14 +5,13 @@ using DiGi.GIS.PostgreSQL.UI.Windows;
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Windows.Controls;
 
 namespace DiGi.GIS.PostgreSQL.UI.xUnit
 {
     public partial class Facts
     {
         /// <summary>
-        /// Verifies what the window of <c>Set a new password</c> offers: the accounts it was given, each as a choice carrying its address, and the access-token option <b>ticked by default</b> - setting a password ends the account's tokens unless the operator unticks it (21 §5 point 6) - and it can be unticked. The password rules are not repeated here: they live in the one function the task applies.
+        /// Verifies what the window of <c>Set a new password</c> offers: the accounts it was given, each as a choice carrying its address with <b>none preselected</b>, and the access-token option <b>ticked by default</b> - setting a password ends the account's tokens unless the operator unticks it (21 §5 point 6) - and it can be unticked. The password rules are not repeated here: they live in the one function the task applies.
         /// </summary>
         [Fact]
         public void PostgreSQLUserSetPasswordWindow_EndAccessTokens()
@@ -21,8 +20,10 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
             {
                 PostgreSQLUserSetPasswordOptionsWindow postgreSQLUserSetPasswordOptionsWindow = new(["a@example.com", "b@example.com"]);
 
-                Assert.Equal(2, postgreSQLUserSetPasswordOptionsWindow.ComboBox_Account.Items.Count);
-                Assert.Equal("a@example.com", postgreSQLUserSetPasswordOptionsWindow.ComboBox_Account.SelectedItem is ComboBoxItem comboBoxItem ? comboBoxItem.Tag as string : null);
+                Assert.Equal(["a@example.com", "b@example.com"], postgreSQLUserSetPasswordOptionsWindow.ComboBox_Account.Items.Cast<System.Windows.Controls.ComboBoxItem>().Select(x => x.Tag as string));
+                // Nothing is chosen on opening, so the operator has to name the account.
+                Assert.Equal(-1, postgreSQLUserSetPasswordOptionsWindow.ComboBox_Account.SelectedIndex);
+                Assert.Null(postgreSQLUserSetPasswordOptionsWindow.ComboBox_Account.SelectedItem);
 
                 // Ticked on opening, and the operator can untick it.
                 Assert.True(postgreSQLUserSetPasswordOptionsWindow.CheckBox_EndAccessTokens.IsChecked == true);
