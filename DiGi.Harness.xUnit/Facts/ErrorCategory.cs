@@ -7,7 +7,7 @@ namespace DiGi.Harness.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests that <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, Action{Usage}?, CancellationToken)"/> tells a refused key and a used-up limit apart from other failures, for the statuses and error shapes of the services, errors inside a stream included, and that an error sent as a plain string or wrapped in an array is read instead of throwing.
+        /// Tests that <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, Action{Usage}?, CancellationToken)"/> tells a refused key, a used-up limit and a request to wait apart from other failures, for the statuses and error shapes of the services, errors inside a stream included, and that an error sent as a plain string or wrapped in an array is read instead of throwing.
         /// </summary>
         [Fact]
         public async Task CompleteAsync_ErrorCategory()
@@ -23,6 +23,9 @@ namespace DiGi.Harness.xUnit
                 (400, """{"error":{"type":"invalid_request_error","message":"messages: too short"}}""", ErrorCategory.UpstreamFault, "messages: too short"),
                 (402, """{"error":{"message":"Insufficient Balance"}}""", ErrorCategory.LimitReached, "Insufficient Balance"),
                 (429, """{"error":{"code":"insufficient_quota","message":"You exceeded your current quota"}}""", ErrorCategory.LimitReached, "current quota"),
+                (429, """{"error":{"code":"rate_limit_exceeded","message":"Rate limit reached"}}""", ErrorCategory.TooManyRequests, "Rate limit reached"),
+                (429, """{"error":{"message":"Slow down"}}""", ErrorCategory.TooManyRequests, "Slow down"),
+                (200, "data: {\"type\":\"error\",\"error\":{\"type\":\"rate_limit_error\",\"message\":\"Wait\"}}\n\n", ErrorCategory.TooManyRequests, "Wait"),
                 (500, """{"error":{"message":"rate_limit_error"}}""", ErrorCategory.UpstreamFault, "rate_limit_error"),
                 (404, """{"error":"model not loaded"}""", ErrorCategory.UpstreamFault, "model not loaded"),
                 (404, """{"type":"error","error":{"type":"not_found_error","message":"model: claude-gone"}}""", ErrorCategory.ModelNotFound, "claude-gone"),

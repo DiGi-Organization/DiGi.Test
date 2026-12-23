@@ -68,7 +68,7 @@ namespace DiGi.Harness.xUnit
             modelTestResult = await TestAsync(stubHttpMessageHandler, providerConfiguration, "You are a helpful assistant.", toolDefinition);
 
             Assert.Equal(ModelTestOutcome.Undefined, modelTestResult.ModelTestOutcome);
-            Assert.Equal(ErrorCategory.LimitReached, modelTestResult.ErrorCategory);
+            Assert.Equal(ErrorCategory.TooManyRequests, modelTestResult.ErrorCategory);
             Assert.Single(stubHttpMessageHandler.Requests);
 
             stubHttpMessageHandler = new();

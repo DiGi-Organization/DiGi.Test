@@ -168,7 +168,7 @@ namespace DiGi.Harness.WebAPI.xUnit
 
         /// <summary>
         /// Queues a failure answer of a model provider with the status it failed with, which is what the harness
-        /// turns into an error category: 401 for <c>KeyRefused</c>, 429 for <c>LimitReached</c>, 500 and above for
+        /// turns into an error category: 401 for <c>KeyRefused</c>, 402 for <c>LimitReached</c>, 429 for <c>TooManyRequests</c>, 500 and above for
         /// <c>UpstreamFault</c> (<c>Query.ErrorCategory</c>).
         /// </summary>
         /// <param name="httpStatusCode">The status the provider answers with.</param>

@@ -73,6 +73,12 @@ namespace DiGi.Harness.WebAPI.xUnit
         /// <summary>The service of the one connection.</summary>
         public string ModelService { get; set; } = "service";
 
+        /// <summary>The machine of the one connection when it is a model on a computer; null for a cloud service.</summary>
+        public Guid? ModelNodeId { get; set; }
+
+        /// <summary>The model name of the one connection.</summary>
+        public string ModelName { get; set; } = "model-x";
+
         /// <summary>Whether the one connection is the account's default.</summary>
         public bool ModelIsDefault { get; set; }
 
@@ -252,7 +258,7 @@ namespace DiGi.Harness.WebAPI.xUnit
                     JsonArray jsonArray = [];
                     if (fixture.ModelListed)
                     {
-                        jsonArray.Add(new JsonObject { ["Id"] = fixture.Id.ToString("D"), ["Kind"] = 1, ["Name"] = "Mine", ["Provider"] = fixture.ModelService, ["Model"] = "model-x", ["IsDefault"] = fixture.ModelIsDefault, ["TestResult"] = fixture.ModelTestResult });
+                        jsonArray.Add(new JsonObject { ["Id"] = fixture.Id.ToString("D"), ["Kind"] = fixture.ModelNodeId is null ? 1 : 2, ["NodeId"] = fixture.ModelNodeId?.ToString("D"), ["Name"] = "Mine", ["Provider"] = fixture.ModelNodeId is null ? fixture.ModelService : null, ["Model"] = fixture.ModelName, ["IsDefault"] = fixture.ModelIsDefault, ["TestResult"] = fixture.ModelTestResult });
                     }
 
                     return jsonArray.ToJsonString();

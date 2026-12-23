@@ -83,7 +83,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests the error mapping of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, Func{Usage, CancellationToken, Task{string?}}?, CancellationToken)"/>: a 429 with Retry-After: 20 emits an ErrorEvent with ErrorCategory.LimitReached and RetryAfterSeconds 20, a 404 model_not_found emits ErrorCategory.ModelNotFound.
+        /// Tests the error mapping of <see cref="Modify.RunTurnAsync(Classes.Conversation?, HttpClient?, ProviderConfiguration?, IEnumerable{ITool}?, RunOptions?, Func{HarnessEvent, CancellationToken, Task}?, Func{Usage, CancellationToken, Task{string?}}?, CancellationToken)"/>: a 429 with Retry-After: 20 emits an ErrorEvent with ErrorCategory.TooManyRequests and RetryAfterSeconds 20, a 404 model_not_found emits ErrorCategory.ModelNotFound.
         /// </summary>
         [Fact]
         public async Task RunTurnAsync_UsageLimit_RetryAfter()
@@ -104,7 +104,7 @@ namespace DiGi.Harness.xUnit
 
             ErrorEvent? errorEvent = harnessEvents.OfType<ErrorEvent>().FirstOrDefault();
             Assert.NotNull(errorEvent);
-            Assert.Equal(ErrorCategory.LimitReached, errorEvent.ErrorCategory);
+            Assert.Equal(ErrorCategory.TooManyRequests, errorEvent.ErrorCategory);
             Assert.Equal(20, errorEvent.RetryAfterSeconds);
 
             StubHttpMessageHandler stubHttpMessageHandler_NotFound = new();

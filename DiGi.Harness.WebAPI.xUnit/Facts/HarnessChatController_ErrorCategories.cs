@@ -9,7 +9,7 @@ namespace DiGi.Harness.WebAPI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests that the categories of the harness reach the client unchanged, for each kind a provider answers with: a 401 arrives as an <c>ErrorEvent</c> of <c>KeyRefused</c>, a 429 as <c>LimitReached</c>, a 500 as <c>UpstreamFault</c>, and the <c>TurnCompletedEvent</c> that ends the turn carries the same category in the <c>TurnResult</c> the client reads. The turn still ends with the completed event, after the error.
+        /// Tests that the categories of the harness reach the client unchanged, for each kind a provider answers with: a 401 arrives as an <c>ErrorEvent</c> of <c>KeyRefused</c>, a 402 as <c>LimitReached</c>, a 429 as <c>TooManyRequests</c>, a 500 as <c>UpstreamFault</c>, and the <c>TurnCompletedEvent</c> that ends the turn carries the same category in the <c>TurnResult</c> the client reads. The turn still ends with the completed event, after the error.
         /// <para>This is what the client in DiGi-Organization/DiGi.GIS.WebAPI.UI#106 words its messages from: if the stream hid or renamed a kind, every message would have to guess which failure it is looking at.</para>
         /// </summary>
         [Fact]
@@ -18,7 +18,8 @@ namespace DiGi.Harness.WebAPI.xUnit
             foreach ((HttpStatusCode httpStatusCode, ErrorCategory errorCategory) in new (HttpStatusCode, ErrorCategory)[]
             {
                 (HttpStatusCode.Unauthorized, ErrorCategory.KeyRefused),
-                (HttpStatusCode.TooManyRequests, ErrorCategory.LimitReached),
+                (HttpStatusCode.PaymentRequired, ErrorCategory.LimitReached),
+                (HttpStatusCode.TooManyRequests, ErrorCategory.TooManyRequests),
                 (HttpStatusCode.InternalServerError, ErrorCategory.UpstreamFault),
             })
             {
