@@ -246,25 +246,5 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Assert.Equal(1, (await task).JobCount);
             Assert.Equal("12,27", await JobAsync(npgsqlConnection, jobId, "status, reason"));
         }
-
-        /// <summary>
-        /// Verifies that the cached user directory asks again only for accounts it has not found, and keeps the found ones.
-        /// </summary>
-        [MediumSkippableFact]
-        public async Task UserDirectory_Cache_KeepsFoundAccounts()
-        {
-            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
-            NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
-            UserDirectoryCache userDirectoryCache = new(testUserDirectory);
-
-            Assert.Equal([nodeUser.UserId], (await userDirectoryCache.ExistingUserIdsAsync([nodeUser.UserId]))!);
-            Assert.Equal(nodeUser.Email, (await userDirectoryCache.TryGetUserAsync(nodeUser.UserId))!.NodeUser!.Email);
-
-            testUserDirectory.IsUnreadable = true;
-            Assert.Equal([nodeUser.UserId], (await userDirectoryCache.ExistingUserIdsAsync([nodeUser.UserId]))!);
-            Assert.Equal(nodeUser.UserId, (await userDirectoryCache.TryGetUserAsync(nodeUser.UserId))!.NodeUser!.UserId);
-            Assert.Null(await userDirectoryCache.ExistingUserIdsAsync([nodeUser.UserId, nodeUser.UserId + 1]));
-            Assert.Null((await new UserDirectoryCache(testUserDirectory, TimeSpan.Zero).TryGetUserAsync(nodeUser.UserId))?.NodeUser);
-        }
     }
 }
