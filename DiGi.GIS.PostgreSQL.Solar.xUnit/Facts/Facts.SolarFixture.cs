@@ -94,6 +94,21 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
         }
 
         /// <summary>
+        /// Builds a building that cannot be solved: one wall in no space, so it has no closed external envelope.
+        /// </summary>
+        /// <param name="reference">The <c>building_2d</c> reference the model is stamped with.</param>
+        /// <param name="x">The west edge, in metres east of <see cref="SolarFixture_Origin"/>.</param>
+        /// <returns>The building model.</returns>
+        private static BuildingModel SolarFixture_Open(string reference, double x)
+        {
+            BuildingModel buildingModel = new();
+            Assert.True(buildingModel.Update(SolarFixture_Box(reference, x, 0, 10, 10, 10).GetComponents<IWall>()![0]));
+            Assert.True(buildingModel.SetValue(GIS.Analytical.Enums.BuildingModelParameter.Reference, reference, new Core.Parameter.Classes.SetValueSettings(true, false)));
+
+            return buildingModel;
+        }
+
+        /// <summary>
         /// Gets a building model with its planar bounding box, as the batch solve hands a neighbour to the solve.
         /// </summary>
         /// <param name="buildingModel">The building model.</param>
