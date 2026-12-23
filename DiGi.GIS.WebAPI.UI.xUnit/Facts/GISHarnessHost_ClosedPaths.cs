@@ -17,7 +17,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests that <c>call_endpoint</c>, as <see cref="Classes.GISHarnessHost"/> builds it, refuses the machines, the user's own models and the assistant's settings, reading included: the document lists each path, yet a GET on it, on a spelling of it that starts under <c>/gis/</c>, and on its address on the host is an error and sends nothing. A path under <c>/gis/</c> is still called.
+        /// Tests that <c>call_endpoint</c>, as <see cref="Classes.GISHarnessHost"/> builds it, refuses the machines, the user's own models and the assistant's settings, reading and writing included: the document lists each path for GET and for POST, yet a GET or a POST on it, on a spelling of it that starts under <c>/gis/</c>, without its leading slash, with backslashes, with <c>%6E</c> for an <c>n</c>, with a query, with a fragment or with <c>/./</c> segments, and on its address on the host, is an error and sends nothing. A path under <c>/gis/</c> is still called.
         /// </summary>
         [Fact]
         public async Task GISHarnessHost_ClosedPaths()
@@ -27,7 +27,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
             JsonObject jsonObject_Paths = new() { ["/gis/open"] = new JsonObject { ["get"] = new JsonObject() } };
             foreach (string path in paths)
             {
-                jsonObject_Paths[path] = new JsonObject { ["get"] = new JsonObject() };
+                jsonObject_Paths[path] = new JsonObject { ["get"] = new JsonObject(), ["post"] = new JsonObject() };
             }
 
             string swagger = new JsonObject { ["openapi"] = "3.0.4", ["paths"] = jsonObject_Paths }.ToJsonString();
@@ -40,22 +40,25 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
             IReadOnlyList<ITool> tools = await gISHarnessHost.ToolsAsync(new DefaultHttpContext(), new HarnessUser("anna@example.test", null, "user-token"));
             ITool tool = tools.Single(x => x.ToolDefinition.Name == Harness.Constants.ToolName.CallEndpoint);
 
-            Assert.False((await InvokeAsync("/gis/open")).IsError);
+            Assert.False((await InvokeAsync("GET", "/gis/open")).IsError);
 
             int count = scriptedWebApi.Requests.Count;
             foreach (string path in paths)
             {
-                foreach (string path_Spelled in new[] { path, path.ToUpperInvariant(), $"/gis/..{path}", $"/gis/%2e%2e{path}", $"/{path}", $"{Constants.Default.GISWebAPIUri}{path}" })
+                foreach (string method in new[] { "GET", "POST" })
                 {
-                    Assert.True((await InvokeAsync(path_Spelled)).IsError, path_Spelled);
+                    foreach (string path_Spelled in new[] { path, path.TrimStart('/'), path.Replace('/', '\\'), path.Replace("n", "%6E", StringComparison.OrdinalIgnoreCase), $"{path}?closed=1", $"{path}#closed", path.Replace("/", "/./"), path.ToUpperInvariant(), $"/gis/..{path}", $"/gis/%2e%2e{path}", $"/{path}", $"{Constants.Default.GISWebAPIUri}{path}" })
+                    {
+                        Assert.True((await InvokeAsync(method, path_Spelled)).IsError, $"{method} {path_Spelled}");
+                    }
                 }
             }
 
             Assert.Equal(count, scriptedWebApi.Requests.Count);
 
-            Task<ToolResultContent> InvokeAsync(string path)
+            Task<ToolResultContent> InvokeAsync(string method, string path)
             {
-                return tool.InvokeAsync(new ToolUseContent("1", "call_endpoint", new JsonObject { ["method"] = "GET", ["path"] = path }.ToJsonString()));
+                return tool.InvokeAsync(new ToolUseContent("1", "call_endpoint", new JsonObject { ["method"] = method, ["path"] = path }.ToJsonString()));
             }
         }
 

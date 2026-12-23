@@ -20,9 +20,13 @@
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
 		<PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.5.1" />
+		<!-- Microsoft.Playwright drives a real Microsoft Edge in the HarnessChatScriptBrowser facts; test project only. -->
+		<PackageReference Include="Microsoft.Playwright" Version="1.66.1" />
 		<!-- Serilog.Sinks.File is a NuGet dependency of DiGi.Serilog (referenced via HintPath by DiGi.Harness and DiGi.Harness.WebAPI), so it is re-declared here. -->
 		<PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />
 		<PackageReference Include="xunit" Version="2.9.3" />
+		<!-- Lets the browser facts skip visibly (MediumSkippableFact) rather than fail when Microsoft Edge is missing. -->
+		<PackageReference Include="Xunit.SkippableFact" Version="1.5.61" />
 		<PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

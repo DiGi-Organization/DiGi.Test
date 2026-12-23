@@ -44,7 +44,7 @@ namespace DiGi.Harness.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Tests that an unusable model that is not the default is never chosen: with own models only there is no default, and a session with no model named is refused with 403.
+        /// Tests that an unusable model that is not the default is never called: with own models only there is no default, and a session with no model named is refused with 409 and that model's unusable message, never with 403 and "You have no model yet".
         /// </summary>
         [Fact]
         public async Task OwnModelChat_Unusable_NotChosen()
@@ -55,7 +55,12 @@ namespace DiGi.Harness.WebAPI.xUnit
             Assert.Null(jsonObject["DefaultProviderName"]);
             Assert.Single(jsonObject["Providers"]!.AsArray());
 
-            Assert.Equal(403, OwnModelChat_Status(await ownModelFixture.Controller("{}").CreateSessionAsync(new JsonObject())));
+            IActionResult actionResult = await ownModelFixture.Controller("{}").CreateSessionAsync(new JsonObject());
+            Assert.Equal(409, OwnModelChat_Status(actionResult));
+            string content = Assert.IsType<ContentResult>(actionResult).Content!;
+            Assert.Contains("ServiceRemoved", content);
+            Assert.Contains("This service is no longer offered.", content);
+            Assert.DoesNotContain(ownModelFixture.Requests, x => x.Url.StartsWith("https://api.", StringComparison.Ordinal));
         }
 
         /// <summary>

@@ -85,6 +85,26 @@ namespace DiGi.Harness.WebAPI.xUnit
         }
 
         /// <summary>
+        /// Tests the display name of an own connection: the name the user gave it is cut at 60 characters whatever its length - a name of 60 is shown as it is, one of 61 or 80 as its first 60 - and the service follows in parentheses.
+        /// </summary>
+        [Fact]
+        public async Task OwnModelChat_DisplayName()
+        {
+            foreach (int length in new[] { 60, 61, 80 })
+            {
+                using OwnModelFixture ownModelFixture = new() { ConnectionName = new string('n', length) };
+                string ownProviderName = "own:" + ownModelFixture.Id.ToString("D");
+
+                IActionResult actionResult = await ownModelFixture.Controller("{}").ConfigurationAsync();
+                Assert.Equal(200, OwnModelChat_Status(actionResult));
+                JsonObject jsonObject = JsonNode.Parse(Assert.IsType<ContentResult>(actionResult).Content!)!.AsObject();
+                JsonArray jsonArray = jsonObject["Providers"]!.AsArray();
+                JsonObject jsonObject_Own = Assert.IsType<JsonObject>(jsonArray.Single(x => x?["Name"]?.GetValue<string>() == ownProviderName));
+                Assert.Equal(new string('n', 60) + " (Service)", jsonObject_Own["DisplayName"]?.GetValue<string>());
+            }
+        }
+
+        /// <summary>
         /// Tests the session route: access 2 asking for digi is refused with 403 and NoDiGiModels, an unknown own model is refused with 410, the own model gives 200 with its provider name, access 1 is refused with 403 and NoAccess and a null access gives 503.
         /// </summary>
         [Fact]
@@ -193,7 +213,7 @@ namespace DiGi.Harness.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Tests the daily limit of an own model: with Usage_Own at the limit the message gives 429 with DailyLimit, the text contains 200 messages and a positive Retry-After, no model request is made and the usage stays unchanged, and with the limit raised to 201 one enqueued answer gives 200, while a race of five with Usage_Own at 199 gives 429.
+        /// Tests the daily limit of an own model: with Usage_Own at the limit the message gives 429 with DailyLimit and the whole sentence You have used today's 200 messages with your own models. It continues tomorrow at 00:00 UTC. (not merely its 200 messages part), a positive Retry-After, no model request is made and the usage stays unchanged, and with the limit raised to 201 one enqueued answer gives 200, while a race of five with Usage_Own at 199 gives 429.
         /// </summary>
         [Fact]
         public async Task OwnModelChat_Message_DailyLimit()
@@ -207,6 +227,8 @@ namespace DiGi.Harness.WebAPI.xUnit
             Assert.Equal(429, status);
             Assert.Contains("DailyLimit", text);
             Assert.Contains("200 messages", text);
+            JsonObject jsonObject_Refusal = Assert.IsType<JsonObject>(JsonNode.Parse(text));
+            Assert.Equal("You have used today's 200 messages with your own models. It continues tomorrow at 00:00 UTC.", jsonObject_Refusal["Message"]?.GetValue<string>());
             Assert.False(string.IsNullOrWhiteSpace(retryAfter));
             Assert.True(int.TryParse(retryAfter, out int retryAfterSeconds));
             Assert.True(retryAfterSeconds > 0);
