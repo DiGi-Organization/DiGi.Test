@@ -20,7 +20,7 @@ namespace DiGi.Harness.WebAPI.xUnit
 
             string block = Regex.Match(script, @"const ERROR_CATEGORY = \{([^}]*)\}").Groups[1].Value;
             MatchCollection matches = Regex.Matches(block, @"(\w+): (\d+),");
-            Assert.Equal(9, matches.Count);
+            Assert.Equal(10, matches.Count);
             foreach (Match match in matches)
             {
                 string name = match.Groups[1].Value;

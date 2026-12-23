@@ -76,6 +76,9 @@ namespace DiGi.Harness.WebAPI.xUnit
         /// <summary>The machine of the one connection when it is a model on a computer; null for a cloud service.</summary>
         public Guid? ModelNodeId { get; set; }
 
+        /// <summary>Whether the user service fails to list the connections.</summary>
+        public bool ModelsFail { get; set; }
+
         /// <summary>The model name of the one connection.</summary>
         public string ModelName { get; set; } = "model-x";
 
@@ -244,7 +247,7 @@ namespace DiGi.Harness.WebAPI.xUnit
                 return url switch
                 {
                     "https://user.test/user/session" => Response(HttpStatusCode.OK, new JsonObject { ["email"] = Account, ["authTime"] = fixture.AuthTime.ToString("O") }.ToJsonString()),
-                    "https://user.test/user/models" => Response(HttpStatusCode.OK, Models()),
+                    "https://user.test/user/models" => fixture.ModelsFail ? Response(HttpStatusCode.ServiceUnavailable, "{}") : Response(HttpStatusCode.OK, Models()),
                     "https://user.test/user/assistantaccess" => fixture.AssistantAccess is int assistantAccess ? Response(HttpStatusCode.OK, new JsonObject { ["AssistantAccess"] = assistantAccess }.ToJsonString()) : Response(HttpStatusCode.InternalServerError, "{}"),
                     "https://user.test/user/assistant/settings" => Response(HttpStatusCode.OK, Settings()),
                     "https://user.test/user/assistant/usage" => Count(fixture.Requests[^1].Body!),

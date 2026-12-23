@@ -59,6 +59,21 @@ namespace DiGi.Harness.WebAPI.xUnit
         }
 
         /// <summary>
+        /// Tests that a list of connections that cannot be read is said with 503 and never answered as an empty one: neither the configuration nor a session with no model named falls back to DiGi's model.
+        /// </summary>
+        [Fact]
+        public async Task OwnModelChat_ModelsUnreadable()
+        {
+            using OwnModelFixture ownModelFixture = new() { ModelIsDefault = true, ModelsFail = true };
+
+            IActionResult actionResult = await ownModelFixture.Controller("{}").ConfigurationAsync();
+            Assert.Equal(503, OwnModelChat_Status(actionResult));
+            Assert.Contains("could not be read", Assert.IsType<ContentResult>(actionResult).Content);
+
+            Assert.Equal(503, OwnModelChat_Status(await ownModelFixture.Controller("{}").CreateSessionAsync(new JsonObject())));
+        }
+
+        /// <summary>
         /// Tests that a connection whose model name has a control character or more than 200 characters is not listed.
         /// </summary>
         [Fact]

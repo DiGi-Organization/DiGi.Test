@@ -32,7 +32,7 @@ namespace DiGi.Harness.xUnit
             for (int i = 0; i < 4; i++)
             {
                 CompletionResult completionResult = await httpClient.CompleteAsync(ProviderConfiguration_Key(Key_Test), [], null, null);
-                Assert.Equal(i < 2 ? ErrorCategory.KeyRefused : ErrorCategory.UpstreamFault, completionResult.ErrorCategory);
+                Assert.Equal(i < 2 ? ErrorCategory.KeyRefused : i == 2 ? ErrorCategory.RequestRefused : ErrorCategory.UpstreamFault, completionResult.ErrorCategory);
                 Assert.DoesNotContain("sk-proj", completionResult.ErrorMessage);
                 Assert.DoesNotContain("WxYz", completionResult.ErrorMessage);
                 if (i < 2)
