@@ -48,8 +48,15 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The types a user may upload, for the fact that compares the list of the service with them. -->
+    <Reference Include="DiGi.Analytical.Building">
+      <HintPath>..\..\DiGi.Analytical\bin\DiGi.Analytical.Building.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.Core">
       <HintPath>..\..\DiGi.Core\bin\DiGi.Core.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.EPW">
+      <HintPath>..\..\DiGi.EPW\bin\DiGi.EPW.dll</HintPath>
     </Reference>
     <Reference Include="DiGi.Node">
       <HintPath>..\..\DiGi.Node\bin\DiGi.Node.dll</HintPath>
@@ -65,6 +72,9 @@
     </Reference>
     <Reference Include="DiGi.Serilog">
       <HintPath>..\..\DiGi.Serilog\bin\DiGi.Serilog.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Weather">
+      <HintPath>..\..\DiGi.EPW\bin\DiGi.Weather.dll</HintPath>
     </Reference>
     <Reference Include="DiGi.WebAPI">
       <HintPath>..\..\DiGi.WebAPI\bin\DiGi.WebAPI.dll</HintPath>

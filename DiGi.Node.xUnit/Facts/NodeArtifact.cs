@@ -43,7 +43,7 @@ namespace DiGi.Node.xUnit
         }
 
         /// <summary>
-        /// Verifies which contents of an artifact of objects are accepted: the types as text, first and once, those of the elements from one list and those inside them from both.
+        /// Verifies which contents of an artifact of objects are accepted: the types as text, once and at any place of their object, those of the elements from one list and those inside them from both.
         /// </summary>
         /// <param name="json">The content.</param>
         /// <param name="message">A part of the expected message, or null when the content is accepted.</param>
@@ -60,10 +60,19 @@ namespace DiGi.Node.xUnit
         [InlineData("""[{"_type":["A.B"]}]""", "An element has a type")]
         [InlineData("""[{"_type":"A.B,A","X":[[{"_type":"System.Evil,A"}]]}]""", "inside an element")]
         [InlineData("""[{"_type":"A.B,A","X":{"\u005ftype":"System.Evil,A"}}]""", "inside an element")]
-        [InlineData("""[{"X":1,"_type":"A.B,A"}]""", "does not start with its type")]
-        [InlineData("""[{}]""", "does not start with its type")]
+        [InlineData("""[{"X":1,"_type":"A.B,A"}]""", null)]
+        [InlineData("""[{"X":{"Y":1,"_type":"A.C,A"},"_type":"A.B,A"}]""", null)]
+        [InlineData("""[{"X":1,"_type":"A.C,A"}]""", "An element has a type")]
+        [InlineData("""[{"X":{"Y":1,"_type":"System.Evil,A"},"_type":"A.B,A"}]""", "inside an element")]
+        [InlineData("""[{}]""", "has no type")]
+        [InlineData("""[{"X":{"_type":"A.C,A"}}]""", "has no type")]
+        [InlineData("""[{"_type":"A.B,A"},{"X":1}]""", "has no type")]
         [InlineData("""[{"_type":"A.B,A","_type":"System.Evil,A"}]""", "given twice")]
-        [InlineData("""[{"_type":"A.B,A","X":{"Y":1,"_type":"A.C,A"}}]""", "not its first member")]
+        [InlineData("""[{"_type":"A.B,A","X":{"_type":"A.C,A","Y":1,"_type":"System.Evil,A"}}]""", "given twice")]
+        [InlineData("""[{"X":1,"_type":"A.B,A","Y":2,"\u005ftype":"A.B,A"}]""", "given twice")]
+        [InlineData("""[{"_type":"A.B,A","X":{"_type":"A.C[[A.B,A],[A.C[[A.B,A]],A]],A"}}]""", null)]
+        [InlineData("""[{"_type":"A.B,A","X":{"_type":"A.C[[System.Evil,A]],A"}}]""", "inside an element")]
+        [InlineData("""[{"_type":"A.B,A","X":{"_type":"A.C[[A.B,A]"}}]""", "inside an element")]
         [InlineData("""{"_type":"A.B,A"}""", "not a JSON array")]
         [InlineData("""[1]""", "not an object")]
         [InlineData("""[[]]""", "not an object")]

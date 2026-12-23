@@ -401,7 +401,7 @@ namespace DiGi.Node.WebAPI.xUnit
             await npgsqlConnection.OpenAsync();
 
             Assert.True(await DiGi.Node.PostgreSQL.Create.TablesAsync(npgsqlConnection));
-            await ExecuteAsync(npgsqlConnection, "TRUNCATE node.node, node.node_access, node.pairing, node.node_session, node.package, node.job, node.job_claim, node.job_log, node.event, node.notification_preference, node.setting, node.service_stop, node.orphaned_account, node.alarm CASCADE;");
+            await ExecuteAsync(npgsqlConnection, "TRUNCATE node.node, node.node_access, node.pairing, node.node_session, node.package, node.job, node.job_claim, node.job_log, node.event, node.notification_preference, node.setting, node.service_stop, node.orphaned_account, node.alarm, node.workflow, node.workflow_step, node.artifact, node.artifact_ref, node.artifact_upload CASCADE;");
             return npgsqlConnection;
         }
 

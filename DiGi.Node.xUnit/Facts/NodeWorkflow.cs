@@ -260,6 +260,23 @@ namespace DiGi.Node.xUnit
             Assert.Contains("Only a step", Manifest("Kind=2", "Tools=[\"energyplus@26.2\"]").RejectionMessage());
         }
 
+        /// <summary>
+        /// Verifies the type list of a manifest: a package without one keeps its signed bytes, only a step may have one, and it holds plain full names, each once.
+        /// </summary>
+        [Fact]
+        public void RejectionMessage_TypeNames()
+        {
+            Assert.DoesNotContain("\"TypeNames\"", System.Text.Encoding.UTF8.GetString(Manifest().ToSystem_Bytes()!));
+            Assert.Null(Manifest("TypeNames=[\"A.B\",\"A.C`1\",\"System.Double\"]").RejectionMessage());
+            Assert.Null(Manifest("TypeNames=[]").RejectionMessage());
+            Assert.Contains("Only a step", Manifest("Kind=2", "TypeNames=[\"A.B\"]").RejectionMessage());
+
+            foreach (string json in new[] { "[\"A.B\",\"A.B\"]", "[\"\"]", "[\"A.B,A\"]", "[\"A.C`1[[A.B,A]]\"]", "[\" A.B\"]", "[null]" })
+            {
+                Assert.Contains("type name", Manifest("TypeNames=" + json).RejectionMessage());
+            }
+        }
+
         // The example of 18 §5.1. A given step replaces the one with its id.
         private static NodeWorkflow Workflow(NodeWorkflowStep? nodeWorkflowStep = null, NodeWorkflowFailurePolicy? nodeWorkflowFailurePolicy = null)
         {

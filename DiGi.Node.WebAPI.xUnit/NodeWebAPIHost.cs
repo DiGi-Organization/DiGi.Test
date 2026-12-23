@@ -121,7 +121,7 @@ namespace DiGi.Node.WebAPI.xUnit
             // written beside the extension assembly, where NodeServiceState reads it.
             if (!string.IsNullOrWhiteSpace(directory_Extension))
             {
-                await File.WriteAllTextAsync(Path.Combine(directory_Extension, "Node.json"), "{ \"Enabled\": true }");
+                await File.WriteAllTextAsync(Path.Combine(directory_Extension, "Node.json"), "{ \"Enabled\": true, \"ArtifactsDirectory\": \"artifacts\" }");
             }
 
             WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();
@@ -151,6 +151,7 @@ namespace DiGi.Node.WebAPI.xUnit
             webApplicationBuilder.Services.AddSingleton(new TokenRevocationStore());
             webApplicationBuilder.Services.AddSingleton(new SessionValidityStore(testSessionsValidFromProvider));
             webApplicationBuilder.Services.AddSingleton<DiGi.WebAPI.Interfaces.IAccessTokenValidator>(testAccessTokenValidator);
+            webApplicationBuilder.Services.AddSingleton<Classes.NodeArtifactDisk>(new TestNodeArtifactDisk());
             if (nodeAdminConfiguration is not null)
             {
                 webApplicationBuilder.Services.AddSingleton(nodeAdminConfiguration);

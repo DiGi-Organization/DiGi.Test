@@ -82,6 +82,11 @@ namespace DiGi.Node.WebAPI.xUnit
                 "POST node/user/events/read",
                 "GET node/user/notifications/preferences",
                 "POST node/user/notifications/preferences",
+                "POST node/user/artifacts/uploads",
+                "PUT node/user/artifacts/uploads/{uploadId}/parts/{number}",
+                "POST node/user/artifacts/uploads/{uploadId}/commit",
+                "GET node/user/artifacts/{sha256}",
+                "POST node/user/artifacts/{sha256}/pin",
             ];
             Assert.Empty(routes_Required.Except(routes.Select(x => $"{x.Method} {x.Route}")));
 
@@ -180,6 +185,8 @@ namespace DiGi.Node.WebAPI.xUnit
                 foreach ((string method, string route) in routes)
                 {
                     string path = route.StartsWith("node/user/nodes/", StringComparison.Ordinal) ? route.Replace("{id}", nodeId.ToString()) : route.Replace("{id}", jobId.ToString());
+                    path = Regex.Replace(path, @"\{[^}]+\}", Guid.NewGuid().ToString());
+
                     // The two routes that read their body before anything else get one that is valid.
                     DiGi.Core.Interfaces.ISerializableObject? serializableObject = $"{method} {route}" switch
                     {

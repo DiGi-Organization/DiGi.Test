@@ -32,6 +32,7 @@ namespace DiGi.Node.xUnit
         [InlineData(typeof(PackagePortCount), "Undefined One Many")]
         [InlineData(typeof(NodeArtifactKind), "Undefined Object File")]
         [InlineData(typeof(NodeArtifactRole), "Undefined Input Intermediate Output")]
+        [InlineData(typeof(NodeStorageState), "Undefined Available Limited Full")]
         [InlineData(typeof(NodeWorkflowStatus), "Undefined Running=3 AwaitingApproval=6 Succeeded=10 Failed Canceled")]
         [InlineData(typeof(NodeWorkflowStepStatus), "Undefined Waiting Running=3 Succeeded=10 Failed Canceled")]
         [InlineData(typeof(NodeWorkflowBindingKind), "Undefined Parameter Item StepOutput AllStepOutputs")]
