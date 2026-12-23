@@ -15,7 +15,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests that no error of <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, CancellationToken)"/> repeats the key, whether the service quotes it whole, masked or cut, in a failure body, in plain text or in an error inside the stream.
+        /// Tests that no error of <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, Action{Usage}?, CancellationToken)"/> repeats the key, whether the service quotes it whole, masked or cut, in a failure body, in plain text or in an error inside the stream.
         /// </summary>
         [Fact]
         public async Task CompleteAsync_KeyRemoved()
@@ -43,7 +43,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests the answer limit of <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, CancellationToken)"/>: an endless text stream, one endless line and endless empty tool calls each end with <see cref="ErrorCategory.AnswerTooLong"/> instead of filling the memory, and an endless error body is cut; an answer of 32 000 small events passes.
+        /// Tests the answer limit of <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, Action{Usage}?, CancellationToken)"/>: an endless text stream, one endless line and endless empty tool calls each end with <see cref="ErrorCategory.AnswerTooLong"/> instead of filling the memory, and an endless error body is cut; an answer of 32 000 small events passes.
         /// </summary>
         [Fact]
         public async Task CompleteAsync_AnswerLimit()

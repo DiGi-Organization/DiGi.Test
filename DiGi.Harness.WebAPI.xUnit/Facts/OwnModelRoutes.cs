@@ -195,6 +195,24 @@ namespace DiGi.Harness.WebAPI.xUnit
             Assert.Equal(new List<string?> { "{\"TestResult\":5}" }, ownModelFixture.StatusBodies);
         }
 
+        /// <summary>
+        /// Tests that a sign-in stamped slightly ahead by the user service's clock counts as fresh, and one far ahead does not.
+        /// </summary>
+        [Fact]
+        public async Task OwnModelRoutes_ClockDifference()
+        {
+            using OwnModelFixture ownModelFixture = new();
+
+            ownModelFixture.AuthTime = DateTimeOffset.UtcNow.AddSeconds(30);
+            ownModelFixture.ServiceAnswers.Enqueue(OwnModelFixture.ToolAnswer());
+            Assert.Equal(200, OwnModelRoutes_Status(await ownModelFixture.Controller("{}").TestModelAsync(ownModelFixture.Id)));
+
+            ownModelFixture.AuthTime = DateTimeOffset.UtcNow.AddMinutes(10);
+            IActionResult actionResult = await ownModelFixture.Controller("{}").TestModelAsync(ownModelFixture.Id);
+            Assert.Equal(403, OwnModelRoutes_Status(actionResult));
+            Assert.Contains("SessionNotFresh", Assert.IsType<ContentResult>(actionResult).Content);
+        }
+
         private static int OwnModelRoutes_Status(IActionResult actionResult)
         {
             return (actionResult as IStatusCodeActionResult)?.StatusCode ?? 200;

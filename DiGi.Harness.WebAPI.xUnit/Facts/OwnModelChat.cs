@@ -366,6 +366,26 @@ namespace DiGi.Harness.WebAPI.xUnit
             Assert.DoesNotContain(ownModelFixture.Requests, x => x.Body?.Contains(OwnModelFixture.Key, StringComparison.Ordinal) == true);
         }
 
+        /// <summary>
+        /// Tests that the chat's POST routes take JSON only: a request without a content type, a form and plain text answer 415 and reach neither the user service nor a model.
+        /// </summary>
+        /// <param name="contentType">The content type of the request.</param>
+        [Theory]
+        [InlineData(null)]
+        [InlineData("text/plain")]
+        [InlineData("application/x-www-form-urlencoded")]
+        public async Task OwnModelChat_JsonOnly(string? contentType)
+        {
+            using OwnModelFixture ownModelFixture = new();
+            string sessionId = await OwnModelChat_SessionAsync(ownModelFixture, "digi");
+            ownModelFixture.Requests.Clear();
+
+            Assert.Equal(415, OwnModelChat_Status(await ownModelFixture.Controller("{}", contentType).CreateSessionAsync(new JsonObject { ["Provider"] = "digi" })));
+            Assert.Equal(415, OwnModelChat_Status(await ownModelFixture.Controller("{}", contentType).MessageAsync(sessionId, new JsonObject { ["Text"] = "Hi" })));
+            Assert.Equal(415, OwnModelChat_Status(await ownModelFixture.Controller("{}", contentType).ToolResultAsync(sessionId, new JsonObject { ["ToolUseId"] = "call_1" })));
+            Assert.Empty(ownModelFixture.Requests);
+        }
+
         private static int OwnModelChat_Status(IActionResult actionResult)
         {
             return (actionResult as IStatusCodeActionResult)?.StatusCode ?? 200;

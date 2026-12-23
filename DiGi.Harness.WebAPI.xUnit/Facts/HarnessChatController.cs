@@ -53,6 +53,7 @@ namespace DiGi.Harness.WebAPI.xUnit
         {
             DefaultHttpContext defaultHttpContext = new();
             defaultHttpContext.Response.Body = new MemoryStream();
+            defaultHttpContext.Request.ContentType = "application/json";
             if (body is not null)
             {
                 defaultHttpContext.Request.Body = new MemoryStream(Encoding.UTF8.GetBytes(body));

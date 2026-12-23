@@ -7,7 +7,7 @@ namespace DiGi.Harness.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests that <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, CancellationToken)"/> tells a refused key and a used-up limit apart from other failures, for the statuses and error shapes of the services, errors inside a stream included, and that an error sent as a plain string or wrapped in an array is read instead of throwing.
+        /// Tests that <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, Action{Usage}?, CancellationToken)"/> tells a refused key and a used-up limit apart from other failures, for the statuses and error shapes of the services, errors inside a stream included, and that an error sent as a plain string or wrapped in an array is read instead of throwing.
         /// </summary>
         [Fact]
         public async Task CompleteAsync_ErrorCategory()

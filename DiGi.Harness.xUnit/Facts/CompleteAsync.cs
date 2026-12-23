@@ -51,7 +51,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, CancellationToken)"/> on a recorded Anthropic stream: thinking with its joined signature, text, a tool call whose input arrived in pieces, usage with cache reads, the stop reason, the emitted events, and the request headers and URI.
+        /// Tests <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, Action{Usage}?, CancellationToken)"/> on a recorded Anthropic stream: thinking with its joined signature, text, a tool call whose input arrived in pieces, usage with cache reads, the stop reason, the emitted events, and the request headers and URI.
         /// </summary>
         [Fact]
         public async Task CompleteAsync_Anthropic()
@@ -98,7 +98,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, CancellationToken)"/> on a recorded OpenAI-protocol stream: reasoning, two indexed tool calls assembled from fragments (one without an id gets a generated one), usage with cached tokens, and a request without an authorization header for a key-less local server.
+        /// Tests <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, Action{Usage}?, CancellationToken)"/> on a recorded OpenAI-protocol stream: reasoning, two indexed tool calls assembled from fragments (one without an id gets a generated one), usage with cached tokens, and a request without an authorization header for a key-less local server.
         /// </summary>
         [Fact]
         public async Task CompleteAsync_OpenAI()
@@ -139,7 +139,7 @@ namespace DiGi.Harness.xUnit
         }
 
         /// <summary>
-        /// Tests the failure categories of <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, CancellationToken)"/>: no answer is <see cref="ErrorCategory.Unavailable"/>, a refused key is <see cref="ErrorCategory.KeyRefused"/>, an error event is <see cref="ErrorCategory.UpstreamFault"/>, the key never appears in the message, and a requested cancellation is rethrown.
+        /// Tests the failure categories of <see cref="Modify.CompleteAsync(HttpClient?, ProviderConfiguration?, System.Text.Json.Nodes.JsonObject?, Func{HarnessEvent, CancellationToken, Task}?, System.Diagnostics.Stopwatch?, Action{Usage}?, CancellationToken)"/>: no answer is <see cref="ErrorCategory.Unavailable"/>, a refused key is <see cref="ErrorCategory.KeyRefused"/>, an error event is <see cref="ErrorCategory.UpstreamFault"/>, the key never appears in the message, and a requested cancellation is rethrown.
         /// </summary>
         [Fact]
         public async Task CompleteAsync_Failure()
@@ -179,7 +179,7 @@ namespace DiGi.Harness.xUnit
             });
             using HttpClient httpClient_Cancel = new(stubHttpMessageHandler_Cancel);
             using CancellationTokenSource cancellationTokenSource = new(TimeSpan.FromMilliseconds(50));
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => httpClient_Cancel.CompleteAsync(providerConfiguration, body, null, null, cancellationTokenSource.Token));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => httpClient_Cancel.CompleteAsync(providerConfiguration, body, null, null, cancellationToken: cancellationTokenSource.Token));
 
             CompletionResult completionResult_Invalid = await httpClient.CompleteAsync(new ProviderConfiguration("x", null, Protocol.Undefined, null, null, null, null, 0, null, false, false, false, true), body, null, null);
             Assert.Equal(ErrorCategory.InvalidConfiguration, completionResult_Invalid.ErrorCategory);
