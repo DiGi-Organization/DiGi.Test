@@ -185,14 +185,14 @@ namespace DiGi.GIS.WebAPI.xUnit
 
             using (GISWebAPIConfigurationFileWatcher watcher = new(ConfigurationFilePath()))
             {
-                YearBuiltDataController controller_NoToken = new(watcher, new YearBuiltDataPostgreSQLConverter(null), new Building2DPostgreSQLConverter(null), new AdministrativeAreal2DPostgreSQLConverter(null), new BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore);
+                YearBuiltDataController controller_NoToken = new(watcher, new YearBuiltDataPostgreSQLConverter(null), new Building2DPostgreSQLConverter(null), new AdministrativeAreal2DPostgreSQLConverter(null), new BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, CreateSessionValidityStore());
                 controller_NoToken.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
                 Assert.IsType<UnauthorizedResult>(await controller_NoToken.RemoveUserYearBuiltAsync(new Classes.Parameter.UserYearBuiltParameter() { CountyId = 1, Reference = "reference" }));
 
                 DefaultHttpContext httpContext = new();
                 httpContext.Request.Headers.Authorization = "Bearer " + token;
 
-                YearBuiltDataController controller = new(watcher, new YearBuiltDataPostgreSQLConverter(null), new Building2DPostgreSQLConverter(null), new AdministrativeAreal2DPostgreSQLConverter(null), new BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore);
+                YearBuiltDataController controller = new(watcher, new YearBuiltDataPostgreSQLConverter(null), new Building2DPostgreSQLConverter(null), new AdministrativeAreal2DPostgreSQLConverter(null), new BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, CreateSessionValidityStore());
                 controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
                 Assert.IsType<BadRequestResult>(await controller.RemoveUserYearBuiltAsync(null));
@@ -206,7 +206,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                 DefaultHttpContext httpContext = new();
                 httpContext.Request.Headers.Authorization = "Bearer " + token;
 
-                YearBuiltDataController controller = new(watcher_Disabled, new YearBuiltDataPostgreSQLConverter(null), new Building2DPostgreSQLConverter(null), new AdministrativeAreal2DPostgreSQLConverter(null), new BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore);
+                YearBuiltDataController controller = new(watcher_Disabled, new YearBuiltDataPostgreSQLConverter(null), new Building2DPostgreSQLConverter(null), new AdministrativeAreal2DPostgreSQLConverter(null), new BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, CreateSessionValidityStore());
                 controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
                 Assert.IsType<BadRequestResult>(await controller.RemoveUserYearBuiltAsync(new Classes.Parameter.UserYearBuiltParameter() { CountyId = 1, Reference = "reference" }));

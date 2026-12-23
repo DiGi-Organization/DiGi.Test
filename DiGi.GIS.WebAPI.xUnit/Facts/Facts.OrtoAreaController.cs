@@ -57,7 +57,8 @@ namespace DiGi.GIS.WebAPI.xUnit
                 new PostgreSQL.Classes.OrtoAreaPostgreSQLConverter(null),
                 new PostgreSQL.Classes.OrtoSheetPostgreSQLConverter(null),
                 securityKeyManager,
-                tokenRevocationStore);
+                tokenRevocationStore,
+                sessionValidityStore: CreateSessionValidityStore());
 
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 

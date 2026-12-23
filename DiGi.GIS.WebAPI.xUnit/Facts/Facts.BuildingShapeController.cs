@@ -66,7 +66,8 @@ namespace DiGi.GIS.WebAPI.xUnit
                 new PostgreSQL.Classes.Building2DPostgreSQLConverter(connectionData_Main),
                 new PostgreSQL.Classes.BuildingShapePostgreSQLConverter(connectionData_Main),
                 securityKeyManager,
-                tokenRevocationStore);
+                tokenRevocationStore,
+                CreateSessionValidityStore());
 
             buildingShapeController.ControllerContext = new ControllerContext { HttpContext = defaultHttpContext };
 

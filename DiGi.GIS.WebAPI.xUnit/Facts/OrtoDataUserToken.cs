@@ -93,7 +93,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             DefaultHttpContext httpContext = new();
             httpContext.Request.Headers.Authorization = "Bearer " + token;
 
-            OrtoDatasController controller = new(watcher, new PostgreSQL.Classes.OrtoDatasPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore);
+            OrtoDatasController controller = new(watcher, new PostgreSQL.Classes.OrtoDatasPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, sessionValidityStore: CreateSessionValidityStore());
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
             ObjectResult objectResult = Assert.IsType<ObjectResult>(await controller.GetRandomBuilding2DReferenceAsync());
@@ -115,7 +115,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             DefaultHttpContext httpContext = new();
             httpContext.Request.Headers.Authorization = "Bearer " + token;
 
-            OrtoDatasController controller = new(watcher, new PostgreSQL.Classes.OrtoDatasPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null));
+            OrtoDatasController controller = new(watcher, new PostgreSQL.Classes.OrtoDatasPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), CreateSessionValidityStore());
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
             Assert.IsType<NotFoundResult>(await controller.GetRandomBuilding2DReferenceAsync(countyIds: [1]));
@@ -138,7 +138,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             DefaultHttpContext httpContext = new();
             httpContext.Request.Headers.Authorization = "Bearer " + token;
 
-            YearBuiltDataController controller = new(watcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore);
+            YearBuiltDataController controller = new(watcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, sessionValidityStore: CreateSessionValidityStore());
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
             Classes.Parameter.UserYearBuiltParameter parameter = new() { CountyId = 1, Reference = "reference", Year = 2000 };
@@ -164,7 +164,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             DefaultHttpContext httpContext = new();
             httpContext.Request.Headers.Authorization = "Bearer " + token;
 
-            YearBuiltDataController controller = new(watcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore);
+            YearBuiltDataController controller = new(watcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, sessionValidityStore: CreateSessionValidityStore());
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
             Classes.Parameter.UserYearBuiltParameter parameter = new() { Reference = "reference", Year = 2000 };   // CountyId omitted
@@ -188,7 +188,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             DefaultHttpContext httpContext = new();
             httpContext.Request.Headers.Authorization = "Bearer " + token;
 
-            YearBuiltDataController controller = new(watcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore);
+            YearBuiltDataController controller = new(watcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, sessionValidityStore: CreateSessionValidityStore());
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
             Classes.Parameter.UserYearBuiltParameter parameter = new() { CountyId = 1, Reference = "  ", Year = 2000 };   // blank
@@ -213,7 +213,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             DefaultHttpContext httpContext = new();
             httpContext.Request.Headers.Authorization = "Bearer " + token;
 
-            YearBuiltDataController controller = new(watcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore);
+            YearBuiltDataController controller = new(watcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, sessionValidityStore: CreateSessionValidityStore());
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
             Classes.Parameter.UserYearBuiltParameter parameter = new() { CountyId = 1, Reference = "reference" };   // Year omitted
@@ -239,7 +239,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             DefaultHttpContext httpContext = new();
             httpContext.Request.Headers.Authorization = "Bearer " + token;
 
-            YearBuiltDataController controller = new(watcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore);
+            YearBuiltDataController controller = new(watcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), securityKeyManager, tokenRevocationStore, sessionValidityStore: CreateSessionValidityStore());
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
 
             Classes.Parameter.UserYearBuiltParameter parameter = new() { CountyId = 1, Reference = "reference", Year = 2000, Relation = 99 };   // not a YearBuiltRelation member

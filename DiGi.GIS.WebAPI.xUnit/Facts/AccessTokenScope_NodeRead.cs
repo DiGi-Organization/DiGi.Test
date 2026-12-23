@@ -19,10 +19,10 @@ namespace DiGi.GIS.WebAPI.xUnit
             TokenRevocationStore tokenRevocationStore = new();
             AccessTokenValidator_Fixed_NodeRead accessTokenValidator = new();
 
-            string? email = await Query.UserEmailAsync(securityKeyManager, tokenRevocationStore, accessTokenValidator, "Bearer digi_pat_known", DiGi.WebAPI.Constants.AccessTokenScope.NodeRead);
+            string? email = await Query.UserEmailAsync(securityKeyManager, tokenRevocationStore, CreateSessionValidityStore(), accessTokenValidator, "Bearer digi_pat_known", DiGi.WebAPI.Constants.AccessTokenScope.NodeRead);
             Assert.Equal("reviewer@example.com", email);
 
-            Assert.Null(await Query.UserEmailAsync(securityKeyManager, tokenRevocationStore, accessTokenValidator, "Bearer digi_pat_known", DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead));
+            Assert.Null(await Query.UserEmailAsync(securityKeyManager, tokenRevocationStore, CreateSessionValidityStore(), accessTokenValidator, "Bearer digi_pat_known", DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead));
 
             string path = OrtoAreaConfigurationFilePath();
 

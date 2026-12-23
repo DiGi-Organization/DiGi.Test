@@ -256,7 +256,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                 httpContext.Request.Headers.Authorization = "Bearer " + CreateToken(securityKeyManager, email);
             }
 
-            BuildingSolarRadiationController controller = new(watcher, new PostgreSQL.Classes.BuildingSolarRadiationPostgreSQLConverter(connectionData_Storage), new PostgreSQL.Classes.Building2DPostgreSQLConverter(connectionData_Main), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(connectionData_Main), securityKeyManager, tokenRevocationStore, userPostgreSQLConverter);
+            BuildingSolarRadiationController controller = new(watcher, new PostgreSQL.Classes.BuildingSolarRadiationPostgreSQLConverter(connectionData_Storage), new PostgreSQL.Classes.Building2DPostgreSQLConverter(connectionData_Main), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(connectionData_Main), securityKeyManager, tokenRevocationStore, userPostgreSQLConverter, CreateSessionValidityStore());
             controller.ControllerContext = new ControllerContext { HttpContext = httpContext };
             return controller;
         }
