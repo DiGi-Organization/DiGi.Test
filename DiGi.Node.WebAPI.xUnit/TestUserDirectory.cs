@@ -51,25 +51,25 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <inheritdoc/>
-        public Task<NodeUser?> TryGetUserAsync(string? email, int commandTimeout = 30, CancellationToken cancellationToken = default)
+        public Task<NodeUserResult?> TryGetUserAsync(string? email, int commandTimeout = 30, CancellationToken cancellationToken = default)
         {
             if (IsUnreadable)
             {
-                return Task.FromResult<NodeUser?>(null);
+                return Task.FromResult<NodeUserResult?>(null);
             }
 
-            return Task.FromResult(nodeUsers.Values.FirstOrDefault(x => string.Equals(x.Email, email, StringComparison.OrdinalIgnoreCase)));
+            return Task.FromResult<NodeUserResult?>(new NodeUserResult(nodeUsers.Values.FirstOrDefault(x => string.Equals(x.Email, email, StringComparison.OrdinalIgnoreCase))));
         }
 
         /// <inheritdoc/>
-        public Task<NodeUser?> TryGetUserAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default)
+        public Task<NodeUserResult?> TryGetUserAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default)
         {
             if (IsUnreadable)
             {
-                return Task.FromResult<NodeUser?>(null);
+                return Task.FromResult<NodeUserResult?>(null);
             }
 
-            return Task.FromResult(nodeUsers.TryGetValue(userId, out NodeUser? nodeUser) ? nodeUser : null);
+            return Task.FromResult<NodeUserResult?>(new NodeUserResult(nodeUsers.TryGetValue(userId, out NodeUser? nodeUser) ? nodeUser : null));
         }
 
         /// <inheritdoc/>

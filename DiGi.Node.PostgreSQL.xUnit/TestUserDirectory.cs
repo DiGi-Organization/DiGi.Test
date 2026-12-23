@@ -88,7 +88,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
         }
 
         /// <inheritdoc/>
-        public async Task<NodeUser?> TryGetUserAsync(string? email, int commandTimeout = 30, CancellationToken cancellationToken = default)
+        public async Task<NodeUserResult?> TryGetUserAsync(string? email, int commandTimeout = 30, CancellationToken cancellationToken = default)
         {
             if (IsUnreadable || email is null)
             {
@@ -99,11 +99,11 @@ namespace DiGi.Node.PostgreSQL.xUnit
             await using NpgsqlCommand npgsqlCommand = new("SELECT id FROM users WHERE email = @email;", npgsqlConnection);
             npgsqlCommand.Parameters.Add(new NpgsqlParameter("email", NpgsqlDbType.Text) { Value = email });
 
-            return await npgsqlCommand.ExecuteScalarAsync(cancellationToken) is int userId ? new NodeUser(userId, email) : null;
+            return new NodeUserResult(await npgsqlCommand.ExecuteScalarAsync(cancellationToken) is int userId ? new NodeUser(userId, email) : null);
         }
 
         /// <inheritdoc/>
-        public async Task<NodeUser?> TryGetUserAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default)
+        public async Task<NodeUserResult?> TryGetUserAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default)
         {
             if (IsUnreadable)
             {
@@ -114,7 +114,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
             await using NpgsqlCommand npgsqlCommand = new("SELECT email FROM users WHERE id = @id;", npgsqlConnection);
             npgsqlCommand.Parameters.Add(new NpgsqlParameter("id", NpgsqlDbType.Integer) { Value = userId });
 
-            return await npgsqlCommand.ExecuteScalarAsync(cancellationToken) is string email ? new NodeUser(userId, email) : null;
+            return new NodeUserResult(await npgsqlCommand.ExecuteScalarAsync(cancellationToken) is string email ? new NodeUser(userId, email) : null);
         }
 
         /// <inheritdoc/>

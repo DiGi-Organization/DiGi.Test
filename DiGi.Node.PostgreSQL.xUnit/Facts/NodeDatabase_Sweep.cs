@@ -258,13 +258,13 @@ namespace DiGi.Node.PostgreSQL.xUnit
             UserDirectoryCache userDirectoryCache = new(testUserDirectory);
 
             Assert.Equal([nodeUser.UserId], (await userDirectoryCache.ExistingUserIdsAsync([nodeUser.UserId]))!);
-            Assert.Equal(nodeUser.Email, (await userDirectoryCache.TryGetUserAsync(nodeUser.UserId))!.Email);
+            Assert.Equal(nodeUser.Email, (await userDirectoryCache.TryGetUserAsync(nodeUser.UserId))!.NodeUser!.Email);
 
             testUserDirectory.IsUnreadable = true;
             Assert.Equal([nodeUser.UserId], (await userDirectoryCache.ExistingUserIdsAsync([nodeUser.UserId]))!);
-            Assert.Equal(nodeUser.UserId, (await userDirectoryCache.TryGetUserAsync(nodeUser.UserId))!.UserId);
+            Assert.Equal(nodeUser.UserId, (await userDirectoryCache.TryGetUserAsync(nodeUser.UserId))!.NodeUser!.UserId);
             Assert.Null(await userDirectoryCache.ExistingUserIdsAsync([nodeUser.UserId, nodeUser.UserId + 1]));
-            Assert.Null(await new UserDirectoryCache(testUserDirectory, TimeSpan.Zero).TryGetUserAsync(nodeUser.UserId));
+            Assert.Null((await new UserDirectoryCache(testUserDirectory, TimeSpan.Zero).TryGetUserAsync(nodeUser.UserId))?.NodeUser);
         }
     }
 }

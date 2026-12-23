@@ -217,6 +217,56 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
+        /// Proves on every <c>node/user/</c> route that an account that cannot be read answers 503 <c>DatabaseUnavailable</c> with <c>Retry-After</c>, never the 401 the web pages take for a spent session, and that an account that does not exist still answers 401 (DiGi-Organization/DiGi.Node#33).
+        /// <para>Needs no database: both refusals come before any read of it.</para>
+        /// </summary>
+        [MediumFact]
+        public async Task NodeUserRoutes_UnreadableAccountIsNotAMissingOne()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            string token = SessionOf(nodeWebAPIHost, nodeUser);
+
+            List<(string Method, string Route)> routes = UserRoutes(nodeWebAPIHost);
+            Assert.True(routes.Count >= 14, $"Only {routes.Count} user routes were found.");
+
+            List<string> mismatches = [];
+            foreach (bool isUnreadable in new bool[] { true, false })
+            {
+                // First the read fails, then it is made and finds no account.
+                nodeWebAPIHost.UserDirectory.IsUnreadable = isUnreadable;
+                if (!isUnreadable)
+                {
+                    nodeWebAPIHost.UserDirectory.RemoveUser(nodeUser.UserId);
+                }
+
+                foreach ((string method, string route) in routes)
+                {
+                    // The two routes that read their body before anything else get one that is valid.
+                    DiGi.Core.Interfaces.ISerializableObject? serializableObject = $"{method} {route}" switch
+                    {
+                        "POST node/user/jobs" => new NodeJobCreateRequest(Guid.NewGuid(), NodeJobTarget.Node, Guid.NewGuid(), "{}", Guid.NewGuid()),
+                        "POST node/user/events/read" => new NodeEventReadRequest([Guid.NewGuid()], null),
+                        _ => null,
+                    };
+
+                    using HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, new HttpMethod(method), Regex.Replace(route, @"\{[^}]+\}", Guid.NewGuid().ToString()), token, serializableObject);
+                    string text = await httpResponseMessage.Content.ReadAsStringAsync();
+                    bool expected = isUnreadable
+                        ? httpResponseMessage.StatusCode == HttpStatusCode.ServiceUnavailable && text.Contains(DiGi.Node.Constants.NodeErrorCode.DatabaseUnavailable, StringComparison.Ordinal) && httpResponseMessage.Headers.RetryAfter is not null
+                        : httpResponseMessage.StatusCode == HttpStatusCode.Unauthorized;
+                    if (!expected)
+                    {
+                        mismatches.Add($"{method} {route}, {(isUnreadable ? "unreadable" : "missing")}: {(int)httpResponseMessage.StatusCode}");
+                    }
+                }
+            }
+
+            Assert.True(mismatches.Count == 0, string.Join(Environment.NewLine, mismatches));
+        }
+
+        /// <summary>
         /// Lists every route under <c>node/user/</c> that MVC finds in the controllers, one entry per method, with route constraints left out.
         /// </summary>
         /// <param name="nodeWebAPIHost">The running host.</param>

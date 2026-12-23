@@ -132,14 +132,14 @@ namespace DiGi.Node.WebAPI.xUnit
                 semaphoreSlim.Dispose();
             }
 
-            public async Task<NodeUser?> TryGetUserAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default)
+            public async Task<NodeUserResult?> TryGetUserAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default)
             {
                 Interlocked.Increment(ref asks);
                 await semaphoreSlim.WaitAsync(cancellationToken);
-                return new NodeUser(userId, null);
+                return new NodeUserResult(new NodeUser(userId, null));
             }
 
-            public Task<NodeUser?> TryGetUserAsync(string? email, int commandTimeout = 30, CancellationToken cancellationToken = default) => Task.FromResult<NodeUser?>(null);
+            public Task<NodeUserResult?> TryGetUserAsync(string? email, int commandTimeout = 30, CancellationToken cancellationToken = default) => Task.FromResult<NodeUserResult?>(new NodeUserResult((NodeUser?)null));
 
             public Task<List<int>?> ExistingUserIdsAsync(IEnumerable<int>? userIds, int commandTimeout = 30, CancellationToken cancellationToken = default) => Task.FromResult<List<int>?>([]);
 
@@ -612,9 +612,9 @@ namespace DiGi.Node.WebAPI.xUnit
         /// </summary>
         private sealed class ThrowingUserDirectory : IUserDirectory
         {
-            public Task<NodeUser?> TryGetUserAsync(string? email, int commandTimeout = 30, CancellationToken cancellationToken = default) => throw new InvalidOperationException("fact");
+            public Task<NodeUserResult?> TryGetUserAsync(string? email, int commandTimeout = 30, CancellationToken cancellationToken = default) => throw new InvalidOperationException("fact");
 
-            public Task<NodeUser?> TryGetUserAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default) => throw new InvalidOperationException("fact");
+            public Task<NodeUserResult?> TryGetUserAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default) => throw new InvalidOperationException("fact");
 
             public Task<List<int>?> ExistingUserIdsAsync(IEnumerable<int>? userIds, int commandTimeout = 30, CancellationToken cancellationToken = default) => throw new InvalidOperationException("fact");
 

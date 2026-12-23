@@ -40,6 +40,10 @@ namespace DiGi.User.WebAPI.xUnit
             Assert.Null(await userDirectory.ExistingUserIdsAsync([1]));
             Assert.False(await userDirectory.IsSharedDataWriterAsync(1));
 
+            UserDirectory userDirectory_Unconfigured = new(new UserPostgreSQLConverter(null));
+            Assert.Null(await userDirectory_Unconfigured.TryGetUserAsync("xunit.directory@example.com"));
+            Assert.Null(await userDirectory_Unconfigured.TryGetUserAsync(1));
+
             using CancellationTokenSource cancellationTokenSource = new();
             await cancellationTokenSource.CancelAsync();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => userDirectory.ExistingUserIdsAsync([1], cancellationToken: cancellationTokenSource.Token));
@@ -63,18 +67,23 @@ namespace DiGi.User.WebAPI.xUnit
 
             UserDirectory userDirectory = new(userWebAPITestUser.UserPostgreSQLConverter);
 
-            NodeUser? nodeUser = await userDirectory.TryGetUserAsync(UserWebAPITestUser.Email);
+            NodeUser? nodeUser = (await userDirectory.TryGetUserAsync(UserWebAPITestUser.Email))?.NodeUser;
             Assert.NotNull(nodeUser);
             Assert.Equal(UserWebAPITestUser.Email, nodeUser.Email);
-            Assert.Equal(UserWebAPITestUser.Email, (await userDirectory.TryGetUserAsync(nodeUser.UserId))?.Email);
+            Assert.Equal(UserWebAPITestUser.Email, (await userDirectory.TryGetUserAsync(nodeUser.UserId))?.NodeUser?.Email);
             Assert.Equal([nodeUser.UserId], await userDirectory.ExistingUserIdsAsync([nodeUser.UserId, int.MaxValue]));
 
             Assert.False(await userDirectory.IsSharedDataWriterAsync(nodeUser.UserId));
             Assert.True(await userWebAPITestUser.UserPostgreSQLConverter.SetSharedDataWriterAsync(UserWebAPITestUser.Email, true));
             Assert.True(await userDirectory.IsSharedDataWriterAsync(nodeUser.UserId));
 
-            Assert.Null(await userDirectory.TryGetUserAsync("xunit.directory.nobody@example.com"));
-            Assert.Null(await userDirectory.TryGetUserAsync(int.MaxValue));
+            // A read that was made and found nothing is an answer, unlike a read that failed.
+            NodeUserResult? nodeUserResult_Email = await userDirectory.TryGetUserAsync("xunit.directory.nobody@example.com");
+            Assert.NotNull(nodeUserResult_Email);
+            Assert.Null(nodeUserResult_Email.NodeUser);
+            NodeUserResult? nodeUserResult_UserId = await userDirectory.TryGetUserAsync(int.MaxValue);
+            Assert.NotNull(nodeUserResult_UserId);
+            Assert.Null(nodeUserResult_UserId.NodeUser);
             Assert.False(await userDirectory.IsSharedDataWriterAsync(int.MaxValue));
 
             List<int>? existingUserIds = await userDirectory.ExistingUserIdsAsync([int.MaxValue]);
