@@ -76,10 +76,10 @@ namespace DiGi.Node.UI.xUnit
             }));
 
             (long size_Asked, TimeSpan timeSpan_Asked, int threadId, string left) = Assert.Single(questions);
-            Assert.Equal((3000L, Environment.CurrentManagedThreadId, "files|packages"), (size_Asked, threadId, left));
+            Assert.Equal((3500L, Environment.CurrentManagedThreadId, "files|packages|tools"), (size_Asked, threadId, left));
             Assert.InRange(timeSpan_Asked, TimeSpan.FromSeconds(20), TimeSpan.FromSeconds(30));
             Assert.Empty(uninstallPlace.KeyStore.Names);
-            Assert.Equal(isKept ? "files|packages" : string.Empty, uninstallPlace.Left());
+            Assert.Equal(isKept ? "files|packages|tools" : string.Empty, uninstallPlace.Left());
             Assert.Equal(isKept, Directory.Exists(uninstallPlace.DirectoryPath));
 
             // Without a download there is nothing to ask about.
@@ -241,6 +241,9 @@ namespace DiGi.Node.UI.xUnit
                 }
 
                 Write("files/ab/tool.dll", 1000);
+                Write(Path.Combine("tools", "tool", "a.exe"), 500);
+                // The input files of jobs are data of their users: they never stay.
+                Write(Path.Combine("artifacts", "a.gz"), 700);
                 Write("packages/ab.zip", 2000);
                 File.SetAttributes(Path.Combine(DirectoryPath, "settings.json"), FileAttributes.ReadOnly);
 

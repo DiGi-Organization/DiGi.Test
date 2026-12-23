@@ -53,6 +53,7 @@ namespace DiGi.Node.UI.xUnit
         {
             Assert.NotNull(Query.WorkerRejectionMessage(null, null));
             Assert.NotNull(Query.WorkerRejectionMessage(WorkerManifest(PackageKind.Task, null, null), null));
+            Assert.Contains("tools", Query.WorkerRejectionMessage(new PackageManifest("digi.test", "1.0.0", PackageTrust.System, PackageKind.Step, 1, "net10.0", null, null, null, NodeSandboxMode.Lpac, "{}", null, null, null, null, new PackageLimits(60, 4096, null, 1), tools: ["digi.tool@1.0.0"]), null), StringComparison.Ordinal);
             Assert.Null(Query.WorkerRejectionMessage(WorkerManifest(PackageKind.Task, null, new PackageLimits(60, 4096, null, null)), null));
         }
 

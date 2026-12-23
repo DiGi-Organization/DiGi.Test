@@ -73,6 +73,59 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
+        /// Verifies that a step reads its own inputs and cannot change them, and that the inputs of a job that runs at the same time stay closed to it.
+        /// </summary>
+        [MediumFact]
+        public async Task NodeWorkerLauncher_Inputs()
+        {
+            foreach (NodeSandboxMode nodeSandboxMode in new NodeSandboxMode[] { NodeSandboxMode.AppContainer, NodeSandboxMode.Lpac })
+            {
+                using SandboxHarness sandboxHarness = new();
+                string path_Other = write(Path.Combine(sandboxHarness.DirectoryPath, "jobs", "other"));
+                using WindowsNodeWorker windowsNodeWorker_Other = start("stubborn", path_Other, null);
+
+                NodeWorkerStart nodeWorkerStart = sandboxHarness.Job("inputs", nodeSandboxMode, 1);
+                string path = write(nodeWorkerStart.JobDirectory!);
+                using WindowsNodeWorker windowsNodeWorker = start("inputs", path, path_Other);
+                NodeWorkerOutcome nodeWorkerOutcome = await EndAsync(windowsNodeWorker);
+                windowsNodeWorker_Other.Kill();
+                await EndAsync(windowsNodeWorker_Other);
+
+                Assert.True(nodeWorkerOutcome.Kind == NodeOutboxKind.Complete, string.Concat(nodeWorkerOutcome.ErrorType, " ", nodeWorkerOutcome.Message));
+                JsonNode jsonNode = JsonNode.Parse(nodeWorkerOutcome.ResultJson!)!;
+                Assert.Equal("allowed", (string?)jsonNode["own"]);
+                foreach (string name in new string[] { "other", "write", "new", "delete" })
+                {
+                    Assert.Equal((name, nameof(UnauthorizedAccessException)), (name, (string?)jsonNode[name]));
+                }
+
+                WindowsNodeWorker start(string action, string path_Own, string? path_Foreign)
+                {
+                    NodeWorkerStart result = sandboxHarness.Job(action, nodeSandboxMode, 1, values: [("own", path_Own), ("other", path_Foreign ?? string.Empty)]);
+                    return sandboxHarness.Launcher.Start(new NodeWorkerStart()
+                    {
+                        JobId = result.JobId,
+                        JobDirectory = Path.GetFullPath(Path.Combine(path_Own, "..", "..", "..")),
+                        PackageManifest = result.PackageManifest,
+                        Paths = result.Paths,
+                        InputPaths = new Dictionary<string, IReadOnlyList<string>>() { ["model"] = [path_Own] },
+                        InputJson = result.InputJson,
+                        MemoryMiB = result.MemoryMiB,
+                        Threads = result.Threads,
+                    }) ?? throw new InvalidOperationException("The worker did not start.");
+                }
+            }
+
+            // As the tray leaves them: made before the sandbox of the job exists.
+            static string write(string directory_Job)
+            {
+                string result = Path.Combine(Directory.CreateDirectory(Path.Combine(directory_Job, "inputs", "0")).FullName, "0.txt");
+                File.WriteAllText(result, "input");
+                return result;
+            }
+        }
+
+        /// <summary>
         /// Verifies that .NET counts the granted processors, that a job with more threads uses no more of them, and that it runs below the user's own programs.
         /// </summary>
         [MediumFact]

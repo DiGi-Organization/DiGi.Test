@@ -294,7 +294,8 @@ namespace DiGi.Node.UI.xUnit
             NodePackageReference nodePackageReference = packageHarness.Offer(("lib/a.dll", [1]));
 
             string directory_Outside = Directory.CreateDirectory(Path.Combine(packageHarness.DirectoryPath, "outside")).FullName;
-            foreach (string path in new string[] { packageHarness.PackagesPath, packageHarness.FilesPath })
+            string path_Tools = Path.Combine(packageHarness.DirectoryPath, "tools");
+            foreach (string path in new string[] { packageHarness.PackagesPath, packageHarness.FilesPath, path_Tools })
             {
                 using (Process process = Process.Start(new ProcessStartInfo("cmd.exe", $"/c mklink /J \"{path}\" \"{directory_Outside}\"") { CreateNoWindow = true, RedirectStandardOutput = true })!)
                 {
@@ -305,13 +306,18 @@ namespace DiGi.Node.UI.xUnit
                 Assert.Equal("PackageCache", await errorAsync());
                 Assert.Empty(Directory.EnumerateFileSystemEntries(directory_Outside));
                 Directory.Delete(path);
+                DiGi.Node.UI.Modify.TryDeleteDirectory(packageHarness.FilesPath);
             }
 
             // Sandboxes could write there: the right is taken away before anything is put into the folder.
             Assert.NotNull(DiGi.Node.UI.Create.SandboxDirectory(packageHarness.FilesPath, PackageCapabilitySid, true));
             Assert.Null(await errorAsync());
-            FileSystemAccessRule fileSystemAccessRule = new DirectoryInfo(packageHarness.FilesPath).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Single(x => x.IdentityReference.Value == PackageCapabilitySid);
-            Assert.Equal(FileSystemRights.ReadAndExecute | FileSystemRights.Synchronize, fileSystemAccessRule.FileSystemRights);
+            foreach (string path in new string[] { packageHarness.FilesPath, path_Tools })
+            {
+                FileSystemAccessRule fileSystemAccessRule = new DirectoryInfo(path).GetAccessControl().GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>().Single(x => x.IdentityReference.Value == PackageCapabilitySid);
+                Assert.Equal(FileSystemRights.ReadAndExecute | FileSystemRights.Synchronize, fileSystemAccessRule.FileSystemRights);
+            }
+
             packageHarness.Server.Offsets.Clear();
             DiGi.Node.UI.Modify.TryDeleteDirectory(packageHarness.FilesPath);
             DiGi.Node.UI.Modify.TryDeleteDirectory(packageHarness.PackagesPath);

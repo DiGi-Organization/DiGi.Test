@@ -5,6 +5,7 @@ using DiGi.Node.UI.Constants;
 using DiGi.Node.UI.Enums;
 using DiGi.Node.UI.Interfaces;
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -184,6 +185,15 @@ namespace DiGi.Node.UI.xUnit
             public Dictionary<string, int> Applied { get; } = [];
 
             public List<string> LogLines { get; } = [];
+
+            /// <summary>The token that is valid now: a claim, a resume and every progress post replace it.</summary>
+            public string? Token { get; private set; }
+
+            public string NewToken()
+            {
+                Token = "digi_job_" + Guid.NewGuid().ToString("N");
+                return Token;
+            }
 
             public int AppliedCount(string verb)
             {
@@ -501,7 +511,7 @@ namespace DiGi.Node.UI.xUnit
                         }
 
                         bool isCancel = fakeNodeJob.Status == NodeJobStatus.CancelRequested;
-                        return JsonAnswer(200, new NodeJobProgressResult(isCancel, isCancel ? fakeNodeJob.Reason : NodeJobReason.Undefined, fakeNodeJob.LeaseSeconds, null, null));
+                        return JsonAnswer(200, new NodeJobProgressResult(isCancel, isCancel ? fakeNodeJob.Reason : NodeJobReason.Undefined, fakeNodeJob.LeaseSeconds, isCancel ? null : fakeNodeJob.NewToken(), null));
 
                     case "complete":
                         if (fakeNodeJob.Status == NodeJobStatus.Succeeded)
@@ -626,7 +636,7 @@ namespace DiGi.Node.UI.xUnit
                     new NodePackageReference("aa", "bb", PackageTrust.System, new PackageEntryPoint("Facts.dll", "Facts.Packages.SolveTask")),
                     "{}",
                     null,
-                    "digi_job_fact",
+                    fakeNodeJob.NewToken(),
                     null,
                     new PackageExecution(fakeNodeJob.Idempotent, false, fakeNodeJob.MaxAttempts, true),
                     null,
@@ -635,7 +645,7 @@ namespace DiGi.Node.UI.xUnit
 
             private static HttpResponseMessage ResumeAnswer(FakeNodeJob fakeNodeJob)
             {
-                return JsonAnswer(200, new NodeJobResumeResult(fakeNodeJob.ClaimId, fakeNodeJob.LeaseSeconds, "digi_job_fact", null, fakeNodeJob.CheckpointJson, fakeNodeJob.CheckpointSeq, fakeNodeJob.Attempts));
+                return JsonAnswer(200, new NodeJobResumeResult(fakeNodeJob.ClaimId, fakeNodeJob.LeaseSeconds, fakeNodeJob.NewToken(), null, fakeNodeJob.CheckpointJson, fakeNodeJob.CheckpointSeq, fakeNodeJob.Attempts));
             }
         }
 
@@ -735,8 +745,14 @@ namespace DiGi.Node.UI.xUnit
 
             public Action<FakeNodeWorker>? Configure { get; set; }
 
+            /// <summary>What the preparation does with the folder of the job, without looking at its token.</summary>
+            public Func<string, Task>? Preparing { get; set; }
+
             /// <summary>Holds the preparation until the fact releases it.</summary>
             public TaskCompletionSource? PrepareGate { get; set; }
+
+            /// <summary>The token of every job that was prepared.</summary>
+            public ConcurrentDictionary<Guid, NodeJobToken> Tokens { get; } = [];
 
             public NodeWorkerOutcome? PrepareOutcome { get; set; }
 
@@ -819,9 +835,15 @@ namespace DiGi.Node.UI.xUnit
                 }
             }
 
-            public async Task<NodeWorkerOutcome?> PrepareAsync(NodeJobClaimResult nodeJobClaimResult, string jobDirectory, CancellationToken cancellationToken = default)
+            public async Task<NodeWorkerOutcome?> PrepareAsync(NodeJobClaimResult nodeJobClaimResult, string jobDirectory, NodeJobToken nodeJobToken, CancellationToken cancellationToken = default)
             {
+                Tokens[nodeJobClaimResult.JobId] = nodeJobToken;
                 Interlocked.Increment(ref version);
+                if (Preparing is not null)
+                {
+                    await Preparing(jobDirectory);
+                }
+
                 if (PrepareGate is not null)
                 {
                     await PrepareGate.Task.WaitAsync(cancellationToken);

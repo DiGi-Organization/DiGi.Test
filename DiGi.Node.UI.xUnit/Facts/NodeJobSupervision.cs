@@ -51,6 +51,60 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
+        /// The preparation of a job sees the token of every renewal: each one replaces the token on the server, and one whose answer was lost is made up for by the next.
+        /// </summary>
+        [Fact]
+        public async Task NodeJobSupervision_TokenFollowsTheRenewals()
+        {
+            await using NodeJobHarness nodeJobHarness = new();
+            nodeJobHarness.Host.PrepareGate = new TaskCompletionSource();
+            FakeNodeJob fakeNodeJob = nodeJobHarness.Server.Offer();
+            nodeJobHarness.Offer();
+            await nodeJobHarness.TickAsync();
+            await nodeJobHarness.UntilAsync(() => nodeJobHarness.Host.Tokens.ContainsKey(fakeNodeJob.Id));
+            NodeJobToken nodeJobToken = nodeJobHarness.Host.Tokens[fakeNodeJob.Id];
+            string token_Claim = await nodeJobToken.GetAsync(null);
+            Assert.StartsWith("digi_job_", token_Claim, StringComparison.Ordinal);
+
+            nodeJobHarness.Server.Fault("progress", FakeNodeFault.Lose);
+            Task<string> task = nodeJobToken.GetAsync(token_Claim);
+            await nodeJobHarness.UntilAsync(() => nodeJobHarness.Server.Of("progress").Count == 1);
+            Assert.NotEqual(token_Claim, fakeNodeJob.Token);
+            Assert.False(task.IsCompleted);
+
+            await nodeJobHarness.UntilAsync(() => task.IsCompleted);
+            Assert.Equal(fakeNodeJob.Token, await task);
+        }
+
+        /// <summary>
+        /// A job dropped while its inputs are still being written leaves no folder behind: what the preparation held is deleted when it ends.
+        /// </summary>
+        [Fact]
+        public async Task NodeJobSupervision_DropWhilePreparing()
+        {
+            await using NodeJobHarness nodeJobHarness = new();
+            TaskCompletionSource taskCompletionSource = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            nodeJobHarness.Host.Preparing = async directory =>
+            {
+                using FileStream fileStream = new(Path.Combine(directory, "a.partial"), FileMode.Create, FileAccess.Write, FileShare.None);
+                await taskCompletionSource.Task;
+            };
+            FakeNodeJob fakeNodeJob = nodeJobHarness.Server.Offer();
+            nodeJobHarness.Offer();
+            await nodeJobHarness.TickAsync();
+            string directory_Job = new NodeJobStore(nodeJobHarness.DirectoryPath).JobDirectory(fakeNodeJob.Id);
+            await nodeJobHarness.UntilAsync(() => File.Exists(Path.Combine(directory_Job, "a.partial")));
+
+            // The server gave the job to another machine.
+            fakeNodeJob.ClaimId = Guid.NewGuid();
+            await nodeJobHarness.UntilAsync(() => !nodeJobHarness.Manager.IsRunning);
+            Assert.True(Directory.Exists(directory_Job));
+
+            taskCompletionSource.SetResult();
+            await UntilAsync(() => !Directory.Exists(directory_Job));
+        }
+
+        /// <summary>
         /// Five renewals in a row are lost, some before the server and some after it took them: the lease never ends, the worker is kept under the same claim and nothing has to be resumed.
         /// </summary>
         [MediumFact]
@@ -358,6 +412,8 @@ namespace DiGi.Node.UI.xUnit
             FakeNodeJob fakeNodeJob = nodeJobHarness.Server.Offer();
             nodeJobHarness.Offer();
             await nodeJobHarness.TickAsync();
+            nodeJobHarness.Offer();
+            await nodeJobHarness.TickAsync();
             await nodeJobHarness.UntilAsync(() => fakeNodeJob.Status == NodeJobStatus.Failed, seconds: 20);
 
             Assert.Equal(startsNothing ? NodeJobReason.Crash : NodeJobReason.PackageRejected, fakeNodeJob.Reason);
@@ -375,6 +431,8 @@ namespace DiGi.Node.UI.xUnit
             nodeJobHarness.Host.PrepareGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
             FakeNodeJob fakeNodeJob = nodeJobHarness.Server.Offer();
+            nodeJobHarness.Offer();
+            await nodeJobHarness.TickAsync();
             nodeJobHarness.Offer();
             await nodeJobHarness.TickAsync();
             await nodeJobHarness.AdvanceAsync(3);

@@ -72,6 +72,16 @@ namespace DiGi.Node.UI.xUnit
                         ["user"] = Environment.GetEnvironmentVariable("USERPROFILE"),
                     }.ToJsonString();
 
+                case "inputs":
+                    return new JsonObject()
+                    {
+                        ["own"] = attempt(() => File.ReadAllText((string)jsonNode["own"]!)),
+                        ["other"] = attempt(() => File.ReadAllText((string)jsonNode["other"]!)),
+                        ["write"] = attempt(() => File.AppendAllText((string)jsonNode["own"]!, "x")),
+                        ["new"] = attempt(() => File.WriteAllText((string)jsonNode["own"]! + ".new", "x")),
+                        ["delete"] = attempt(() => File.Delete((string)jsonNode["own"]!)),
+                    }.ToJsonString();
+
                 case "stop":
                     // Stops when asked, with a last checkpoint and the cancelled token, as packages do.
                     nodeJobContext.Report(1, 2, "waiting");

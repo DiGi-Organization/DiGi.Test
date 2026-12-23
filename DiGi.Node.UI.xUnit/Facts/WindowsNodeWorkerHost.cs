@@ -45,7 +45,7 @@ namespace DiGi.Node.UI.xUnit
             {
                 NodeJobClaimResult nodeJobClaimResult = Claim(packageHarness, action, PackageKind.Task, nodeSandboxMode, files);
                 string directory = Directory.CreateDirectory(Path.Combine(sandboxHarness.DirectoryPath, "jobs", nodeJobClaimResult.JobId.ToString("D"))).FullName;
-                NodeWorkerOutcome? result = await windowsNodeWorkerHost.PrepareAsync(nodeJobClaimResult, directory);
+                NodeWorkerOutcome? result = await windowsNodeWorkerHost.PrepareAsync(nodeJobClaimResult, directory, new NodeJobToken(null));
                 if (result is not null)
                 {
                     return result;
@@ -67,7 +67,7 @@ namespace DiGi.Node.UI.xUnit
             using WindowsNodeWorkerHost windowsNodeWorkerHost = WorkerHost(sandboxHarness, packageHarness.Cache());
 
             NodeJobClaimResult nodeJobClaimResult = Claim(packageHarness, "sum", PackageKind.Step, NodeSandboxMode.Lpac);
-            NodeWorkerOutcome? nodeWorkerOutcome = await windowsNodeWorkerHost.PrepareAsync(nodeJobClaimResult, sandboxHarness.DirectoryPath);
+            NodeWorkerOutcome? nodeWorkerOutcome = await windowsNodeWorkerHost.PrepareAsync(nodeJobClaimResult, sandboxHarness.DirectoryPath, new NodeJobToken(null));
 
             Assert.Equal(NodeJobReason.PackageRejected, nodeWorkerOutcome?.Reason);
             Assert.Contains("steps", nodeWorkerOutcome!.Message, StringComparison.Ordinal);
@@ -155,7 +155,7 @@ namespace DiGi.Node.UI.xUnit
 
         private static WindowsNodeWorkerHost WorkerHost(SandboxHarness sandboxHarness, NodePackageCache nodePackageCache, string? path_Canary = null)
         {
-            return new WindowsNodeWorkerHost(sandboxHarness.Launcher, nodePackageCache, Canary(sandboxHarness), path_Canary ?? CanarySourcePath, 90, "1.0.0");
+            return new WindowsNodeWorkerHost(sandboxHarness.Launcher, nodePackageCache, new NodeArtifactCache(sandboxHarness.DirectoryPath, ClientOf(new StubNodeHandler((_, _) => throw new InvalidOperationException("No input is expected."))), () => null), Canary(sandboxHarness), path_Canary ?? CanarySourcePath, 90, "1.0.0");
         }
 
         private static NodeJobClaimResult Claim(PackageHarness packageHarness, string action, PackageKind packageKind, NodeSandboxMode nodeSandboxMode, params (string Path, byte[] Bytes)[] files)
