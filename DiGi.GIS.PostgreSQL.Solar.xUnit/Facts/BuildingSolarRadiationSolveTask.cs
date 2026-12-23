@@ -72,6 +72,67 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
             Assert.Equal(0, memoryBuildingSolarRadiationSolveTask_TimedOut.ProcessedCountyCount);
         }
 
+        /// <summary>
+        /// Verifies that <see cref="BuildingSolarRadiationSolveTask"/> hands the write the input hash of each result when its transport states content hashes, the same hash <see cref="Query.BuildingInputHash"/> gives from the stored models, and none when it does not (DiGi.GIS.PostgreSQL#186).
+        /// </summary>
+        [MediumFact]
+        public async Task BuildingSolarRadiationSolveTask_InputHashes()
+        {
+            EPWFile ePWFile = SolarFixture_EPWFile();
+            BuildingModel buildingModel_1 = SolarFixture_Box("R0", 0, 0, 10, 10, 10);
+            BuildingModel buildingModel_2 = SolarFixture_Box("R1", 20, 0, 10, 10, 15);
+
+            async Task<MemoryBuildingSolarRadiationSolveTask> Run(Dictionary<Guid, string> contentHashes)
+            {
+                MemoryBuildingSolarRadiationSolveTask result = new(ePWFile);
+                result.BuildingModels.Add(buildingModel_1);
+                result.BuildingModels.Add(buildingModel_2);
+                result.Building2DCentroids.Add(SolarFixture_Centroid("R0", 5, 5));
+                result.Building2DCentroids.Add(SolarFixture_Centroid("R1", 25, 5));
+                foreach (KeyValuePair<Guid, string> keyValuePair in contentHashes)
+                {
+                    result.ContentHashes.Add(keyValuePair.Key, keyValuePair.Value);
+                }
+
+                result.PostgreSQLBuildingSolarRadiationSolveOptions = new() { Radii = [0, 50], CountyIds = [1], MaxDegreeOfParallelism = 1 };
+                Assert.True(await result.RunAsync(CancellationToken.None));
+
+                return result;
+            }
+
+            MemoryBuildingSolarRadiationSolveTask memoryBuildingSolarRadiationSolveTask = await Run(new() { [buildingModel_1.Guid] = "h1", [buildingModel_2.Guid] = "h2" });
+
+            (BuildingModel, double, double, double, double, string?) Neighbour(BuildingModel buildingModel, string contentHash)
+            {
+                (BuildingModel BuildingModel, double XMin, double YMin, double XMax, double YMax) = SolarFixture_Neighbour(buildingModel);
+
+                return (BuildingModel, XMin, YMin, XMax, YMax, contentHash);
+            }
+
+            (BuildingModel, double, double, double, double, string?)[] neighbours = [Neighbour(buildingModel_1, "h1"), Neighbour(buildingModel_2, "h2")];
+            string? contentHash_EPWFile = ePWFile.ToJsonObject().CanonicalContentHash();
+
+            (int CountyId, List<GIS.Classes.BuildingSolarRadiationResult> BuildingSolarRadiationResults) write = Assert.Single(memoryBuildingSolarRadiationSolveTask.Writes);
+            IReadOnlyDictionary<(long BuildingModelId, double Radius, int SolverVersion), string?>? inputHashes = Assert.Single(memoryBuildingSolarRadiationSolveTask.InputHashes);
+            Assert.NotNull(inputHashes);
+            Assert.Equal(4, write.BuildingSolarRadiationResults.Count);
+            foreach (GIS.Classes.BuildingSolarRadiationResult buildingSolarRadiationResult in write.BuildingSolarRadiationResults)
+            {
+                bool first = buildingSolarRadiationResult.Reference == "R0";
+                string? inputHash = (first ? buildingModel_1 : buildingModel_2).BuildingInputHash(first ? "h1" : "h2", neighbours, contentHash_EPWFile, buildingSolarRadiationResult.Radius, buildingSolarRadiationResult.SolverVersion);
+
+                Assert.NotNull(inputHash);
+                Assert.Equal(inputHash, inputHashes[(buildingSolarRadiationResult.BuildingModelId, buildingSolarRadiationResult.Radius, buildingSolarRadiationResult.SolverVersion)]);
+            }
+
+            // The two radii of one building are two inputs: at 50 m the other building is one of them.
+            Assert.Equal(4, inputHashes.Values.Distinct().Count());
+
+            // A transport that states no content hash writes without one.
+            MemoryBuildingSolarRadiationSolveTask memoryBuildingSolarRadiationSolveTask_Unknown = await Run([]);
+            Assert.Null(Assert.Single(memoryBuildingSolarRadiationSolveTask_Unknown.InputHashes));
+        }
+
         private static Building2DCentroid SolarFixture_Centroid(string reference, double x, double y)
         {
             return new Building2DCentroid() { Reference = reference, CountyId = 1, X = SolarFixture_Origin.X + x, Y = SolarFixture_Origin.Y + y };
@@ -97,7 +158,11 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
 
             public bool CentroidsTimeOut { get; set; }
 
+            public Dictionary<Guid, string> ContentHashes { get; } = [];
+
             public bool Initialized { get; set; } = true;
+
+            public List<IReadOnlyDictionary<(long BuildingModelId, double Radius, int SolverVersion), string?>?> InputHashes { get; } = [];
 
             public int NeighbourReadCount { get; private set; }
 
@@ -110,6 +175,11 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
             public Task<bool> RunAsync(CancellationToken cancellationToken)
             {
                 return ExecuteAsync(new Progress<long>(), cancellationToken);
+            }
+
+            protected override string? BuildingModelContentHash(BuildingModel buildingModel)
+            {
+                return ContentHashes.TryGetValue(buildingModel.Guid, out string? result) ? result : null;
             }
 
             protected override Task<List<BuildingModel?>?> ReadBuildingModelsAsync(int countyId, List<string> references, int commandTimeout, CancellationToken cancellationToken)
@@ -175,6 +245,12 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
             protected override bool TryInitialize()
             {
                 return Initialized;
+            }
+
+            protected override Task<int?> WriteAsync(int countyId, List<GIS.Classes.BuildingSolarRadiationResult> buildingSolarRadiationResults, IReadOnlyDictionary<(long BuildingModelId, double Radius, int SolverVersion), string?>? inputHashes, int commandTimeout, CancellationToken cancellationToken)
+            {
+                InputHashes.Add(inputHashes);
+                return base.WriteAsync(countyId, buildingSolarRadiationResults, inputHashes, commandTimeout, cancellationToken);
             }
 
             protected override Task<int?> WriteAsync(int countyId, List<GIS.Classes.BuildingSolarRadiationResult> buildingSolarRadiationResults, int commandTimeout, CancellationToken cancellationToken)
