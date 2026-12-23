@@ -66,6 +66,28 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
+        /// A tools folder a job can write to is noticed in both sandboxes, and so is one that is not there, because nothing is proven then.
+        /// </summary>
+        [MediumFact]
+        public async Task NodeCanary_NoticesTheToolsFolder()
+        {
+            using SandboxHarness sandboxHarness = new();
+            NodeCanary nodeCanary = Canary(sandboxHarness);
+            DirectoryInfo directoryInfo = new(Path.Combine(sandboxHarness.DirectoryPath, "data", "tools"));
+            DirectorySecurity directorySecurity = directoryInfo.GetAccessControl();
+            directorySecurity.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sandboxHarness.Launcher.CapabilitySid!), FileSystemRights.Modify, InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit, PropagationFlags.None, AccessControlType.Allow));
+            directoryInfo.SetAccessControl(directorySecurity);
+
+            foreach (string text in new[] { "writing into the tools folder was allowed", "writing into the tools folder was denied" })
+            {
+                NodeCanaryResult nodeCanaryResult = await nodeCanary.RunAsync(CanaryPath(sandboxHarness)).WaitAsync(TimeSpan.FromSeconds(25));
+                Assert.Equal(2, nodeCanaryResult.Failures.Count);
+                Assert.All(nodeCanaryResult.Failures, x => Assert.Contains(text, x, StringComparison.Ordinal));
+                DiGi.Node.UI.Modify.TryDeleteDirectory(directoryInfo.FullName);
+            }
+        }
+
+        /// <summary>
         /// Without the limits of the job object the clipboard is open, in LPAC too, and that is noticed.
         /// </summary>
         [MediumFact]
@@ -189,6 +211,10 @@ namespace DiGi.Node.UI.xUnit
         private static NodeCanary Canary(SandboxHarness sandboxHarness, Func<NodeWorkerStart, WindowsNodeWorker?>? func = null)
         {
             string directory = Directory.CreateDirectory(Path.Combine(sandboxHarness.DirectoryPath, "data")).FullName;
+
+            // The package cache makes it before the self-check runs.
+            string directory_Tools = Path.Combine(directory, "tools");
+            Assert.True(Directory.Exists(directory_Tools) || DiGi.Node.UI.Create.SandboxDirectory(directory_Tools, sandboxHarness.Launcher.CapabilitySid!, false) is not null);
             return new NodeCanary((x, cancellationToken) => func is null ? sandboxHarness.Launcher.Start(x, cancellationToken) : func(x), directory, Path.Combine(sandboxHarness.DirectoryPath, "app"), new Uri("https://api.digiproject.uk"), sandboxHarness.ProfilePrefix);
         }
 

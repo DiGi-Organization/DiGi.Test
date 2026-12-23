@@ -124,6 +124,23 @@ namespace DiGi.Node.UI.xUnit
                 {
                     await ExecuteAsync($"DELETE FROM node.event WHERE recipient_user_id = {User.UserId}");
                     await ExecuteAsync($"DELETE FROM node.pairing WHERE machine_name = '{MachineName}'");
+                    await ExecuteAsync($"DELETE FROM node.artifact_upload WHERE user_id = {User.UserId}");
+                    List<string> sha256s = [];
+                    await using (NpgsqlCommand npgsqlCommand = new($"DELETE FROM node.artifact_ref WHERE owner_user_id = {User.UserId} RETURNING sha256", npgsqlConnection))
+                    await using (NpgsqlDataReader npgsqlDataReader = await npgsqlCommand.ExecuteReaderAsync())
+                    {
+                        while (await npgsqlDataReader.ReadAsync())
+                        {
+                            sha256s.Add(npgsqlDataReader.GetString(0));
+                        }
+                    }
+
+                    foreach (string sha256 in sha256s)
+                    {
+                        await ExecuteAsync($"DELETE FROM node.artifact WHERE sha256 = '{sha256}'");
+                        File.Delete(ArtifactPath(sha256));
+                    }
+
                     foreach (Guid jobId in jobIds)
                     {
                         await ExecuteAsync($"DELETE FROM node.job WHERE id = '{jobId}'");
@@ -148,6 +165,75 @@ namespace DiGi.Node.UI.xUnit
             }
 
             /// <summary>Cancels a job as its owner does on the web.</summary>
+            /// <summary>Puts objects on the server, as a step of a type no user may upload would leave them.</summary>
+            public async Task<string> InsertObjectsAsync(byte[] content, string typeName, int count)
+            {
+                string sha256 = DiGi.Node.Query.NodeArtifactContentResult(new MemoryStream(content), DiGi.Node.Enums.NodeArtifactKind.Object, [typeName], []).Sha256!;
+                byte[] stored = ArtifactGzip(content);
+                Directory.CreateDirectory(Path.GetDirectoryName(ArtifactPath(sha256))!);
+                await File.WriteAllBytesAsync(ArtifactPath(sha256), stored);
+                await ExecuteAsync($"INSERT INTO node.artifact (sha256, kind, type_names, element_count, stored_sha256, stored_bytes, content_bytes) VALUES ('{sha256}', {(int)DiGi.Node.Enums.NodeArtifactKind.Object}, ARRAY['{typeName}'], {count}, '{PackageHash(stored)}', {stored.Length}, {content.Length}); INSERT INTO node.artifact_ref (owner_user_id, sha256, role) VALUES ({User.UserId}, '{sha256}', {(int)DiGi.Node.Enums.NodeArtifactRole.Output})");
+                return sha256;
+            }
+
+            /// <summary>Uploads a CSV file as the user does on the web.</summary>
+            public async Task<string> UploadFileAsync(byte[] content, string fileName)
+            {
+                string sha256 = DiGi.Node.Query.NodeArtifactContentResult(new MemoryStream(content), DiGi.Node.Enums.NodeArtifactKind.File, null, null).Sha256!;
+                string json = Core.Convert.ToSystem_String(new NodeArtifactUploadRequest(DiGi.Node.Enums.NodeArtifactKind.File, sha256, "text/csv", fileName, null))!;
+                using HttpResponseMessage httpResponseMessage = await SendArtifactAsync(HttpMethod.Post, "uploads", new StringContent(json, Encoding.UTF8, "application/json"));
+                Guid uploadId = Core.Convert.ToDiGi<NodeArtifactUploadResult>(await httpResponseMessage.Content.ReadAsStringAsync())![0]!.UploadId;
+                (await SendArtifactAsync(HttpMethod.Put, $"uploads/{uploadId}/parts/1", new ByteArrayContent(ArtifactGzip(content)))).Dispose();
+                (await SendArtifactAsync(HttpMethod.Post, $"uploads/{uploadId}/commit")).Dispose();
+                return sha256;
+            }
+
+            /// <summary>Downloads an artifact as the user does on the web.</summary>
+            public async Task<(byte[] Content, byte[] Stored, string ETag)> DownloadAsync(string sha256)
+            {
+                using HttpResponseMessage httpResponseMessage = await SendArtifactAsync(HttpMethod.Get, sha256);
+                byte[] stored = await httpResponseMessage.Content.ReadAsByteArrayAsync();
+                using System.IO.Compression.GZipStream gZipStream = new(new MemoryStream(stored), System.IO.Compression.CompressionMode.Decompress);
+                using MemoryStream memoryStream = new();
+                await gZipStream.CopyToAsync(memoryStream);
+                return (memoryStream.ToArray(), stored, httpResponseMessage.Headers.ETag!.Tag);
+            }
+
+            /// <summary>Lets the time of a claim run out, through both rules of the server: the lease, then the wait for the machine.</summary>
+            public async Task ExpireJobAsync(Guid jobId)
+            {
+                foreach (string column in new[] { "claimed_at", "interrupted_at" })
+                {
+                    await ExecuteAsync($"UPDATE node.job SET {column} = now() - interval '60 days' WHERE id = '{jobId}'");
+                    Assert.NotNull(await DiGi.Node.PostgreSQL.Modify.SweepNodeJobsAsync(npgsqlConnection, [User.UserId], null));
+                }
+            }
+
+            private static byte[] ArtifactGzip(byte[] content)
+            {
+                using MemoryStream memoryStream = new();
+                using (System.IO.Compression.GZipStream gZipStream = new(memoryStream, System.IO.Compression.CompressionLevel.Fastest, true))
+                {
+                    gZipStream.Write(content);
+                }
+
+                return memoryStream.ToArray();
+            }
+
+            private static string ArtifactPath(string sha256)
+            {
+                return Path.Combine(Path.GetDirectoryName(typeof(DiGi.Node.WebAPI.Modify).Assembly.Location)!, "artifacts", sha256[..2], sha256 + ".gz");
+            }
+
+            private async Task<HttpResponseMessage> SendArtifactAsync(HttpMethod httpMethod, string route, HttpContent? httpContent = null)
+            {
+                using HttpRequestMessage httpRequestMessage = new(httpMethod, "node/user/artifacts/" + route) { Content = httpContent };
+                httpRequestMessage.Headers.Authorization = new("Bearer", UserToken());
+                HttpResponseMessage result = await Host.HttpClient.SendAsync(httpRequestMessage);
+                Assert.True(result.IsSuccessStatusCode, $"{(int)result.StatusCode} {route}: {(result.IsSuccessStatusCode ? null : await result.Content.ReadAsStringAsync())}");
+                return result;
+            }
+
             public async Task CancelJobAsync(Guid jobId)
             {
                 using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, $"node/user/jobs/{jobId}/cancel") { Content = new StringContent("{}", Encoding.UTF8, "application/json") };
@@ -157,7 +243,7 @@ namespace DiGi.Node.UI.xUnit
             }
 
             /// <summary>Queues a job of a new package for one machine of the account.</summary>
-            public async Task<Guid> OfferJobAsync(Guid nodeId, byte[]? manifest = null, byte[]? signature = null, byte[]? package = null, string inputJson = "{}")
+            public async Task<Guid> OfferJobAsync(Guid nodeId, byte[]? manifest = null, byte[]? signature = null, byte[]? package = null, string inputJson = "{}", IEnumerable<string>? sha256s = null)
             {
                 Guid packageId = Guid.NewGuid();
                 byte[] content = package ?? packageId.ToByteArray();
@@ -169,6 +255,10 @@ namespace DiGi.Node.UI.xUnit
                 jobIds.Add(nodeJob.Id);
                 DiGi.Node.PostgreSQL.Classes.NodeJobInsertResult nodeJobInsertResult = await DiGi.Node.PostgreSQL.Modify.InsertNodeJobAsync(npgsqlConnection, nodeJob, DiGi.Node.Enums.NodeJobCreator.User, null, null);
                 Assert.Equal(DiGi.Node.PostgreSQL.Enums.NodeInsertOutcome.Inserted, nodeJobInsertResult.Outcome);
+                if (sha256s is not null)
+                {
+                    await ExecuteAsync($"UPDATE node.job SET input_artifacts = ARRAY['{string.Join("','", sha256s)}'] WHERE id = '{nodeJob.Id}'");
+                }
 
                 return nodeJob.Id;
             }

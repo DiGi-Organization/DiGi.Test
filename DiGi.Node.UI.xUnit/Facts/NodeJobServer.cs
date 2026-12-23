@@ -129,7 +129,7 @@ namespace DiGi.Node.UI.xUnit
 
             private NodeServerTray(NodeServerFixture nodeServerFixture, Func<NodeSession, INodeWorkerHost>? func)
             {
-                (NodeWebAPIClient nodeWebAPIClient, _) = nodeServerFixture.Client();
+                (NodeWebAPIClient nodeWebAPIClient, NodeFaultHandler) = nodeServerFixture.Client();
                 FakeNodeMachine fakeNodeMachine = new();
                 NodeSettingOptions nodeSettingOptions = new();
 
@@ -139,6 +139,8 @@ namespace DiGi.Node.UI.xUnit
             }
 
             public FakeNodeWorkerHost FakeNodeWorkerHost { get; } = new();
+
+            public NodeFaultHandler NodeFaultHandler { get; }
 
             public NodeHeartbeatLoop NodeHeartbeatLoop { get; }
 
