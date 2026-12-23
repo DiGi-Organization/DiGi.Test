@@ -141,6 +141,40 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
+        /// While a job is held a refusal is asked again after 1 and 2 s, and still only the third one in a row counts as a removal. A key Windows cannot open keeps the longer pauses, because it may come back.
+        /// </summary>
+        /// <param name="isKeyMissing">Whether Windows cannot open the key.</param>
+        /// <param name="first">The first pause in seconds.</param>
+        /// <param name="second">The second pause in seconds.</param>
+        [Theory]
+        [InlineData(false, 1, 2)]
+        [InlineData(true, 5, 10)]
+        public async Task NodeHeldJob_RefusalsAreConfirmedQuickly(bool isKeyMissing, int first, int second)
+        {
+            await StubSessionAsync(async (nodeSession, stubNodeServer, stubNodeHandler, nodeTestClock, identityPath) =>
+            {
+                nodeSession.IsJobHeld = true;
+                stubNodeServer.Status = 401;
+                if (isKeyMissing)
+                {
+                    NodeIdentity nodeIdentity = Create.NodeIdentity(identityPath)!;
+                    Assert.True(new NodeIdentity(nodeIdentity.NodeId, "missing", nodeIdentity.KeyKind, null, nodeIdentity.KeyCreatedAt).Write(identityPath));
+                }
+
+                foreach (int seconds in new int[] { first, second })
+                {
+                    Assert.Null(await nodeSession.GetTokenAsync());
+                    Assert.NotEqual(NodeSessionState.Refused, nodeSession.State);
+                    Assert.Equal(nodeTestClock.UtcNow + TimeSpan.FromSeconds(seconds), nodeSession.NextAttemptAt);
+                    nodeTestClock.UtcNow = nodeSession.NextAttemptAt!.Value;
+                }
+
+                Assert.Null(await nodeSession.GetTokenAsync());
+                Assert.Equal((NodeSessionState.Refused, isKeyMissing), (nodeSession.State, nodeSession.IsKeyUnavailable));
+            });
+        }
+
+        /// <summary>
         /// While a job is held the heartbeat too is repeated after 1 s, doubled up to 60 s.
         /// </summary>
         [Fact]

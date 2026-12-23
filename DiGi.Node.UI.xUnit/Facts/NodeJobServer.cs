@@ -4,6 +4,7 @@ using DiGi.Node.UI.Enums;
 using DiGi.Node.UI.Interfaces;
 using System;
 using System.Diagnostics;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -45,6 +46,40 @@ namespace DiGi.Node.UI.xUnit
 
             Assert.Equal(1, fakeNodeWorker_Canceled.Cancels);
             Assert.False(fakeNodeWorker_Canceled.IsKilled);
+        }
+
+        /// <summary>
+        /// Against the real routes and the real clock: removing the machine on the web kills its worker within 5 seconds of the first refused request (07 §9) without asking it to stop first, and nothing of the job stays. A full machine asks every 5 seconds, so all of it takes at most 10.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeJobServer_RemovedMachineKillsItsWorker()
+        {
+            await using NodeServerFixture nodeServerFixture = await NodeServerFixture.CreateAsync();
+            Skip.IfNot(nodeServerFixture.Host.HasDatabase, NodeDatabaseSkipReason);
+            Guid nodeId = (await nodeServerFixture.PairAsync()).NodeId!.Value;
+            Guid jobId = await nodeServerFixture.OfferJobAsync(nodeId);
+
+            await using NodeServerTray nodeServerTray = NodeServerTray.Start(nodeServerFixture, isRealTime: true);
+            FakeNodeWorker fakeNodeWorker = await nodeServerTray.WorkerAsync(jobId);
+            await UntilJobAsync(nodeServerFixture, jobId, NodeJobStatus.Running);
+
+            // Only a refused request makes the tray ask for a new challenge this early.
+            int count = challenges();
+            await nodeServerFixture.RemoveMachineAsync(nodeId);
+            Stopwatch stopwatch = Stopwatch.StartNew();
+            await UntilAsync(() => challenges() > count, 20);
+            TimeSpan refused = stopwatch.Elapsed;
+            await UntilAsync(() => fakeNodeWorker.IsKilled, 40);
+            TimeSpan killed = stopwatch.Elapsed;
+
+            Assert.True(killed - refused < TimeSpan.FromSeconds(5) && killed < TimeSpan.FromSeconds(10), $"Refused after {refused.TotalSeconds:0.0} s, the worker was killed after {killed.TotalSeconds:0.0} s.");
+            Assert.Equal(0, fakeNodeWorker.Cancels);
+            await UntilAsync(() => nodeServerTray.NodeJobManager.HeldJobs().Count == 0 && !nodeServerTray.NodeJobManager.IsRunning);
+
+            int challenges()
+            {
+                return nodeServerTray.NodeFaultHandler.Routes.ToArray().Count(x => x.Contains("node/session/challenge", StringComparison.Ordinal));
+            }
         }
 
         /// <summary>
@@ -127,15 +162,15 @@ namespace DiGi.Node.UI.xUnit
 
             private Task task_Jobs = Task.CompletedTask;
 
-            private NodeServerTray(NodeServerFixture nodeServerFixture, Func<NodeSession, INodeWorkerHost>? func)
+            private NodeServerTray(NodeServerFixture nodeServerFixture, Func<NodeSession, INodeWorkerHost>? func, bool isRealTime)
             {
                 (NodeWebAPIClient nodeWebAPIClient, NodeFaultHandler) = nodeServerFixture.Client();
                 FakeNodeMachine fakeNodeMachine = new();
                 NodeSettingOptions nodeSettingOptions = new();
 
-                nodeSession = new(nodeServerFixture.KeyStore, nodeWebAPIClient, nodeServerFixture.IdentityPath, nodeServerFixture.Clock);
+                nodeSession = new(nodeServerFixture.KeyStore, nodeWebAPIClient, nodeServerFixture.IdentityPath, isRealTime ? null : nodeServerFixture.Clock);
                 NodeJobManager = new(func?.Invoke(nodeSession) ?? FakeNodeWorkerHost, new FakeNodeRunTurn(), fakeNodeMachine, nodeSession, nodeWebAPIClient, nodeServerFixture.DirectoryPath, () => nodeSettingOptions);
-                NodeHeartbeatLoop = new(fakeNodeMachine, nodeSession, nodeWebAPIClient, () => nodeSettingOptions, nodeServerFixture.Clock, ParkedDelayAsync, NodeJobManager);
+                NodeHeartbeatLoop = new(fakeNodeMachine, nodeSession, nodeWebAPIClient, () => nodeSettingOptions, isRealTime ? null : nodeServerFixture.Clock, isRealTime ? null : ParkedDelayAsync, NodeJobManager);
             }
 
             public FakeNodeWorkerHost FakeNodeWorkerHost { get; } = new();
@@ -146,9 +181,9 @@ namespace DiGi.Node.UI.xUnit
 
             public NodeJobManager NodeJobManager { get; }
 
-            public static NodeServerTray Start(NodeServerFixture nodeServerFixture, Func<NodeSession, INodeWorkerHost>? func = null)
+            public static NodeServerTray Start(NodeServerFixture nodeServerFixture, Func<NodeSession, INodeWorkerHost>? func = null, bool isRealTime = false)
             {
-                NodeServerTray result = new(nodeServerFixture, func);
+                NodeServerTray result = new(nodeServerFixture, func, isRealTime);
                 result.task_Jobs = Task.Run(() => result.NodeJobManager.RunAsync(result.cancellationTokenSource.Token));
                 result.task_Heartbeat = Task.Run(() => result.NodeHeartbeatLoop.RunAsync(result.cancellationTokenSource.Token));
 
