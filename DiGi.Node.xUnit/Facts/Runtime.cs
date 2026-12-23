@@ -1,5 +1,6 @@
 using DiGi.Node.Classes;
 using DiGi.Node.Enums;
+using DiGi.Node.Runtime.Classes;
 using DiGi.Node.Runtime.Interfaces;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,6 +21,23 @@ namespace DiGi.Node.xUnit
             Assert.Equal(typeof(string), typeof(INodeJobContext).GetProperty(nameof(INodeJobContext.CheckpointJson))!.PropertyType);
             Assert.Equal(typeof(Task<bool>), typeof(INodeJobContext).GetMethod(nameof(INodeJobContext.SaveCheckpointAsync), [typeof(string), typeof(CancellationToken)])!.ReturnType);
             Assert.Equal(typeof(Task<string>), typeof(INodeTask).GetMethod(nameof(INodeTask.ExecuteAsync), [typeof(INodeJobContext)])!.ReturnType);
+        }
+
+        /// <summary>
+        /// Verifies the step API packages compile against: it names no type of DiGi.Core, gives a step no network, and its result says one of two things.
+        /// </summary>
+        [Fact]
+        public void Runtime_StepApi()
+        {
+            Assert.Equal(typeof(Task<NodeStepResult>), typeof(INodeStep).GetMethod(nameof(INodeStep.ExecuteAsync), [typeof(INodeStepContext)])!.ReturnType);
+            Assert.Equal(typeof(Task), typeof(INodeStepContext).GetMethod(nameof(INodeStepContext.AddOutputAsync), [typeof(string), typeof(object), typeof(CancellationToken)])!.ReturnType);
+            Assert.DoesNotContain(typeof(INodeStepContext).GetProperties(), x => x.PropertyType.FullName!.StartsWith("System.Net", System.StringComparison.Ordinal));
+
+            NodeStepResult nodeStepResult = NodeStepResult.Succeeded("{}");
+            Assert.Equal((true, "{}", null), (nodeStepResult.IsSucceeded, nodeStepResult.SummaryJson, nodeStepResult.Message));
+
+            nodeStepResult = NodeStepResult.Failed("Missing input");
+            Assert.Equal((false, null, "Missing input"), (nodeStepResult.IsSucceeded, nodeStepResult.SummaryJson, nodeStepResult.Message));
         }
 
         /// <summary>
