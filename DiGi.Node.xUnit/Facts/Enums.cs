@@ -31,6 +31,9 @@ namespace DiGi.Node.xUnit
         [InlineData(typeof(PackageKind), "Undefined Step Task Library Tool")]
         [InlineData(typeof(PackagePortCount), "Undefined One Many")]
         [InlineData(typeof(NodeArtifactKind), "Undefined Object File")]
+        [InlineData(typeof(NodeArtifactRole), "Undefined Input Intermediate Output")]
+        [InlineData(typeof(NodeWorkflowStatus), "Undefined Running=3 AwaitingApproval=6 Succeeded=10 Failed Canceled")]
+        [InlineData(typeof(NodeWorkflowStepStatus), "Undefined Waiting Running=3 Succeeded=10 Failed Canceled")]
         [InlineData(typeof(NodeWorkflowBindingKind), "Undefined Parameter Item StepOutput AllStepOutputs")]
         [InlineData(typeof(ScriptLanguage), "Undefined CSharp")]
         [InlineData(typeof(NodeLogLevel), "Undefined Debug Information Warning Error")]
@@ -53,6 +56,18 @@ namespace DiGi.Node.xUnit
             }
 
             Assert.Equal(expected_Temp, Enum.GetValues(type).Cast<object>().Select(x => $"{x}={(int)x}"));
+        }
+
+        /// <summary>
+        /// Verifies that a status of a workflow and of a step has the number of the same status of a job, so one condition finds the ended ones in all three tables.
+        /// </summary>
+        [Fact]
+        public void Enums_WorkflowStatus_NumberedLikeJobStatus()
+        {
+            Dictionary<string, int> values = Enum.GetValues<NodeJobStatus>().ToDictionary(x => x.ToString(), x => (int)x);
+
+            Assert.All(Enum.GetValues<NodeWorkflowStatus>(), x => Assert.Equal(values[x.ToString()], (int)x));
+            Assert.All(Enum.GetValues<NodeWorkflowStepStatus>().Where(x => x != NodeWorkflowStepStatus.Waiting), x => Assert.Equal(values[x.ToString()], (int)x));
         }
 
         /// <summary>

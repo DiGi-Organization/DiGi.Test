@@ -25,6 +25,11 @@ namespace DiGi.Node.PostgreSQL.xUnit
             TableName.ServiceStop,
             TableName.OrphanedAccount,
             TableName.Alarm,
+            TableName.Artifact,
+            TableName.ArtifactReference,
+            TableName.ArtifactUpload,
+            TableName.Workflow,
+            TableName.WorkflowStep,
         ];
 
         /// <summary>

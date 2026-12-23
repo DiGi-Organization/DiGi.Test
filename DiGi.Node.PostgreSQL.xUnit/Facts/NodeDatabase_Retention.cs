@@ -99,6 +99,13 @@ namespace DiGi.Node.PostgreSQL.xUnit
                 $"INSERT INTO {TableName.Setting} (key, source, user_id, value) VALUES ('retention.jobDays', 3, {nodeUser.UserId}, 60); " +
                 $"INSERT INTO {TableName.Pairing} (device_code_hash, user_code, machine_name, public_key, key_kind, expires_at, approved_user_id, approved_email) VALUES ('hash', 'code', 'pc', 'key', 1, now() + interval '1 hour', {nodeUser.UserId}, '{nodeUser.Email}');");
 
+            Guid workflowId = await InsertTestWorkflowAsync(npgsqlConnection, nodeUser);
+            string sha256 = await InsertTestArtifactAsync(npgsqlConnection, 'a');
+            await ExecuteAsync(npgsqlConnection,
+                $"INSERT INTO {TableName.WorkflowStep} (workflow_id, step_id, status) VALUES ('{workflowId}', 'done', 10), ('{workflowId}', 'waiting', 1); " +
+                $"INSERT INTO {TableName.ArtifactReference} (owner_user_id, sha256, role, pinned) VALUES ({nodeUser.UserId}, '{sha256}', 3, true), ({nodeUser_Other.UserId}, '{sha256}', 3, true); " +
+                $"INSERT INTO {TableName.ArtifactUpload} (id, user_id, kind, sha256) VALUES ('{Guid.NewGuid()}', {nodeUser.UserId}, 1, '{sha256}');");
+
             await testUserDirectory.DeleteUsersAsync(nodeUser.UserId);
 
             Assert.Equal(1, (await npgsqlConnection.ReconcileNodeAccountsAsync(testUserDirectory))!.MissingCount);
@@ -118,6 +125,10 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Node, $"id = '{nodeId_CoOwned}' AND revoked_at IS NULL"));
             Assert.Equal("0", await CountAsync(npgsqlConnection, TableName.NodeAccess, $"user_id = {nodeUser.UserId} AND revoked_at IS NULL"));
             Assert.True(File.Exists(contentPath));
+            Assert.Equal("12,20,0", await ScalarAsync(npgsqlConnection, $"SELECT concat_ws(',', status, reason, reserved_bytes) FROM {TableName.Workflow} WHERE id = '{workflowId}' AND finished_at IS NOT NULL"));
+            Assert.Equal("10,12", await ScalarAsync(npgsqlConnection, $"SELECT string_agg(status::text, ',' ORDER BY step_id) FROM {TableName.WorkflowStep} WHERE workflow_id = '{workflowId}'"));
+            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.ArtifactReference, $"owner_user_id = {nodeUser.UserId} AND NOT pinned AND expires_at <= now()"));
+            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.ArtifactReference, $"owner_user_id = {nodeUser_Other.UserId} AND pinned AND expires_at IS NULL"));
 
             Assert.Equal(1, (await npgsqlConnection.ReconcileNodeAccountsAsync(testUserDirectory))!.DeletedCount);
 
@@ -133,6 +144,9 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Node, $"id = '{nodeId_CoOwned}' AND user_id = {nodeUser_Other.UserId}"));
             Assert.Equal("0", await CountAsync(npgsqlConnection, TableName.Node, $"id = '{nodeId}'"));
             Assert.False(File.Exists(contentPath));
+            Assert.Equal("0", await CountAsync(npgsqlConnection, TableName.WorkflowStep));
+            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.ArtifactReference, $"owner_user_id = {nodeUser_Other.UserId}"));
+            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Artifact));
         }
 
         /// <summary>
