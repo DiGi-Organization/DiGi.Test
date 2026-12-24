@@ -16,7 +16,7 @@ namespace DiGi.Node.WebAPI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Proves that every operator route that changes or lists something (stop, resume, stop of one package, disconnection of an account, publishing of a package, the machine list, the job list, the clearing of a dispute, the withdrawal of a package) answers 401 to everything but the exact operator key, and that the 401 comes before anything happens: a configuration that is off or has a blank key denies even the key it would hold, a request without the header, with another key, with the key in another case, with a user session (fresh too), a personal access token, a machine session or a job token is denied, and a denied request changes nothing in the database. The exact key passes the gate: the same routes then answer 400 to a body that holds no reason or no package, and the two lists answer 200 (503 without a database).
+        /// Proves that every operator route that changes or lists something (stop, resume, stop of one package, disconnection of an account, publishing of a package, the machine list, the job list, the package list, the clearing of a dispute, the withdrawal of a package) answers 401 to everything but the exact operator key, and that the 401 comes before anything happens: a configuration that is off or has a blank key denies even the key it would hold, a request without the header, with another key, with the key in another case, with a user session (fresh too), a personal access token, a machine session or a job token is denied, and a denied request changes nothing in the database. The exact key passes the gate: the same routes then answer 400 to a body that holds no reason or no package, and the three lists answer 200 (503 without a database).
         /// <para>The denials need no database. The proof that nothing changed and the machine session run when the test database of D12 is configured (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
         /// </summary>
         [MediumSkippableFact]
@@ -35,6 +35,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 ("publish", "node/admin/packages", body_Package),
                 ("machines", "node/admin/nodes", null),
                 ("jobs", "node/admin/jobs", null),
+                ("packages", "node/admin/packages", null),
                 ("dispute clear", $"node/admin/nodes/{Guid.NewGuid()}/dispute/clear", body_Reason),
                 ("package disable", $"node/admin/packages/{Guid.NewGuid()}/disable", body_Reason),
             ];

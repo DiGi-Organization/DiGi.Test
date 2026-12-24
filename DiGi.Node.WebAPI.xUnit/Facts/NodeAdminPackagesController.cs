@@ -9,6 +9,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 
 namespace DiGi.Node.WebAPI.xUnit
@@ -131,6 +132,105 @@ namespace DiGi.Node.WebAPI.xUnit
             }
 
             Assert.Equal("2", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.package"));
+        }
+
+        /// <summary>
+        /// Proves the package list of the operator (04, operator routes, D92): <c>GET node/admin/packages</c> names every package, the system ones and those of an account, ordered by name, with its id, name, version, SHA-256, trust, owner and time of publishing. A published package has neither a time of withdrawal nor of a stop, a withdrawn one has the first only, a stopped one both, and a second stop keeps the first time. The answer holds nothing of a package itself: no content, manifest, signature or source. A database that lacks the column of stops, as one no write has upgraded yet, is still listed, and the next stop adds the column.
+        /// <para>Needs the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>). The denial of the route is in <see cref="NodeAdminRoutes_KeyGate"/>.</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeAdminPackagesController_List()
+        {
+            string key = $"operator-{Guid.NewGuid():N}";
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(true, key));
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            Guid packageId_Published = await InsertOperatorPackageAsync(npgsqlConnection, "operator.fact.list.a");
+            Guid packageId_Withdrawn = await InsertOperatorPackageAsync(npgsqlConnection, "operator.fact.list.b");
+            Guid packageId_Stopped = await InsertOperatorPackageAsync(npgsqlConnection, "operator.fact.list.c");
+            Guid packageId_User = await InsertUserRoutePackageAsync(npgsqlConnection, "operator.fact.list.d", "2.0.0", null, null, null, nodeUser);
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.package SET source = 'secret-source' WHERE id = '{packageId_User}'");
+
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorReasonAsync(nodeWebAPIHost, $"node/admin/packages/{packageId_Withdrawn}/disable", key, "An old version."))
+            {
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            }
+
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorReasonAsync(nodeWebAPIHost, $"node/admin/packages/{packageId_Stopped}/stop", key, "A harmful script."))
+            {
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            }
+
+            string text;
+            NodeAdminPackagesResult nodeAdminPackagesResult;
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorAsync(nodeWebAPIHost, "node/admin/packages", key, null))
+            {
+                text = await httpResponseMessage.Content.ReadAsStringAsync();
+                nodeAdminPackagesResult = await ReadAsync<NodeAdminPackagesResult>(httpResponseMessage);
+            }
+
+            Assert.Equal([packageId_Published, packageId_Withdrawn, packageId_Stopped, packageId_User], nodeAdminPackagesResult.NodeAdminPackages!.Select(x => x.Id));
+
+            NodeAdminPackage nodeAdminPackage_Published = nodeAdminPackagesResult.NodeAdminPackages![0];
+            Assert.Equal("operator.fact.list.a", nodeAdminPackage_Published.Name);
+            Assert.Equal("1.0.0", nodeAdminPackage_Published.Version);
+            Assert.Equal(System.Convert.ToHexStringLower(SHA256.HashData(packageId_Published.ToByteArray())), nodeAdminPackage_Published.Sha256);
+            Assert.Equal(PackageTrust.System, nodeAdminPackage_Published.Trust);
+            Assert.Null(nodeAdminPackage_Published.Owner);
+            Assert.NotNull(nodeAdminPackage_Published.CreatedAt);
+            Assert.Null(nodeAdminPackage_Published.DisabledAt);
+            Assert.Null(nodeAdminPackage_Published.StoppedAt);
+
+            NodeAdminPackage nodeAdminPackage_Withdrawn = nodeAdminPackagesResult.NodeAdminPackages![1];
+            Assert.NotNull(nodeAdminPackage_Withdrawn.DisabledAt);
+            Assert.Null(nodeAdminPackage_Withdrawn.StoppedAt);
+
+            NodeAdminPackage nodeAdminPackage_Stopped = nodeAdminPackagesResult.NodeAdminPackages![2];
+            Assert.NotNull(nodeAdminPackage_Stopped.DisabledAt);
+            Assert.NotNull(nodeAdminPackage_Stopped.StoppedAt);
+
+            NodeAdminPackage nodeAdminPackage_User = nodeAdminPackagesResult.NodeAdminPackages![3];
+            Assert.Equal("2.0.0", nodeAdminPackage_User.Version);
+            Assert.Equal(PackageTrust.User, nodeAdminPackage_User.Trust);
+            Assert.Equal(nodeUser.UserId, nodeAdminPackage_User.Owner?.UserId);
+            Assert.Equal(nodeUser.Email, nodeAdminPackage_User.Owner?.Email);
+
+            // Nothing of a package itself leaves: no member beyond these, and neither the source nor the content.
+            string[] names = ["_type", "Id", "Name", "Version", "Sha256", "Trust", "Owner", "CreatedAt", "DisabledAt", "StoppedAt"];
+            Assert.All(JsonNode.Parse(text)!["NodeAdminPackages"]!.AsArray(), x => Assert.Subset(names.ToHashSet(), x!.AsObject().Select(y => y.Key).ToHashSet()));
+            Assert.DoesNotContain("secret-source", text);
+            Assert.DoesNotContain(System.Convert.ToBase64String(packageId_User.ToByteArray()), text);
+
+            // A second stop keeps the time of the first.
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorReasonAsync(nodeWebAPIHost, $"node/admin/packages/{packageId_Stopped}/stop", key, "Stopped again."))
+            {
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            }
+
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorAsync(nodeWebAPIHost, "node/admin/packages", key, null))
+            {
+                NodeAdminPackagesResult nodeAdminPackagesResult_Repeat = await ReadAsync<NodeAdminPackagesResult>(httpResponseMessage);
+                Assert.Equal(nodeAdminPackage_Stopped.StoppedAt, nodeAdminPackagesResult_Repeat.NodeAdminPackages![2].StoppedAt);
+            }
+
+            // A database from before the column: listed without stops, and the next stop adds the column.
+            await ExecuteAsync(npgsqlConnection, "ALTER TABLE node.package DROP COLUMN stopped_at");
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorAsync(nodeWebAPIHost, "node/admin/packages", key, null))
+            {
+                NodeAdminPackagesResult nodeAdminPackagesResult_Old = await ReadAsync<NodeAdminPackagesResult>(httpResponseMessage);
+                Assert.Equal(4, nodeAdminPackagesResult_Old.NodeAdminPackages!.Count);
+                Assert.All(nodeAdminPackagesResult_Old.NodeAdminPackages, x => Assert.Null(x.StoppedAt));
+            }
+
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorReasonAsync(nodeWebAPIHost, $"node/admin/packages/{packageId_Published}/stop", key, "Stopped after the upgrade."))
+            {
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            }
+
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.package WHERE stopped_at IS NOT NULL"));
         }
 
         /// <summary>
