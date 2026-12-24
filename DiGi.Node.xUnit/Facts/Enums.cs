@@ -18,7 +18,7 @@ namespace DiGi.Node.xUnit
         [InlineData(typeof(NodeState), "Undefined Idle Busy Paused Updating")]
         [InlineData(typeof(NodeBusyReason), "Undefined BudgetFull OtherWindowsUser LowMemory UserActive OnBattery")]
         [InlineData(typeof(NodeJobStatus), "Undefined Queued Claimed Running CancelRequested Interrupted AwaitingApproval Succeeded=10 Failed Canceled Expired")]
-        [InlineData(typeof(NodeJobReason), "Undefined User NodeOwner AccessRevoked NodeDeleted LeaseExpired Shutdown Sleep NodeExit Update CompletedElsewhere Timeout Crash PackageRejected LowMemory UserActive HandedBack ApprovalDenied ApprovalExpired AiPaused AccountDeleted PackageDisabled AtMachine GpuUnavailable OutputMismatch OutputLimitExceeded QuotaExceeded StoppedByOperator OnBattery NeverStarted MemoryLimit=30 FanOutLimitExceeded DeadlineExceeded StepFailed EmptyCollection ArtifactMissing")]
+        [InlineData(typeof(NodeJobReason), "Undefined User NodeOwner AccessRevoked NodeDeleted LeaseExpired Shutdown Sleep NodeExit Update CompletedElsewhere Timeout Crash PackageRejected LowMemory UserActive HandedBack ApprovalDenied ApprovalExpired AiPaused AccountDeleted PackageDisabled AtMachine GpuUnavailable OutputMismatch OutputLimitExceeded QuotaExceeded StoppedByOperator OnBattery NeverStarted MemoryLimit=30 FanOutLimitExceeded DeadlineExceeded StepFailed EmptyCollection ArtifactMissing ParametersRefused")]
         [InlineData(typeof(NodeJobTarget), "Undefined Node OwnNodes AnyAccessibleNode")]
         [InlineData(typeof(NodeAccessRole), "Undefined Owner Member")]
         [InlineData(typeof(NodeKeyKind), "Undefined Software Tpm")]

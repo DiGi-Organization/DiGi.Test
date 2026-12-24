@@ -13,7 +13,7 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
         /// <summary>
         /// The EPSG:2180 position of the solar fixtures: central Warsaw, where <c>GIS.Analytical.Modify.UpdateBuildingInformation</c> stamps coordinates and the IMGW fixture's station is. The same as the solar fixtures of <c>DiGi.GIS.Analytical.Solar.xUnit</c>.
         /// </summary>
-        private static readonly Point2D SolarFixture_Origin = new(638000, 486000);
+        internal static readonly Point2D SolarFixture_Origin = new(638000, 486000);
 
         /// <summary>
         /// Builds a stamped rectangular prism building of one space: four walls, a floor and a flat roof, every face built from its 3D corners with its outward normal.
@@ -25,7 +25,7 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
         /// <param name="depth">The north-south length, in metres.</param>
         /// <param name="height">The height, in metres.</param>
         /// <returns>The building model, stamped with its coordinates and time zone as a downloaded model is, and with its reference.</returns>
-        private static BuildingModel SolarFixture_Box(string reference, double x, double y, double width, double depth, double height)
+        internal static BuildingModel SolarFixture_Box(string reference, double x, double y, double width, double depth, double height)
         {
             List<Point2D> point2Ds =
             [
@@ -82,7 +82,7 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
         /// Reads the IMGW Warsaw weather file of <c>DiGi.Test/files</c>: the typical year of Warszawa-Okęcie (WMO 123750; ministry data, CC0 1.0).
         /// </summary>
         /// <returns>The EPW file.</returns>
-        private static EPWFile SolarFixture_EPWFile()
+        internal static EPWFile SolarFixture_EPWFile()
         {
             string? path = Core.xUnit.Query.FilePath(Assembly.GetExecutingAssembly(), "POL_MZ_Warszawa-Chopina.Intl.AP.123750_IMGW.epw");
             Assert.False(string.IsNullOrWhiteSpace(path));
