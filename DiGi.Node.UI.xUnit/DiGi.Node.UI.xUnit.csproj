@@ -33,6 +33,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\DiGi.Core.xUnit\DiGi.Core.xUnit.csproj" />
+    <!-- One fact starts the solar package in the sandbox; its inputs are made there. -->
+    <ProjectReference Include="..\DiGi.Node.Packages.Solar.xUnit\DiGi.Node.Packages.Solar.xUnit.csproj" />
     <!-- The tray facts run against the in-process node server of the WebAPI facts. -->
     <ProjectReference Include="..\DiGi.Node.WebAPI.xUnit\DiGi.Node.WebAPI.xUnit.csproj" />
   </ItemGroup>

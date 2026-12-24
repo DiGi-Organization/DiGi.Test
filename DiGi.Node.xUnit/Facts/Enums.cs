@@ -29,6 +29,7 @@ namespace DiGi.Node.xUnit
         [InlineData(typeof(NodeSignatureAlgorithm), "Undefined EcdsaP256Sha256")]
         [InlineData(typeof(PackageTrust), "Undefined System User")]
         [InlineData(typeof(PackageKind), "Undefined Step Task Library Tool")]
+        [InlineData(typeof(PackageMapScale), "Undefined Sequential Diverging")]
         [InlineData(typeof(PackagePortCount), "Undefined One Many")]
         [InlineData(typeof(NodeArtifactKind), "Undefined Object File")]
         [InlineData(typeof(NodeArtifactRole), "Undefined Input Intermediate Output")]
