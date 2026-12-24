@@ -178,6 +178,7 @@ namespace DiGi.Node.xUnit
                 (NodeEventType.NodeOffline, NodeEventSeverity.Notice, NodeEventCategory.Machines),
                 (NodeEventType.NodeUpdateAvailable, NodeEventSeverity.Notice, NodeEventCategory.Machines),
                 (NodeEventType.NodeKeyDowngraded, NodeEventSeverity.Warning, NodeEventCategory.Machines),
+                (NodeEventType.NodeDisputeCleared, NodeEventSeverity.Notice, NodeEventCategory.Machines),
                 (NodeEventType.JobStarted, NodeEventSeverity.Info, NodeEventCategory.Info),
                 (NodeEventType.JobCreated, NodeEventSeverity.Info, NodeEventCategory.Info),
                 (NodeEventType.JobCreated, NodeEventSeverity.Notice, NodeEventCategory.Jobs),

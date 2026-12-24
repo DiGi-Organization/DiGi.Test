@@ -155,6 +155,74 @@ namespace DiGi.Node.WebAPI.xUnit
             }
         }
 
+        /// <summary>
+        /// Proves the withdrawal of a package at its route (05, the table <c>node.package</c>): its running job runs on and completes, its waiting job is not handed out and is cancelled with the reason <c>PackageDisabled</c> by the next pass of the sweep, a repeat answers 200, an unknown package answers 404, and a request that is refused leaves the package as it was.
+        /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeAdminPackagesController_Disable_RunningJobsFinish()
+        {
+            string key = $"operator-{Guid.NewGuid():N}";
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(true, key));
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (Guid nodeId, string sessionToken) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertOperatorPackageAsync(npgsqlConnection, "operator.fact.disabled");
+            Guid jobId_Running = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+            NodeJobClaimResult nodeJobClaimResult = await ClaimAsync(nodeWebAPIHost, sessionToken);
+            Assert.Equal(jobId_Running, nodeJobClaimResult.JobId);
+            using (HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId_Running}/start", sessionToken, new NodeJobRequest(nodeJobClaimResult.ClaimId)))
+            {
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            }
+
+            Guid jobId_Waiting = await InsertTestJobAsync(npgsqlConnection, nodeUser, packageId, nodeId);
+            string route = $"node/admin/packages/{packageId}/disable";
+            string command_Disabled = $"SELECT count(*) FROM node.package WHERE id = '{packageId}' AND disabled_at IS NOT NULL";
+
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorAsync(nodeWebAPIHost, route, key + "x", "{\"Reason\":\"Another key.\"}"))
+            {
+                Assert.Equal(HttpStatusCode.Unauthorized, httpResponseMessage.StatusCode);
+            }
+
+            Assert.Equal("0", await ScalarAsync(npgsqlConnection, command_Disabled));
+
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorReasonAsync(nodeWebAPIHost, route, key, "The package is faulty."))
+            {
+                Assert.Equal((0, 0), await OperatorCountsAsync(httpResponseMessage));
+            }
+
+            Assert.Equal("1", await ScalarAsync(npgsqlConnection, command_Disabled));
+            Assert.Equal("3,0", await OperatorJobAsync(npgsqlConnection, jobId_Running));
+            Assert.Equal("1,0", await OperatorJobAsync(npgsqlConnection, jobId_Waiting));
+
+            using (HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId_Running}/complete", sessionToken, new NodeJobCompleteRequest(nodeJobClaimResult.ClaimId, "{\"done\": 1}", null, null)))
+            {
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            }
+
+            using (HttpResponseMessage httpResponseMessage = await PostJsonAsync(nodeWebAPIHost, "node/jobs/claim", sessionToken, null))
+            {
+                Assert.Equal(HttpStatusCode.NoContent, httpResponseMessage.StatusCode);
+            }
+
+            _ = await nodeWebAPIHost.Converter.SweepNodeJobsAsync(null, null);
+            Assert.Equal($"{(int)NodeJobStatus.Canceled},{(int)NodeJobReason.PackageDisabled}", await OperatorJobAsync(npgsqlConnection, jobId_Waiting));
+
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorReasonAsync(nodeWebAPIHost, route, key, "Withdrawn again."))
+            {
+                Assert.Equal((0, 0), await OperatorCountsAsync(httpResponseMessage));
+            }
+
+            using (HttpResponseMessage httpResponseMessage = await SendOperatorReasonAsync(nodeWebAPIHost, $"node/admin/packages/{Guid.NewGuid()}/disable", key, "No such package."))
+            {
+                Assert.Equal(HttpStatusCode.NotFound, httpResponseMessage.StatusCode);
+            }
+        }
+
         private static readonly byte[] operatorFileBytes = System.Text.Encoding.UTF8.GetBytes("assembly");
 
         /// <summary>

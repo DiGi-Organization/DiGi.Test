@@ -16,7 +16,7 @@ namespace DiGi.Node.WebAPI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Proves that every operator route of stage 8 (stop, resume, stop of one package, disconnection of an account, publishing of a package) answers 401 to everything but the exact operator key, and that the 401 comes before anything happens: a configuration that is off or has a blank key denies even the key it would hold, a request without the header, with another key, with the key in another case, with a user session (fresh too), a personal access token, a machine session or a job token is denied, and a denied request changes nothing in the database. The exact key passes the gate: the same routes then answer 400 to a body that holds no reason or no package.
+        /// Proves that every operator route that changes or lists something (stop, resume, stop of one package, disconnection of an account, publishing of a package, the machine list, the job list, the clearing of a dispute, the withdrawal of a package) answers 401 to everything but the exact operator key, and that the 401 comes before anything happens: a configuration that is off or has a blank key denies even the key it would hold, a request without the header, with another key, with the key in another case, with a user session (fresh too), a personal access token, a machine session or a job token is denied, and a denied request changes nothing in the database. The exact key passes the gate: the same routes then answer 400 to a body that holds no reason or no package, and the two lists answer 200 (503 without a database).
         /// <para>The denials need no database. The proof that nothing changed and the machine session run when the test database of D12 is configured (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
         /// </summary>
         [MediumSkippableFact]
@@ -26,18 +26,22 @@ namespace DiGi.Node.WebAPI.xUnit
             const string body_Reason = "{\"Reason\":\"The fact calls the route.\"}";
             const string body_Package = "{\"Signature\":{\"Algorithm\":1,\"KeyId\":\"release\",\"Value\":\"AA==\"},\"Content\":\"AA==\"}";
 
-            List<(string Name, string Route, string Body)> routes =
+            List<(string Name, string Route, string? Body)> routes =
             [
                 ("stop", "node/admin/stop", body_Reason),
                 ("resume", "node/admin/resume", body_Reason),
                 ("package stop", $"node/admin/packages/{Guid.NewGuid()}/stop", body_Reason),
                 ("disconnect", "node/admin/accounts/1/disconnect", body_Reason),
                 ("publish", "node/admin/packages", body_Package),
+                ("machines", "node/admin/nodes", null),
+                ("jobs", "node/admin/jobs", null),
+                ("dispute clear", $"node/admin/nodes/{Guid.NewGuid()}/dispute/clear", body_Reason),
+                ("package disable", $"node/admin/packages/{Guid.NewGuid()}/disable", body_Reason),
             ];
 
             await using (NodeWebAPIHost nodeWebAPIHost_Off = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(false, key)))
             {
-                foreach ((string name, string route, string body) in routes)
+                foreach ((string name, string route, string? body) in routes)
                 {
                     using HttpResponseMessage httpResponseMessage = await SendOperatorAsync(nodeWebAPIHost_Off, route, key, body);
                     Assert.True(httpResponseMessage.StatusCode == HttpStatusCode.Unauthorized, $"{name} with a configuration that is off: {(int)httpResponseMessage.StatusCode}");
@@ -46,7 +50,7 @@ namespace DiGi.Node.WebAPI.xUnit
 
             await using (NodeWebAPIHost nodeWebAPIHost_Blank = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(true, string.Empty)))
             {
-                foreach ((string name, string route, string body) in routes)
+                foreach ((string name, string route, string? body) in routes)
                 {
                     foreach (string? key_Sent in new string?[] { null, string.Empty, " " })
                     {
@@ -89,7 +93,7 @@ namespace DiGi.Node.WebAPI.xUnit
                     ("a machine session", null, sessionToken_Node),
                 ];
 
-                foreach ((string name, string route, string body) in routes)
+                foreach ((string name, string route, string? body) in routes)
                 {
                     foreach ((string name_Request, string? key_Sent, string? token) in requests)
                     {
@@ -103,11 +107,12 @@ namespace DiGi.Node.WebAPI.xUnit
                     }
                 }
 
-                // The exact key passes the gate, so a body without a reason or a package is a 400 and not a 401.
-                foreach ((string name, string route, string _) in routes)
+                // The exact key passes the gate, so a body without a reason or a package is a 400 and not a 401, and a list is read.
+                foreach ((string name, string route, string? body) in routes)
                 {
-                    using HttpResponseMessage httpResponseMessage = await SendOperatorAsync(nodeWebAPIHost, route, key, "{}");
-                    Assert.True(httpResponseMessage.StatusCode == HttpStatusCode.BadRequest, $"{name} with the key and an empty body: {(int)httpResponseMessage.StatusCode}");
+                    HttpStatusCode httpStatusCode = body is not null ? HttpStatusCode.BadRequest : nodeWebAPIHost.HasDatabase ? HttpStatusCode.OK : HttpStatusCode.ServiceUnavailable;
+                    using HttpResponseMessage httpResponseMessage = await SendOperatorAsync(nodeWebAPIHost, route, key, body is null ? null : "{}");
+                    Assert.True(httpResponseMessage.StatusCode == httpStatusCode, $"{name} with the key: {(int)httpResponseMessage.StatusCode}");
                 }
 
                 if (npgsqlConnection is not null)
@@ -129,17 +134,17 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Sends one POST to an operator route with the operator key in the header <c>key</c> and a JSON body.
+        /// Sends one request to an operator route with the operator key in the header <c>key</c>: a POST with a JSON body, or a GET without one.
         /// </summary>
         /// <param name="nodeWebAPIHost">The running host.</param>
         /// <param name="route">The route.</param>
         /// <param name="key">The operator key, or null for no header.</param>
-        /// <param name="body">The JSON text of the body.</param>
+        /// <param name="body">The JSON text of the body, or null for a GET.</param>
         /// <param name="token">A <c>Bearer</c> credential to send as well, or null for none.</param>
         /// <returns>The answer, which the caller holds in a using block.</returns>
-        private static async Task<HttpResponseMessage> SendOperatorAsync(NodeWebAPIHost nodeWebAPIHost, string route, string? key, string body, string? token = null)
+        private static async Task<HttpResponseMessage> SendOperatorAsync(NodeWebAPIHost nodeWebAPIHost, string route, string? key, string? body, string? token = null)
         {
-            using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, route) { Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
+            using HttpRequestMessage httpRequestMessage = new(body is null ? HttpMethod.Get : HttpMethod.Post, route) { Content = body is null ? null : new StringContent(body, System.Text.Encoding.UTF8, "application/json") };
             if (key is not null)
             {
                 httpRequestMessage.Headers.Add("key", key);
