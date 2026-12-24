@@ -74,6 +74,15 @@
     <Reference Include="DiGi.GIS.Analytical.Solar">
       <HintPath>..\..\DiGi.GIS.Analytical\bin\DiGi.GIS.Analytical.Solar.dll</HintPath>
     </Reference>
+    <Reference Include="DiGi.Node">
+      <HintPath>..\..\DiGi.Node\bin\DiGi.Node.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Node.Runtime">
+      <HintPath>..\..\DiGi.Node\bin\DiGi.Node.Runtime.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Node.Runtime.Testing">
+      <HintPath>..\..\DiGi.Node\bin\DiGi.Node.Runtime.Testing.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.Solar">
       <HintPath>..\..\DiGi.Solar\bin\DiGi.Solar.dll</HintPath>
     </Reference>

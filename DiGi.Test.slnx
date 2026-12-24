@@ -537,11 +537,17 @@
     </Project>
   </Folder>
   <Folder Name="/Node/">
+    <Project Path="../DiGi.Node/DiGi.Node.Runtime.Testing/DiGi.Node.Runtime.Testing.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
+      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
+    </Project>
     <Project Path="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
     <Project Path="../DiGi.Node/DiGi.Node/DiGi.Node.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
     </Project>
     <Project Path="DiGi.Node.xUnit/DiGi.Node.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime.Testing/DiGi.Node.Runtime.Testing.csproj" />
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
       <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
@@ -758,6 +764,7 @@
       <BuildDependency Project="../DiGi.GIS.IO/DiGi.GIS.IO/DiGi.GIS.IO.csproj" />
     </Project>
     <Project Path="DiGi.GIS.PostgreSQL.Solar.xUnit/DiGi.GIS.PostgreSQL.Solar.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime.Testing/DiGi.Node.Runtime.Testing.csproj" />
       <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
