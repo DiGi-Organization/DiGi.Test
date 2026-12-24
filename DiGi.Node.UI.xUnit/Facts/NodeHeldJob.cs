@@ -175,6 +175,29 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
+        /// A timer that ends the wait a little early does not cost another second: the next attempt is made. A real rest of the wait is kept (DiGi.Node#12).
+        /// </summary>
+        [Fact]
+        public async Task NodeHeldJob_EarlyTimerAsksAgain()
+        {
+            await StubSessionAsync(async (nodeSession, stubNodeServer, stubNodeHandler, nodeTestClock, identityPath) =>
+            {
+                nodeSession.IsJobHeld = true;
+                stubNodeServer.Status = 401;
+                Assert.Null(await nodeSession.GetTokenAsync());
+
+                DateTimeOffset nextAttemptAt = nodeSession.NextAttemptAt!.Value;
+                nodeTestClock.UtcNow = nextAttemptAt - TimeSpan.FromMilliseconds(51);
+                Assert.Null(await nodeSession.GetTokenAsync());
+                Assert.Equal(nextAttemptAt, nodeSession.NextAttemptAt);
+
+                nodeTestClock.UtcNow = nextAttemptAt - TimeSpan.FromMilliseconds(20);
+                Assert.Null(await nodeSession.GetTokenAsync());
+                Assert.Equal(nodeTestClock.UtcNow + TimeSpan.FromSeconds(2), nodeSession.NextAttemptAt);
+            });
+        }
+
+        /// <summary>
         /// While a job is held the heartbeat too is repeated after 1 s, doubled up to 60 s.
         /// </summary>
         [Fact]
