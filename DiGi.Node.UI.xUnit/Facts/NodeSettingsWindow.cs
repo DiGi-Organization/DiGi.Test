@@ -134,6 +134,53 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
+        /// "Reset to default" can be clicked only while the value of its row is not the default.
+        /// </summary>
+        [Fact]
+        public void NodeSettingsWindow_ResetIsEnabledOnlyAwayFromTheDefault()
+        {
+            RunSta(() =>
+            {
+                SettingsWindow settingsWindow = new(new NodeSettingOptions() { MaxCpuPercent = 60, Paused = true }, true, null);
+                foreach (PropertyInfo propertyInfo in SettingProperties())
+                {
+                    Assert.Equal(propertyInfo.Name is "MaxCpuPercent" or "Paused", Named<Button>(settingsWindow, "Button_Reset_" + propertyInfo.Name).IsEnabled);
+                }
+
+                Click(settingsWindow, "Button_Reset_MaxCpuPercent");
+                Click(settingsWindow, "Button_Reset_Paused");
+                Named<TextBox>(settingsWindow, "TextBox_DisplayName").Text = "Studio";
+                Named<CheckBox>(settingsWindow, "CheckBox_StartWithWindows").IsChecked = false;
+
+                Assert.False(Named<Button>(settingsWindow, "Button_Reset_MaxCpuPercent").IsEnabled);
+                Assert.False(Named<Button>(settingsWindow, "Button_Reset_Paused").IsEnabled);
+                Assert.True(Named<Button>(settingsWindow, "Button_Reset_DisplayName").IsEnabled);
+                Assert.True(Named<Button>(settingsWindow, "Button_Reset_StartWithWindows").IsEnabled);
+
+                return Task.CompletedTask;
+            });
+        }
+
+        /// <summary>
+        /// The palette for a contrast theme of Windows replaces every colour of the DiGi theme and adds none.
+        /// </summary>
+        [Fact]
+        public void NodeSettingsWindow_ContrastPaletteHasEveryColour()
+        {
+            RunSta(() =>
+            {
+                SettingsWindow settingsWindow = new(null, false, null);
+                ResourceDictionary resourceDictionary = new() { Source = new Uri(DiGi.Node.UI.Constants.ResourceName.HighContrast, UriKind.Relative) };
+
+                List<string> keys = [.. settingsWindow.Resources.MergedDictionaries[0].Keys.OfType<string>().Where(x => x.StartsWith("SolidColorBrush_", StringComparison.Ordinal)).Order()];
+                Assert.NotEmpty(keys);
+                Assert.Equal(keys, resourceDictionary.Keys.OfType<string>().Order());
+
+                return Task.CompletedTask;
+            });
+        }
+
+        /// <summary>
         /// A refused change writes nothing, and the window names the values that disagree by their labels.
         /// </summary>
         [Fact]

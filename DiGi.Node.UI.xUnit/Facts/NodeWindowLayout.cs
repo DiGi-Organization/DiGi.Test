@@ -87,7 +87,7 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
-        /// The settings window laid out off screen at 500 x 400, with every row shown and an error: Save, Cancel and the error stay inside, every row is reachable by scrolling and nothing is cut off.
+        /// The settings window laid out off screen at its width (560) and a height of 400, with every row shown and an error: Save, Cancel and the error stay inside, every row is reachable by scrolling and nothing is cut off.
         /// </summary>
         [Fact]
         public void NodeWindowLayout_SettingsWindow()
