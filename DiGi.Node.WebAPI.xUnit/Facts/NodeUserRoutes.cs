@@ -70,6 +70,7 @@ namespace DiGi.Node.WebAPI.xUnit
             [
                 "GET node/user/nodes",
                 "GET node/user/nodes/{id}/fit",
+                "POST node/user/nodes/{id}/dispute/clear",
                 "GET node/user/packages",
                 "GET node/user/packages/{id}/fit",
                 "GET node/user/jobs",

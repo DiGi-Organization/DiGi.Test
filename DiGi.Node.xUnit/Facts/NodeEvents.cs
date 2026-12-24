@@ -130,6 +130,9 @@ namespace DiGi.Node.xUnit
             Assert.Contains("by an access token", Query.NodeEventText(NodeEventType.JobCreated, "{\"packageName\":\"A\"}", NodeEventActor.AccessToken));
             Assert.DoesNotContain(" by ", Query.NodeEventText(NodeEventType.JobCreated, eventData_Full));
 
+            Assert.Equal("An owner cleared the dispute mark of machine 'M'.", Query.NodeEventText(NodeEventType.NodeDisputeCleared, "{\"machineName\":\"M\"}", NodeEventActor.User));
+            Assert.Equal("The operator cleared the dispute mark of machine 'M'.", Query.NodeEventText(NodeEventType.NodeDisputeCleared, "{\"machineName\":\"M\"}", NodeEventActor.Operator));
+
             Assert.Contains("a step cannot run with the values it was given", Query.NodeEventText(NodeEventType.WorkflowFailed, "{\"workflowName\":\"A\",\"reason\":36}"));
             Assert.Equal("Job 'A' was cancelled by you.", Query.NodeEventText(NodeEventType.JobCanceled, "{\"packageName\":\"A\",\"reason\":1}"));
             Assert.Equal("Job 'A' was cancelled by the machine's owner.", Query.NodeEventText(NodeEventType.JobCanceled, "{\"packageName\":\"A\",\"reason\":\"NodeOwner\"}"));
