@@ -1,0 +1,86 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<gml:FeatureCollection xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xlink="http://www.w3.org/1999/xlink" xmlns:gml="http://www.opengis.net/gml/3.2" xmlns:ot="urn:gugik:specyfikacje:gmlas:bazaDanychObiektowTopograficznych10k:2.0" gml:id="DiGi_Test_BDOT10k_BuildingGeometrySource" xsi:schemaLocation="urn:gugik:specyfikacje:gmlas:bazaDanychObiektowTopograficznych10k:2.0 ../XSD/BDOT10k_BDOO.xsd">
+	<gml:featureMember>
+		<ot:OT_BUBD_A gml:id="id_00000000-0000-0000-0000-000000000001">
+			<ot:lokalnyId>00000000-0000-0000-0000-000000000001</ot:lokalnyId>
+			<ot:przestrzenNazw>PL.PZGiK.337.BDOT10k</ot:przestrzenNazw>
+			<ot:wersja>2023-12-31T12:00:00</ot:wersja>
+			<ot:poczatekWersjiObiektu>2023-12-31T12:00:00</ot:poczatekWersjiObiektu>
+			<ot:oznaczenieZmiany>GI-TOPO.600.116.2023</ot:oznaczenieZmiany>
+			<ot:zrodloDanychGeometrycznych>EGiB</ot:zrodloDanychGeometrycznych>
+			<ot:kategoriaIstnienia>eksploatowany</ot:kategoriaIstnienia>
+			<ot:kodKarto10k>0010_318_1</ot:kodKarto10k>
+			<ot:kodKst>110</ot:kodKst>
+			<ot:funkcjaOgolnaBudynku>budynki mieszkalne</ot:funkcjaOgolnaBudynku>
+			<ot:funkcjaSzczegolowaBudynku>budynek jednorodzinny</ot:funkcjaSzczegolowaBudynku>
+			<ot:funkcjaSzczegolowaBudynku>siedziba firmy lub firm</ot:funkcjaSzczegolowaBudynku>
+			<ot:przewazajacaFunkcjaBudynku>budynek jednorodzinny</ot:przewazajacaFunkcjaBudynku>
+			<ot:liczbaKondygnacji>2</ot:liczbaKondygnacji>
+			<ot:identyfikatorEGiB>PL.PZGIK.nr_ewid.5f3ced79-5000-40ff-b475-34d80d48a661</ot:identyfikatorEGiB>
+			<ot:geometria>
+				<gml:Polygon gml:id="id-geometry-1" srsName="EPSG:2180" srsDimension="2">
+					<gml:exterior>
+						<gml:LinearRing>
+							<gml:posList>301702.67 376629.97 301708.97 376635.58 301702.74 376642.41 301696.56 376636.67 301702.67 376629.97</gml:posList>
+						</gml:LinearRing>
+					</gml:exterior>
+				</gml:Polygon>
+			</ot:geometria>
+		</ot:OT_BUBD_A>
+	</gml:featureMember>
+	<gml:featureMember>
+		<ot:OT_BUBD_A gml:id="id_00000000-0000-0000-0000-000000000002">
+			<ot:lokalnyId>00000000-0000-0000-0000-000000000002</ot:lokalnyId>
+			<ot:przestrzenNazw>PL.PZGiK.337.BDOT10k</ot:przestrzenNazw>
+			<ot:wersja>2023-12-31T12:00:00</ot:wersja>
+			<ot:poczatekWersjiObiektu>2023-12-31T12:00:00</ot:poczatekWersjiObiektu>
+			<ot:oznaczenieZmiany>GI-TOPO.600.116.2023</ot:oznaczenieZmiany>
+			<ot:zrodloDanychGeometrycznych>ortofotomapa</ot:zrodloDanychGeometrycznych>
+			<ot:kategoriaIstnienia>eksploatowany</ot:kategoriaIstnienia>
+			<ot:kodKarto10k>0010_318_1</ot:kodKarto10k>
+			<ot:kodKst>110</ot:kodKst>
+			<ot:funkcjaOgolnaBudynku>budynki mieszkalne</ot:funkcjaOgolnaBudynku>
+			<ot:funkcjaSzczegolowaBudynku>budynek jednorodzinny</ot:funkcjaSzczegolowaBudynku>
+			<ot:funkcjaSzczegolowaBudynku>siedziba firmy lub firm</ot:funkcjaSzczegolowaBudynku>
+			<ot:przewazajacaFunkcjaBudynku>budynek jednorodzinny</ot:przewazajacaFunkcjaBudynku>
+			<ot:liczbaKondygnacji>2</ot:liczbaKondygnacji>
+			<ot:identyfikatorEGiB>PL.PZGIK.nr_ewid.5f3ced79-5000-40ff-b475-34d80d48a661</ot:identyfikatorEGiB>
+			<ot:geometria>
+				<gml:Polygon gml:id="id-geometry-2" srsName="EPSG:2180" srsDimension="2">
+					<gml:exterior>
+						<gml:LinearRing>
+							<gml:posList>301702.67 376629.97 301708.97 376635.58 301702.74 376642.41 301696.56 376636.67 301702.67 376629.97</gml:posList>
+						</gml:LinearRing>
+					</gml:exterior>
+				</gml:Polygon>
+			</ot:geometria>
+		</ot:OT_BUBD_A>
+	</gml:featureMember>
+	<gml:featureMember>
+		<ot:OT_BUBD_A gml:id="id_00000000-0000-0000-0000-000000000003">
+			<ot:lokalnyId>00000000-0000-0000-0000-000000000003</ot:lokalnyId>
+			<ot:przestrzenNazw>PL.PZGiK.337.BDOT10k</ot:przestrzenNazw>
+			<ot:wersja>2023-12-31T12:00:00</ot:wersja>
+			<ot:poczatekWersjiObiektu>2023-12-31T12:00:00</ot:poczatekWersjiObiektu>
+			<ot:oznaczenieZmiany>GI-TOPO.600.116.2023</ot:oznaczenieZmiany>
+			<ot:kategoriaIstnienia>eksploatowany</ot:kategoriaIstnienia>
+			<ot:kodKarto10k>0010_318_1</ot:kodKarto10k>
+			<ot:kodKst>110</ot:kodKst>
+			<ot:funkcjaOgolnaBudynku>budynki mieszkalne</ot:funkcjaOgolnaBudynku>
+			<ot:funkcjaSzczegolowaBudynku>budynek jednorodzinny</ot:funkcjaSzczegolowaBudynku>
+			<ot:funkcjaSzczegolowaBudynku>siedziba firmy lub firm</ot:funkcjaSzczegolowaBudynku>
+			<ot:przewazajacaFunkcjaBudynku>budynek jednorodzinny</ot:przewazajacaFunkcjaBudynku>
+			<ot:liczbaKondygnacji>2</ot:liczbaKondygnacji>
+			<ot:identyfikatorEGiB>PL.PZGIK.nr_ewid.5f3ced79-5000-40ff-b475-34d80d48a661</ot:identyfikatorEGiB>
+			<ot:geometria>
+				<gml:Polygon gml:id="id-geometry-3" srsName="EPSG:2180" srsDimension="2">
+					<gml:exterior>
+						<gml:LinearRing>
+							<gml:posList>301702.67 376629.97 301708.97 376635.58 301702.74 376642.41 301696.56 376636.67 301702.67 376629.97</gml:posList>
+						</gml:LinearRing>
+					</gml:exterior>
+				</gml:Polygon>
+			</ot:geometria>
+		</ot:OT_BUBD_A>
+	</gml:featureMember>
+</gml:FeatureCollection>
