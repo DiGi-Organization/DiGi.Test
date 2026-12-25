@@ -143,6 +143,11 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.Equal((100, 100, NodeSettingSource.Platform, 100, 60, 1, 1000), (nodeSettingResult_All.Value, nodeSettingResult_All.Allowed, nodeSettingResult_All.Source, nodeSettingResult_All.PlatformValue, nodeSettingResult_All.DefaultValue, nodeSettingResult_All.Minimum, nodeSettingResult_All.Maximum));
             Assert.Null(nodeSettingResult_All.AccountValue);
 
+            // What the operator's page shows of a setting comes with it, so the page keeps no list of its own.
+            Assert.Equal(("New jobs per account and hour", "jobs"), (nodeSettingResult_All.Description, nodeSettingResult_All.Unit));
+            Assert.Contains(NodeSettingSource.Account, nodeSettingResult_All.NodeSettingSources!);
+            Assert.All(nodeSettingResults_All, x => Assert.False(string.IsNullOrWhiteSpace(x.Description), x.Key));
+
             using HttpResponseMessage httpResponseMessage_User = await SendAdminSettingAsync(nodeWebAPIHost, HttpMethod.Get, key, null, null, nodeUser.UserId);
             NodeSettingsResult nodeSettingsResult_User = await ReadAsync<NodeSettingsResult>(httpResponseMessage_User);
             NodeSettingResult nodeSettingResult_User = nodeSettingsResult_User.NodeSettingResults!.First(x => x.Key == "jobs.maxPerHour");

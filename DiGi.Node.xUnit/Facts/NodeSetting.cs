@@ -89,6 +89,24 @@ namespace DiGi.Node.xUnit
         }
 
         /// <summary>
+        /// Verifies that a result carries what a page shows of its setting (meaning, unit and levels) and keeps it through JSON, so a page needs no list of its own.
+        /// </summary>
+        [Fact]
+        public void NodeSettingResult_CarriesDefinition()
+        {
+            Assert.All(DiGi.Node.Create.NodeSettingDefinitions(), x =>
+            {
+                string? json = Core.Convert.ToSystem_String(Query.NodeSettingResult(x, null, null, null)!);
+                NodeSettingResult? nodeSettingResult = Core.Convert.ToDiGi<NodeSettingResult>(json)?.FirstOrDefault();
+
+                Assert.NotNull(nodeSettingResult);
+                Assert.Equal(Query.NodeSettingDescription(x.Key), nodeSettingResult.Description);
+                Assert.Equal(x.Unit, nodeSettingResult.Unit);
+                Assert.Equal(x.NodeSettingSources, nodeSettingResult.NodeSettingSources);
+            });
+        }
+
+        /// <summary>
         /// Verifies that an unknown key has no result, also one that differs only in case.
         /// </summary>
         [Fact]

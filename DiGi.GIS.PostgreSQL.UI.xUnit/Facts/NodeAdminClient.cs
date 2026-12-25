@@ -74,34 +74,31 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
         }
 
         /// <summary>
-        /// Whether a setting is offered for one account comes from the settings list of DiGi.Node, and a key this application does not know offers none.
+        /// A setting's meaning, unit and levels are what the server sends, so a key this application has never heard of is complete; without levels only the value for everybody is offered.
         /// </summary>
         [Fact]
         public void NodeAdminSettingRows()
         {
-            List<NodeSettingDefinition> nodeSettingDefinitions = DiGi.Node.Create.NodeSettingDefinitions();
-            NodeSettingDefinition nodeSettingDefinition_Account = nodeSettingDefinitions.First(x => x.NodeSettingSources!.Contains(NodeSettingSource.Account));
-            NodeSettingDefinition nodeSettingDefinition_Platform = nodeSettingDefinitions.First(x => x.NodeSettingSources!.Contains(NodeSettingSource.Platform) && !x.NodeSettingSources!.Contains(NodeSettingSource.Account));
-
-            NodeSettingResult Result(string? key)
+            static NodeSettingResult Result(string key, List<NodeSettingSource>? nodeSettingSources)
             {
-                return new NodeSettingResult(key, 3, NodeSettingSource.Platform, 3, 3, null, null, 2, 1, 5, null, false);
+                return new NodeSettingResult(key, 3, NodeSettingSource.Platform, 3, 3, null, null, 2, 1, 5, null, false, $"Meaning of {key}", "items", nodeSettingSources);
             }
 
             List<NodeAdminSettingRow>? nodeAdminSettingRows = Create.NodeAdminSettingRows(new NodeSettingsResult(
-                [Result(nodeSettingDefinition_Account.Key), Result(nodeSettingDefinition_Platform.Key), Result("later.setting")],
-                [new NodeSettingUsage(nodeSettingDefinition_Account.Key, 4)]));
+                [
+                    Result("later.perAccount", [NodeSettingSource.Platform, NodeSettingSource.Account]),
+                    Result("later.everybody", [NodeSettingSource.Platform]),
+                    Result("later.ownChoice", [NodeSettingSource.User]),
+                    Result("later.unsaid", null),
+                ],
+                [new NodeSettingUsage("later.perAccount", 4)]));
 
             Assert.NotNull(nodeAdminSettingRows);
-            Assert.Equal(3, nodeAdminSettingRows.Count);
-            Assert.True(nodeAdminSettingRows[0].IsAccountSettable);
+            Assert.Equal("Meaning of later.perAccount", nodeAdminSettingRows[0].Description);
+            Assert.Equal("items", nodeAdminSettingRows[0].Unit);
             Assert.Equal(4, nodeAdminSettingRows[0].Usage);
-            Assert.False(string.IsNullOrWhiteSpace(nodeAdminSettingRows[0].Description));
             Assert.Equal("1 – 5", nodeAdminSettingRows[0].Range);
-            Assert.False(nodeAdminSettingRows[1].IsAccountSettable);
-            Assert.True(nodeAdminSettingRows[1].IsPlatformSettable);
-            Assert.False(nodeAdminSettingRows[2].IsAccountSettable);
-            Assert.Null(nodeAdminSettingRows[2].Description);
+            Assert.Equal([(true, true), (true, false), (false, false), (true, false)], nodeAdminSettingRows.Select(x => (x.IsPlatformSettable, x.IsAccountSettable)).ToList());
             Assert.Null(Create.NodeAdminSettingRows(null));
         }
 

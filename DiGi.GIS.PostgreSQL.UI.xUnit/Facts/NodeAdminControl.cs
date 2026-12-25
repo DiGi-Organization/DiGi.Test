@@ -274,10 +274,6 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
 
         private static NodeAdminHandler CreateNodeAdminHandler()
         {
-            List<NodeSettingDefinition> nodeSettingDefinitions = DiGi.Node.Create.NodeSettingDefinitions();
-            string key_Account = nodeSettingDefinitions.First(x => x.NodeSettingSources!.Contains(NodeSettingSource.Account)).Key!;
-            string key_Platform = nodeSettingDefinitions.First(x => x.NodeSettingSources!.Contains(NodeSettingSource.Platform) && !x.NodeSettingSources!.Contains(NodeSettingSource.Account)).Key!;
-
             DateTimeOffset dateTimeOffset = new(2026, 12, 20, 10, 0, 0, TimeSpan.Zero);
             Guid nodeId = Guid.NewGuid();
             NodeUser nodeUser = new(7, "owner@node.test");
@@ -303,8 +299,8 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
 
             Answer("node/admin/settings", new NodeSettingsResult(
                 [
-                    new NodeSettingResult(key_Account, 3, NodeSettingSource.Platform, 3, 3, null, null, 2, 1, 5, null, false),
-                    new NodeSettingResult(key_Platform, 2, NodeSettingSource.Undefined, 2, null, null, null, 2, 1, 5, null, false),
+                    new NodeSettingResult("later.perAccount", 3, NodeSettingSource.Platform, 3, 3, null, null, 2, 1, 5, null, false, "A limit per account", "items", [NodeSettingSource.Platform, NodeSettingSource.Account]),
+                    new NodeSettingResult("later.everybody", 2, NodeSettingSource.Undefined, 2, null, null, null, 2, 1, 5, null, false, "A limit for everybody", "days", [NodeSettingSource.Platform]),
                 ],
                 []));
 
