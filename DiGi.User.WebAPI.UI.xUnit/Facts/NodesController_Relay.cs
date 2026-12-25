@@ -92,6 +92,36 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
+        /// Tests <see cref="NodesController.ClearDisputeAsync(UserNodeDisputeClearParameter?, System.Threading.CancellationToken)"/>: a POST to <c>{id}/dispute/clear</c> with the empty JSON object and the cookie token as <c>Bearer</c>; a body without an identifier is refused here with 400 and no cookie with 401, nothing asked; the refusals the page explains (403, 404, 409) are passed on without their bodies.
+        /// </summary>
+        [Fact]
+        public async Task NodesController_ClearDisputeAsync()
+        {
+            Guid id = new("8f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+
+            UserServiceStub userServiceStub = new((httpRequestMessage, body) => UserServiceJson(HttpStatusCode.OK, """{"Id":"8f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"}"""));
+            Assert.IsType<ContentResult>(await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).ClearDisputeAsync(new UserNodeDisputeClearParameter() { Id = id }));
+            Assert.Equal(HttpMethod.Post, userServiceStub.Requests[0].Method);
+            Assert.Equal(Constants.Default.NodeUserNodesUri + "/" + id.ToString("D") + "/dispute/clear", userServiceStub.Requests[0].RequestUri?.ToString());
+            Assert.Equal("{}", userServiceStub.Requests[0].Body);
+            Assert.Equal("Bearer good-token", userServiceStub.Requests[0].Authorization);
+
+            UserServiceStub userServiceStub_Unused = new((httpRequestMessage, body) => throw new InvalidOperationException("The service must not be asked."));
+            Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Stub(userServiceStub_Unused, HttpContext_User("good-token")).ClearDisputeAsync(null)));
+            Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Stub(userServiceStub_Unused, HttpContext_User("good-token")).ClearDisputeAsync(new UserNodeDisputeClearParameter())));
+            Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Stub(userServiceStub_Unused, HttpContext_User("good-token")).ClearDisputeAsync(new UserNodeDisputeClearParameter() { Id = Guid.Empty })));
+            Assert.Equal(StatusCodes.Status401Unauthorized, StatusCode(await NodesController_Stub(userServiceStub_Unused, HttpContext_User(null)).ClearDisputeAsync(new UserNodeDisputeClearParameter() { Id = id })));
+            Assert.Empty(userServiceStub_Unused.Requests);
+
+            foreach (HttpStatusCode httpStatusCode in new HttpStatusCode[] { HttpStatusCode.Forbidden, HttpStatusCode.NotFound, HttpStatusCode.Conflict })
+            {
+                UserServiceStub userServiceStub_Refused = new((httpRequestMessage, body) => UserServiceJson(httpStatusCode, """{"error":"diagnostics"}"""));
+                IActionResult actionResult = await NodesController_Stub(userServiceStub_Refused, HttpContext_User("good-token")).ClearDisputeAsync(new UserNodeDisputeClearParameter() { Id = id });
+                Assert.Equal((int)httpStatusCode, Assert.IsType<StatusCodeResult>(actionResult).StatusCode);
+            }
+        }
+
+        /// <summary>
         /// Tests <see cref="NodesController.GetPairingAsync(string?, System.Threading.CancellationToken)"/> and <see cref="NodesController.ApprovePairingAsync(JsonObject?, System.Threading.CancellationToken)"/>: the page's <c>code</c> reaches the upstream as <c>userCode</c>, escaped as a query value, and the approval body is forwarded as the page sent it - the upstream's own wire names.
         /// </summary>
         [Fact]

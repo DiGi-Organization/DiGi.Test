@@ -54,7 +54,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 29696);
 
             NodeOverview nodeOverview_Laptop = new(
-                NodeFixture(guid_Node_Laptop, "Laptop", "JAKUB-XPS", nodeSpecification, 88, 12500, dateTimeOffset),
+                NodeFixture(guid_Node_Laptop, "Laptop", "JAKUB-XPS", nodeSpecification, 88, 12500, dateTimeOffset, dateTimeOffset.AddHours(-5)),
                 NodeStatus.Busy,
                 NodeLoadLevel.High,
                 NodeAccessRole.Owner,
@@ -94,7 +94,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 nodeSettingResults.Add(nodeSettingResult!);
             }
 
-            WriteFixture(directory, "nodes", new NodeOverviewsResult([nodeOverview_Workstation, nodeOverview_Laptop]), "NodeOverviews", "Node", "Status", "LoadLevel", "IsDefault", "RunningJobCount", "ReservedThreads", "ReservedMemoryMiB", "DisplayName", "MachineName", "Specification", "Cpu", "PhysicalCores", "LogicalProcessors", "MemoryMiB", "Gpus", "DedicatedMemoryMiB", "FreeDiskGiB", "HasBattery", "Benchmark", "MultiThread", "CpuPercent", "DownKbps", "RttMs", "MaxCpuPercent", "Budget", "SandboxOk", "LastSeenAt");
+            WriteFixture(directory, "nodes", new NodeOverviewsResult([nodeOverview_Workstation, nodeOverview_Laptop]), "NodeOverviews", "Node", "Status", "LoadLevel", "IsDefault", "Role", "DisputedAt", "RunningJobCount", "ReservedThreads", "ReservedMemoryMiB", "DisplayName", "MachineName", "Specification", "Cpu", "PhysicalCores", "LogicalProcessors", "MemoryMiB", "Gpus", "DedicatedMemoryMiB", "FreeDiskGiB", "HasBattery", "Benchmark", "MultiThread", "CpuPercent", "DownKbps", "RttMs", "MaxCpuPercent", "Budget", "SandboxOk", "LastSeenAt");
             WriteFixture(directory, "packages", new NodePackagesResult([new NodePackage(guid_Package, new string('a', 64), packageManifest, dateTimeOffset, null)]), "NodePackages", "Id", "Manifest", "Name", "Version", "ParametersJson");
             WriteFixture(directory, "jobs", new NodeJobsResult([nodeJob_Running, nodeJob_Failed]), "NodeJobs", "PackageId", "NodeId", "ClaimedNodeId", "Status", "ProgressCurrent", "ProgressTotal", "ProgressMessage", "CreatedAt");
             WriteFixture(directory, "jobDetails", new NodeJobDetailsResult(nodeJob_Failed, ["Started.", "<img src=x onerror=alert(1)>"]), "NodeJob", "LogLines");
@@ -117,7 +117,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             WriteFixture(directory, "release", new NodeRelease("0.1.3", dateTimeOffset.AddDays(-5), 59768832, new string('b', 64), "DiGi.Node-win-Setup.exe"), "Version", "ReleasedAt", "Size", "Sha256", "FileName");
         }
 
-        private static DiGi.Node.Classes.Node NodeFixture(Guid id, string displayName, string machineName, NodeSpecification nodeSpecification, int cpuPercent, int downKbps, DateTimeOffset dateTimeOffset)
+        private static DiGi.Node.Classes.Node NodeFixture(Guid id, string displayName, string machineName, NodeSpecification nodeSpecification, int cpuPercent, int downKbps, DateTimeOffset dateTimeOffset, DateTimeOffset? disputedAt = null)
         {
             return new DiGi.Node.Classes.Node(
                 id,
@@ -146,7 +146,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 false,
                 true,
                 dateTimeOffset.AddSeconds(-4),
-                null,
+                disputedAt,
                 dateTimeOffset.AddDays(-6),
                 null);
         }

@@ -34,7 +34,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
 
             using HttpClient httpClient = webApplication.GetTestClient();
 
-            foreach (string path in new string[] { "user/nodes/remove", "user/nodes/default", "user/nodes/pairing/approve", "user/nodes/jobs", "user/nodes/jobs/cancel", "user/nodes/jobs/rerun", "user/nodes/events/read", "user/nodes/notifications", "user/nodes/settings" })
+            foreach (string path in new string[] { "user/nodes/remove", "user/nodes/default", "user/nodes/dispute/clear", "user/nodes/pairing/approve", "user/nodes/jobs", "user/nodes/jobs/cancel", "user/nodes/jobs/rerun", "user/nodes/events/read", "user/nodes/notifications", "user/nodes/settings" })
             {
                 foreach (HttpContent? httpContent in HttpContents_Form())
                 {
