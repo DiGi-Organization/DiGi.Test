@@ -38,5 +38,11 @@ namespace DiGi.Node.DevelopmentServer.Classes
         {
             return Task.FromResult(false);
         }
+
+        /// <inheritdoc/>
+        public Task<List<NodeAccessToken>?> NodeAccessTokensAsync(int? userId = null, int commandTimeout = 30, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<List<NodeAccessToken>?>([]);
+        }
     }
 }

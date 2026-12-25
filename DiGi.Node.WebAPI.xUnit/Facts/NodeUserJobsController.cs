@@ -48,7 +48,9 @@ namespace DiGi.Node.WebAPI.xUnit
             // Who asks is read from the header, never from the body.
             NodeJobCreateRequest nodeJobCreateRequest = new(packageId, NodeJobTarget.Node, nodeId, "{\"name\":\"a\"}", Guid.NewGuid());
             using HttpResponseMessage httpResponseMessage_Assistant = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, "node/user/jobs", token, nodeJobCreateRequest, DiGi.Node.Constants.HeaderName.SubjectAssistant);
-            NodeJob nodeJob_Assistant = await ReadAsync<NodeJob>(httpResponseMessage_Assistant);
+            // The AI Assistant asks first (19 §5): its job is accepted and waits for the user's answer.
+            NodeJob nodeJob_Assistant = await ReadAsync<NodeJob>(httpResponseMessage_Assistant, HttpStatusCode.Accepted);
+            Assert.Equal(NodeJobStatus.AwaitingApproval, nodeJob_Assistant.Status);
             Assert.Equal(
                 (((int)NodeJobCreator.User).ToString(CultureInfo.InvariantCulture), ((int)NodeJobCreator.Assistant).ToString(CultureInfo.InvariantCulture)),
                 (await ScalarAsync(npgsqlConnection, $"SELECT created_by FROM node.job WHERE id = '{nodeJob.Id}'"), await ScalarAsync(npgsqlConnection, $"SELECT created_by FROM node.job WHERE id = '{nodeJob_Assistant.Id}'")));

@@ -43,6 +43,8 @@ namespace DiGi.Node.xUnit
                 NodeEventType.AccountDisconnected => ["(2)"],
                 NodeEventType.OperatorAlarm => ["free space"],
                 NodeEventType.PairingFromNewCountry => ["PL"],
+                NodeEventType.ApprovalRequested or NodeEventType.CancelRequested => ["access token 'my token'", "workflow 'Roof variants 1.0.0'"],
+                NodeEventType.PermissionsLoosened or NodeEventType.AccessTokenCreated => ["access token 'my token'"],
                 _ => ["Studio PC"],
             };
 

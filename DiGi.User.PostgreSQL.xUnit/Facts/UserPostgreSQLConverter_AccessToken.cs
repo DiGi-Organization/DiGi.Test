@@ -86,6 +86,15 @@ namespace DiGi.User.PostgreSQL.xUnit
                 Assert.Null(await userPostgreSQLConverter.GetUserAccessTokenEmailAsync("hash-1", scope));
                 Assert.Single((await userPostgreSQLConverter.GetUserAccessTokensAsync(email))!);
 
+                // The tokens of some scopes with their accounts: the active ones alone, of one account or of all.
+                List<(int UserId, string Email, UserAccessToken UserAccessToken)>? values = await userPostgreSQLConverter.GetUserAccessTokensByScopesAsync([scope]);
+                (int userId, string email_Owner, UserAccessToken userAccessToken_Owned) = Assert.Single(values!);
+                Assert.Equal((email, "Second"), (email_Owner, userAccessToken_Owned.Name));
+                Assert.Single((await userPostgreSQLConverter.GetUserAccessTokensByScopesAsync([scope], userId))!);
+                Assert.Empty((await userPostgreSQLConverter.GetUserAccessTokensByScopesAsync([scope], userId + 1000))!);
+                Assert.Empty((await userPostgreSQLConverter.GetUserAccessTokensByScopesAsync(["other.scope"]))!);
+                Assert.Null(await userPostgreSQLConverter.GetUserAccessTokensByScopesAsync([]));
+
                 // Deleting the user deletes their tokens.
                 Assert.Equal(email, await userPostgreSQLConverter.GetUserAccessTokenEmailAsync("hash-2", scope));
                 Assert.Equal(1, await userPostgreSQLConverter.DeleteUserByEmailAsync(email));

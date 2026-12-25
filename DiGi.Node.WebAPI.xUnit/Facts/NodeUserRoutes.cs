@@ -48,6 +48,15 @@ namespace DiGi.Node.WebAPI.xUnit
                 "GET node/user/setups",
             ];
 
+            // The writes a node.run token may also call; it reads everything a node.read token reads.
+            HashSet<string> routes_NodeRun =
+            [
+                "POST node/user/jobs",
+                "POST node/user/jobs/{id}/cancel",
+                "POST node/user/workflows",
+                "POST node/user/workflows/{id}/cancel",
+            ];
+
             List<(string Method, string Route)> routes = [];
             foreach (ActionDescriptor actionDescriptor in nodeWebAPIHost.ActionDescriptors)
             {
@@ -94,6 +103,13 @@ namespace DiGi.Node.WebAPI.xUnit
                 "GET node/user/workflows/{id}",
                 "GET node/user/workflows/{id}/map",
                 "POST node/user/workflows/{id}/cancel",
+                "POST node/user/jobs/{id}/approve",
+                "POST node/user/jobs/{id}/deny",
+                "POST node/user/workflows/{id}/approve",
+                "POST node/user/workflows/{id}/deny",
+                "GET node/user/ai/permissions",
+                "POST node/user/ai/permissions",
+                "POST node/user/ai/pause",
             ];
             Assert.Empty(routes_Required.Except(routes.Select(x => $"{x.Method} {x.Route}")));
 
@@ -123,23 +139,32 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.Contains(DiGi.WebAPI.Constants.AccessTokenScope.NodeRead, scopes);
             Assert.True(scopes.Count >= 2, "The fact needs a second scope, to prove that another scope is refused.");
 
-            List<(string Name, string? Token, bool Reads)> credentials =
+            List<(string Name, string? Token, bool Reads, bool Runs)> credentials =
             [
-                .. scopes.Select(x => ($"token {x}", (string?)nodeWebAPIHost.AccessTokenValidator.Issue(nodeUser.Email!, x), x == DiGi.WebAPI.Constants.AccessTokenScope.NodeRead)),
-                ("no credential", null, false),
-                ("machine session", sessionToken_Node, false),
-                ("job token", "digi_job_" + Guid.NewGuid().ToString("N"), false),
+                .. scopes.Select(x => ($"token {x}", (string?)nodeWebAPIHost.AccessTokenValidator.Issue(nodeUser.Email!, x), x is DiGi.WebAPI.Constants.AccessTokenScope.NodeRead or DiGi.WebAPI.Constants.AccessTokenScope.NodeRun, x == DiGi.WebAPI.Constants.AccessTokenScope.NodeRun)),
+                ("no credential", null, false, false),
+                ("machine session", sessionToken_Node, false, false),
+                ("job token", "digi_job_" + Guid.NewGuid().ToString("N"), false, false),
             ];
 
             // Refusals first: none of them may change anything.
             List<string> mismatches = [];
             foreach ((string method, string route) in routes)
             {
-                foreach ((string name, string? token, bool reads) in credentials)
+                foreach ((string name, string? token, bool reads, bool runs) in credentials)
                 {
                     bool accepted = reads && routes_NodeRead.Contains($"{method} {route}");
                     using HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, new HttpMethod(method), Path(route), token);
-                    if (httpResponseMessage.StatusCode != (accepted ? HttpStatusCode.OK : HttpStatusCode.Unauthorized))
+
+                    // A write of a token that can start runs is let in and then judged: here the body is empty, or the AI permissions want the user.
+                    if (runs && routes_NodeRun.Contains($"{method} {route}"))
+                    {
+                        if (httpResponseMessage.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.OK || (int)httpResponseMessage.StatusCode >= 500)
+                        {
+                            mismatches.Add($"{method} {route} with {name}: {(int)httpResponseMessage.StatusCode}");
+                        }
+                    }
+                    else if (httpResponseMessage.StatusCode != (accepted ? HttpStatusCode.OK : HttpStatusCode.Unauthorized))
                     {
                         mismatches.Add($"{method} {route} with {name}: {(int)httpResponseMessage.StatusCode}");
                     }

@@ -13,7 +13,7 @@ namespace DiGi.User.WebAPI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests the refusals of <c>user/accesstokens</c>, none of which reach the database: without a session all three verbs answer 401, and so does a personal access token in place of the session (a token can never manage tokens); with a session, a blank or too long name, a lifetime of 0 or above the maximum, an unknown scope, and a revoke without an identifier each answer 400.
+        /// Tests the refusals of <c>user/accesstokens</c>, none of which reach the database: without a session all three verbs answer 401, and so does a personal access token in place of the session (a token can never manage tokens); with a session, the subject header of an AI model answers 403 on all three verbs; a blank or too long name, a lifetime of 0 or above the maximum, an unknown scope, and a revoke without an identifier each answer 400.
         /// </summary>
         [Fact]
         public async Task UserController_AccessTokens_Refusals()
@@ -29,6 +29,14 @@ namespace DiGi.User.WebAPI.xUnit
             Assert.Equal(HttpStatusCode.Unauthorized, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 30, null)).StatusCode);
 
             SetBearer(userWebAPIHost.HttpClient, userWebAPIHost.SecurityKeyManager.TokenString("xunit.accesstokens.refusals@example.com")!);
+
+            // A model never reads, creates or revokes a token.
+            userWebAPIHost.HttpClient.DefaultRequestHeaders.Add(Constants.Session.SubjectHeaderName, "Assistant");
+            Assert.Equal(HttpStatusCode.Forbidden, (await userWebAPIHost.HttpClient.GetAsync("user/accesstokens")).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 30, null)).StatusCode);
+            Assert.Equal(HttpStatusCode.Forbidden, (await userWebAPIHost.HttpClient.DeleteAsync($"user/accesstokens?id={Guid.NewGuid()}")).StatusCode);
+            userWebAPIHost.HttpClient.DefaultRequestHeaders.Remove(Constants.Session.SubjectHeaderName);
+
             Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "   ", 30, null)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, new string('a', Constants.AccessToken.NameMaxLength + 1), 30, null)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Clau\nde", 30, null)).StatusCode);

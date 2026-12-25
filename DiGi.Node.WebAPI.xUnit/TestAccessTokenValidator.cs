@@ -29,6 +29,16 @@ namespace DiGi.Node.WebAPI.xUnit
             return result;
         }
 
+        /// <summary>
+        /// Gets what the validator knows about a token it issued.
+        /// </summary>
+        /// <param name="accessToken">The token.</param>
+        /// <returns>The account, the id, the name and the scope of the token.</returns>
+        public AccessTokenIdentity Identity(string accessToken)
+        {
+            return accessTokens[accessToken];
+        }
+
         /// <inheritdoc/>
         public Task<string?> EmailAsync(string? authorizationHeader, string scope, CancellationToken cancellationToken = default)
         {

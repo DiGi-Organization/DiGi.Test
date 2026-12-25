@@ -34,6 +34,11 @@ namespace DiGi.Node.PostgreSQL.xUnit
         public bool IsUnreadable { get; set; }
 
         /// <summary>
+        /// Gets the active personal access tokens of the node scopes a fact registers.
+        /// </summary>
+        public List<NodeAccessToken> NodeAccessTokens { get; } = [];
+
+        /// <summary>
         /// Gets the accounts that may write shared data.
         /// </summary>
         public HashSet<int> SharedDataWriterUserIds { get; } = [];
@@ -143,6 +148,12 @@ namespace DiGi.Node.PostgreSQL.xUnit
         public Task<bool> IsSharedDataWriterAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(!IsUnreadable && SharedDataWriterUserIds.Contains(userId));
+        }
+
+        /// <inheritdoc/>
+        public Task<List<NodeAccessToken>?> NodeAccessTokensAsync(int? userId = null, int commandTimeout = 30, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<List<NodeAccessToken>?>(IsUnreadable ? null : [.. NodeAccessTokens.Where(x => userId is null || x.UserId == userId)]);
         }
 
         /// <inheritdoc/>

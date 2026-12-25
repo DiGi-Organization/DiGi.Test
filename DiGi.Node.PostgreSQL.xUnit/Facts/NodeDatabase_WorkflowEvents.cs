@@ -109,8 +109,14 @@ namespace DiGi.Node.PostgreSQL.xUnit
 
             NodeWorkflow nodeWorkflow = TestWorkflow();
             NodeWorkflowRun nodeWorkflowRun = new(Guid.NewGuid(), new NodeUser(1, "a@b.c"), null, nodeWorkflow, "hash", $"{{\"model\":\"{WorkflowHash("model")}\"}}", NodeJobTarget.OwnNodes, null, NodeJobCreator.AccessToken, nodeWorkflow.Steps!.ToDictionary(x => x.Id!, x => WorkflowHash(x.PackageName!)));
-            Assert.Equal(NodeInsertOutcome.Inserted, (await npgsqlConnection.InsertNodeWorkflowAsync(nodeWorkflowRun, 0)).Outcome);
-            Assert.Equal(["WorkflowStarted Notice: Workflow 'study 1.0.0' was started by an access token."], await WorkflowEventsAsync(npgsqlConnection, 1, nodeWorkflowRun.Id));
+
+            // A token starts a workflow without the user's answer only when its permissions say so.
+            Guid accessTokenId = Guid.NewGuid();
+            await npgsqlConnection.SetNodeAiPermissionAsync(new NodeUser(1, "a@b.c"), NodePermissionSubject.AccessToken, accessTokenId, "Desktop", new NodePermissionSettings(NodePermissionMode.AutomaticOwnMachines, null, null, null), true, false);
+            NodeAiRun nodeAiRun = new(NodeJobCreator.AccessToken, accessTokenId, "Desktop", null, NodePermissionAction.RunOnOwnMachines, null, null);
+
+            Assert.Equal(NodeInsertOutcome.Inserted, (await npgsqlConnection.InsertNodeWorkflowAsync(nodeWorkflowRun, 0, nodeAiRun)).Outcome);
+            Assert.Equal(["WorkflowStarted Notice: Workflow 'study 1.0.0' was started by the access token 'Desktop'. Allowed by: the mode of the AI permissions."], await WorkflowEventsAsync(npgsqlConnection, 1, nodeWorkflowRun.Id));
         }
 
         /// <summary>

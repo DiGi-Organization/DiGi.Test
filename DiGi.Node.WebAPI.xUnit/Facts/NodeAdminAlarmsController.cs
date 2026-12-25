@@ -144,6 +144,8 @@ namespace DiGi.Node.WebAPI.xUnit
             public Task<List<int>?> ExistingUserIdsAsync(IEnumerable<int>? userIds, int commandTimeout = 30, CancellationToken cancellationToken = default) => Task.FromResult<List<int>?>([]);
 
             public Task<bool> IsSharedDataWriterAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default) => Task.FromResult(false);
+
+            public Task<List<NodeAccessToken>?> NodeAccessTokensAsync(int? userId = null, int commandTimeout = 30, CancellationToken cancellationToken = default) => Task.FromResult<List<NodeAccessToken>?>([]);
         }
 
         private static int alarmConfigurationSerial;
@@ -619,6 +621,8 @@ namespace DiGi.Node.WebAPI.xUnit
             public Task<List<int>?> ExistingUserIdsAsync(IEnumerable<int>? userIds, int commandTimeout = 30, CancellationToken cancellationToken = default) => throw new InvalidOperationException("fact");
 
             public Task<bool> IsSharedDataWriterAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default) => throw new InvalidOperationException("fact");
+
+            public Task<List<NodeAccessToken>?> NodeAccessTokensAsync(int? userId = null, int commandTimeout = 30, CancellationToken cancellationToken = default) => throw new InvalidOperationException("fact");
         }
     }
 }

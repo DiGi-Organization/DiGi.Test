@@ -22,6 +22,11 @@ namespace DiGi.Node.WebAPI.xUnit
         public bool IsUnreadable { get; set; }
 
         /// <summary>
+        /// Gets the active personal access tokens of the node scopes a fact registers.
+        /// </summary>
+        public List<NodeAccessToken> NodeAccessTokens { get; } = [];
+
+        /// <summary>
         /// Gets the accounts whose switch "May write shared data" is off.
         /// </summary>
         public HashSet<int> UserIds_WithoutSharedData { get; } = [];
@@ -92,6 +97,12 @@ namespace DiGi.Node.WebAPI.xUnit
         public Task<bool> IsSharedDataWriterAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(!IsUnreadable && nodeUsers.ContainsKey(userId) && !UserIds_WithoutSharedData.Contains(userId));
+        }
+
+        /// <inheritdoc/>
+        public Task<List<NodeAccessToken>?> NodeAccessTokensAsync(int? userId = null, int commandTimeout = 30, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult<List<NodeAccessToken>?>(IsUnreadable ? null : [.. NodeAccessTokens.Where(x => userId is null || x.UserId == userId)]);
         }
     }
 }
