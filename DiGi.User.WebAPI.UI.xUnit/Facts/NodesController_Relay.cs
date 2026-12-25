@@ -168,10 +168,10 @@ namespace DiGi.User.WebAPI.UI.xUnit
             Assert.Equal(Constants.Default.NodeUserJobsUri, userServiceStub.Requests[0].RequestUri?.ToString());
             Assert.Equal($$"""{"PackageId":"{{packageId}}","Target":2,"InputJson":"{}","RequestId":"{{requestId}}"}""", userServiceStub.Requests[0].Body);
 
-            await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetJobsAsync(3, 10);
+            await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetJobsAsync(3, 10, null);
             Assert.Equal(Constants.Default.NodeUserJobsUri + "?state=3&take=10", userServiceStub.Requests[1].RequestUri?.ToString());
 
-            await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetJobsAsync(null, null);
+            await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetJobsAsync(null, null, null);
             Assert.Equal(Constants.Default.NodeUserJobsUri, userServiceStub.Requests[2].RequestUri?.ToString());
 
             await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).GetJobAsync(id);

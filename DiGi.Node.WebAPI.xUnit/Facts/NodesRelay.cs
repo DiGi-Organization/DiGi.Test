@@ -36,7 +36,7 @@ namespace DiGi.Node.WebAPI.xUnit
             (string Route, Func<Task<IActionResult>> Read)[] reads =
             [
                 ("GET user/nodes", () => nodesController.GetAsync()),
-                ("GET user/nodes/jobs", () => nodesController.GetJobsAsync(null, null)),
+                ("GET user/nodes/jobs", () => nodesController.GetJobsAsync(null, null, null)),
                 ("GET user/nodes/events/summary", () => nodesController.GetEventsSummaryAsync()),
                 ("GET user/nodes/events", () => nodesController.GetEventsAsync(null, null, null, null, null, null)),
                 ("GET user/nodes/notifications", () => nodesController.GetNotificationsAsync()),

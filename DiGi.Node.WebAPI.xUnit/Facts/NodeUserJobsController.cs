@@ -313,6 +313,11 @@ namespace DiGi.Node.WebAPI.xUnit
                 (HttpStatusCode.BadRequest, HttpStatusCode.BadRequest, HttpStatusCode.BadRequest),
                 (httpResponseMessage_Undefined.StatusCode, httpResponseMessage_Unknown.StatusCode, httpResponseMessage_Text.StatusCode));
 
+            // A job of a workflow is left out for a caller that asks only for the others (DiGi.User.WebAPI.UI#8).
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.job SET workflow_id = gen_random_uuid(), step_id = 'solve' WHERE id = '{jobId}'");
+            Assert.Empty(await ListAsync($"?state={(int)NodeJobStatus.Queued}&standalone=true"));
+            Assert.Equal(jobId, Assert.Single(await ListAsync($"?state={(int)NodeJobStatus.Queued}&standalone=false")).Id);
+
             using HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, $"node/user/jobs/{jobId}", token);
             NodeJobDetailsResult nodeJobDetailsResult = await ReadAsync<NodeJobDetailsResult>(httpResponseMessage);
             Assert.Equal(jobId, nodeJobDetailsResult.NodeJob!.Id);

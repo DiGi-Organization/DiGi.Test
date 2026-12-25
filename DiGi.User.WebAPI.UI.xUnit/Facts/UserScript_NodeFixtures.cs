@@ -114,7 +114,25 @@ namespace DiGi.User.WebAPI.UI.xUnit
             WriteFixture(directory, "packageFits", new NodePackageFitsResult([new NodePackageFit(guid_Package, "Solar radiation", "1.0.0", nodeFitResult)]), "NodePackageFits", "Fit", "NodeFit", "NodeFitItems", "Message");
             WriteFixture(directory, "machineFits", new NodeMachineFitsResult([new NodeMachineFit(guid_Node_Workstation, "Studio workstation", NodeStatus.Available, nodeFitResult)]), "NodeMachineFits", "NodeId", "Name", "Status", "Fit");
             WriteFixture(directory, "pairing", new NodePairingLookupResult("JAKUB-WS", "Windows 11", "PL"), "MachineName", "OsVersion", "Country");
+            WriteWorkflowFixtures(directory, guid_Node_Workstation, dateTimeOffset);
             WriteFixture(directory, "release", new NodeRelease("0.1.3", dateTimeOffset.AddDays(-5), 59768832, new string('b', 64), "DiGi.Node-win-Setup.exe"), "Version", "ReleasedAt", "Size", "Sha256", "FileName");
+        }
+
+        private static void WriteWorkflowFixtures(string directory, Guid nodeId, DateTimeOffset dateTimeOffset)
+        {
+            const string parametersJson = "{\"type\":\"object\",\"required\":[\"countyIds\"],\"properties\":{\"countyIds\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"format\":\"digi-county-id\"}}}";
+
+            NodeWorkflow nodeWorkflow = new("Solar radiation", "1.0.0", parametersJson, [new NodeWorkflowStep("tiles", "gis.buildingtiles", "1.0.0", null, null, null, false)], null);
+
+            NodeWorkflowResult nodeWorkflowResult_Running = new(new Guid("88888888-8888-4888-8888-888888888888"), "Solar radiation", "1.0.0", NodeWorkflowStatus.Running, NodeJobReason.Undefined, NodeJobTarget.OwnNodes, null, 4, 1, 0, dateTimeOffset.AddMinutes(-3), null);
+            NodeWorkflowResult nodeWorkflowResult_Ended = new(new Guid("99999999-9999-4999-8999-999999999999"), "Solar radiation", "1.0.0", NodeWorkflowStatus.Succeeded, NodeJobReason.Undefined, NodeJobTarget.Node, nodeId, 4, 4, 2, dateTimeOffset.AddHours(-2), dateTimeOffset.AddHours(-1));
+
+            NodeWorkflowStepResult nodeWorkflowStepResult = new("solve", "solar.radiation", "1.0.0", NodeWorkflowStepStatus.Succeeded, 120, 0, 0, 118, 2, 40, dateTimeOffset.AddDays(-2), [new NodeWorkflowFailureResult(Guid.NewGuid(), 6, 1, NodeJobReason.Crash, "Out of range.")], new NodeServerStepReport(5400, 3, "SharedDataWriter"));
+            NodeWorkflowOutputResult nodeWorkflowOutputResult = new("store", "results", new string('c', 64), "County 1201.json", "application/json", false, dateTimeOffset.AddDays(80));
+
+            WriteFixture(directory, "workflowDefinitions", new NodeWorkflowDefinitionsResult([nodeWorkflow]), "NodeWorkflows", "Name", "Version", "ParametersJson", "Steps", "PackageName");
+            WriteFixture(directory, "workflows", new NodeWorkflowsResult([nodeWorkflowResult_Running, nodeWorkflowResult_Ended]), "NodeWorkflows", "Id", "Name", "Version", "Status", "Reason", "Target", "NodeId", "StepCount", "EndedStepCount", "FailedCount", "CreatedAt", "FinishedAt");
+            WriteFixture(directory, "workflowDetails", new NodeWorkflowDetailsResult(nodeWorkflowResult_Ended, "{\"countyIds\":[1]}", [nodeWorkflowStepResult], [nodeWorkflowOutputResult]), "ParametersJson", "Steps", "StepId", "PackageName", "Status", "TotalCount", "WaitingCount", "RunningCount", "SucceededCount", "FailedCount", "ReusedCount", "ReusedFrom", "Failures", "ElementIndex", "ElementCount", "Reason", "Message", "Report", "StoredCount", "RefusedCount", "KeptPrivateReason", "Outputs", "Name", "Sha256", "FileName", "Pinned", "ExpiresAt");
         }
 
         private static DiGi.Node.Classes.Node NodeFixture(Guid id, string displayName, string machineName, NodeSpecification nodeSpecification, int cpuPercent, int downKbps, DateTimeOffset dateTimeOffset, DateTimeOffset? disputedAt = null)

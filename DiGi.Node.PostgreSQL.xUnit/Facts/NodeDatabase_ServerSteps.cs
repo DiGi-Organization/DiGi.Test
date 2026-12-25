@@ -96,13 +96,16 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Assert.Equal("result=1 variants=10", await WorkflowStepsAsync(npgsqlConnection, workflowId));
             Assert.NotNull(await npgsqlConnection.StartNodeServerStepAsync(workflowId, "result"));
 
-            Assert.Equal(NodeWorkflowStatus.Running, (await npgsqlConnection.CompleteNodeServerStepAsync(workflowId, "result", NodeJobReason.Undefined, new Dictionary<string, List<string>>() { ["results"] = [sha256] })).Status);
+            Assert.Equal(NodeWorkflowStatus.Running, (await npgsqlConnection.CompleteNodeServerStepAsync(workflowId, "result", NodeJobReason.Undefined, new Dictionary<string, List<string>>() { ["results"] = [sha256] }, new NodeServerStepReport(2, 1, "SharedDataWriter"))).Status);
+            NodeServerStepReport nodeServerStepReport = (await npgsqlConnection.NodeWorkflowDetailsResultAsync(workflowId, nodeUser.UserId))!.Steps!.Single(x => x.StepId == "result").Report!;
+            Assert.Equal((2, 1, "SharedDataWriter"), (nodeServerStepReport.StoredCount, nodeServerStepReport.RefusedCount, nodeServerStepReport.KeptPrivateReason));
             Assert.Equal("NULL", await ScalarAsync(npgsqlConnection, $"SELECT COALESCE(expires_at::text, 'NULL') FROM {TableName.ArtifactReference} WHERE sha256 = '{sha256}'"));
             Assert.Equal(NodeWorkflowStatus.Succeeded, (await AdvanceServerStepAsync(npgsqlConnection, workflowId)).Status);
 
             Assert.Equal($"{(int)NodeArtifactRole.Output},t", await ScalarAsync(npgsqlConnection, $"SELECT concat_ws(',', role, released_at = now() OR expires_at > now() + interval '80 days') FROM {TableName.ArtifactReference} WHERE sha256 = '{sha256}'"));
             NodeWorkflowOutputResult nodeWorkflowOutputResult = Assert.Single((await npgsqlConnection.NodeWorkflowOutputResultsAsync(workflowId, ["result"]))!);
             Assert.Equal(("result", "results", sha256), (nodeWorkflowOutputResult.StepId, nodeWorkflowOutputResult.Name, nodeWorkflowOutputResult.Sha256));
+            Assert.Equal((false, true), (nodeWorkflowOutputResult.Pinned, nodeWorkflowOutputResult.ExpiresAt > DateTimeOffset.UtcNow));
             NodeWorkflowStepState nodeWorkflowStepState = (await npgsqlConnection.NodeWorkflowStepStatesAsync(workflowId))!["result"];
             Assert.Equal((1, 1, 0), (nodeWorkflowStepState.SucceededCount, nodeWorkflowStepState.TotalCount, nodeWorkflowStepState.FailedCount));
         }

@@ -173,6 +173,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 }
 
                 string text_Count = $"SELECT count(*) FROM building_solar_radiation WHERE county_id = {gISScratch_Stored.CountyId_A}";
+                static (long, long, string?) Summary(NodeServerStepResult x) => (x.Report!.StoredCount, x.Report.RefusedCount, x.Report.KeptPrivateReason);
                 Task<string?> EventCountAsync(Guid workflowId, NodeEventType nodeEventType) => ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.event WHERE workflow_id = '{workflowId}' AND type = {(int)nodeEventType}");
 
                 // An account without the switch: the results stay its own output.
@@ -180,13 +181,14 @@ namespace DiGi.Node.WebAPI.xUnit
                 nodeWebAPIHost.UserDirectory.UserIds_WithoutSharedData.Add(nodeUser.UserId);
                 NodeServerStepResult nodeServerStepResult = await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None);
                 Assert.Equal(context.Inputs["results"], nodeServerStepResult.Outputs!["results"]);
+                Assert.Equal((0, 0, "SharedDataWriter"), Summary(nodeServerStepResult));
                 Assert.Equal("0", await ScalarAsync(npgsqlConnection_Storage, text_Count));
                 Assert.Equal("1", await EventCountAsync(workflowId, NodeEventType.ResultsKeptPrivate));
                 nodeWebAPIHost.UserDirectory.UserIds_WithoutSharedData.Clear();
 
                 // Another solver version: neither checked nor stored, and no mark.
                 (context, workflowId) = await SolvedAsync(packageId_Job: packageId_Other);
-                Assert.NotNull((await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)).Outputs);
+                Assert.Equal((0, 0, "SolverVersion"), Summary(await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)));
                 Assert.Equal("0", await ScalarAsync(npgsqlConnection_Storage, text_Count));
                 Assert.Equal("1", await EventCountAsync(workflowId, NodeEventType.ResultsKeptPrivate));
 
@@ -217,11 +219,11 @@ namespace DiGi.Node.WebAPI.xUnit
 
                 // Impossible values are refused one by one, and the rest is stored under the account with the hashes of the tiles.
                 (context, workflowId) = await SolvedAsync(x => Changed(x, $"{gISScratch}-R2", y => Surface(y, skyVisibility: 2)));
-                Assert.NotNull((await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)).Outputs);
+                Assert.Equal((4, 2, null), Summary(await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)));
                 Assert.Equal("4", await ScalarAsync(npgsqlConnection_Storage, text_Count));
 
                 (context, workflowId) = await SolvedAsync();
-                Assert.NotNull((await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)).Outputs);
+                Assert.Equal((6, 0, null), Summary(await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)));
                 Assert.Equal("6", await ScalarAsync(npgsqlConnection_Storage, text_Count));
                 Assert.Equal("6", await ScalarAsync(npgsqlConnection_Storage, $"{text_Count} AND user_email = '{nodeUser.Email}' AND solver_version = 1 AND building_model_id IS NOT NULL"));
                 foreach (BuildingSolarRadiationTileBuilding building in buildingSolarRadiationTiles.SelectMany(x => x.Buildings!).Where(x => x.InputHashes is not null))
