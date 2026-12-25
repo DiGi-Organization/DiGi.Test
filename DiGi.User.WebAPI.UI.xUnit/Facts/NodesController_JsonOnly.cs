@@ -34,7 +34,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
 
             using HttpClient httpClient = webApplication.GetTestClient();
 
-            foreach (string path in new string[] { "user/nodes/remove", "user/nodes/default", "user/nodes/dispute/clear", "user/nodes/pairing/approve", "user/nodes/jobs", "user/nodes/jobs/cancel", "user/nodes/jobs/rerun", "user/nodes/events/read", "user/nodes/notifications", "user/nodes/settings", "user/nodes/workflows", "user/nodes/workflows/cancel", "user/nodes/artifacts/pin", "user/nodes/ai/permissions", "user/nodes/ai/pause", "user/nodes/jobs/approve", "user/nodes/jobs/deny", "user/nodes/workflows/approve", "user/nodes/workflows/deny", "user/nodes/estimates", "user/nodes/setups", "user/nodes/setups/update", "user/nodes/setups/remove" })
+            foreach (string path in new string[] { "user/nodes/remove", "user/nodes/default", "user/nodes/dispute/clear", "user/nodes/pairing/approve", "user/nodes/jobs", "user/nodes/jobs/cancel", "user/nodes/jobs/rerun", "user/nodes/events/read", "user/nodes/notifications", "user/nodes/settings", "user/nodes/workflows", "user/nodes/workflows/cancel", "user/nodes/artifacts/pin", "user/nodes/ai/permissions", "user/nodes/ai/pause", "user/nodes/jobs/approve", "user/nodes/jobs/deny", "user/nodes/workflows/approve", "user/nodes/workflows/deny", "user/nodes/estimates", "user/nodes/setups", "user/nodes/setups/update", "user/nodes/setups/remove", "user/nodes/jobs/remove", "user/nodes/workflows/remove" })
             {
                 foreach (HttpContent? httpContent in HttpContents_Form())
                 {

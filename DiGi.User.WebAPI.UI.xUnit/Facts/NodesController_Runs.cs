@@ -46,6 +46,19 @@ namespace DiGi.User.WebAPI.UI.xUnit
             await NodesController_User().RemoveSetupAsync(new UserNodeSetupRemoveParameter());
 
             Assert.Equal(count, userServiceStub.Requests.Count);
+
+            // An ended run is deleted by the id in the query, without a body; without an id nothing is sent.
+            await NodesController_User().RemoveJobAsync(new UserNodeRunRemoveParameter() { Id = id });
+            await NodesController_User().RemoveWorkflowAsync(new UserNodeRunRemoveParameter() { Id = id });
+            await NodesController_User().RemoveJobAsync(new UserNodeRunRemoveParameter());
+            await NodesController_User().RemoveWorkflowAsync(new UserNodeRunRemoveParameter() { Id = Guid.Empty });
+
+            Assert.Equal(
+                [
+                    (HttpMethod.Delete, Constants.Default.NodeUserJobsUri + "?id=" + id.ToString("D"), null),
+                    (HttpMethod.Delete, Constants.Default.NodeUserWorkflowsUri + "?id=" + id.ToString("D"), null)
+                ],
+                userServiceStub.Requests.Skip(count).Select(x => (x.Method, x.RequestUri!.ToString(), x.Body)));
         }
     }
 }
