@@ -1,6 +1,7 @@
 using DiGi.GIS.WebAPI.Classes;
 using DiGi.WebAPI.Classes;
 using Microsoft.AspNetCore.Mvc;
+using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -49,6 +50,11 @@ namespace DiGi.GIS.WebAPI.xUnit
             {
                 string? email = authorizationHeader == "Bearer digi_pat_known" && scope == DiGi.WebAPI.Constants.AccessTokenScope.NodeRead ? "reviewer@example.com" : null;
                 return Task.FromResult(email);
+            }
+
+            public Task<DiGi.WebAPI.Classes.AccessTokenIdentity?> IdentityAsync(string? authorizationHeader, IReadOnlyCollection<string> scopes, CancellationToken cancellationToken = default)
+            {
+                return Task.FromResult<DiGi.WebAPI.Classes.AccessTokenIdentity?>(null);
             }
         }
     }

@@ -1,6 +1,9 @@
+using DiGi.WebAPI.Classes;
 using DiGi.WebAPI.Interfaces;
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -11,7 +14,7 @@ namespace DiGi.Node.WebAPI.xUnit
     /// </summary>
     public sealed class TestAccessTokenValidator : IAccessTokenValidator
     {
-        private readonly ConcurrentDictionary<string, (string Email, string Scope)> accessTokens = [];
+        private readonly ConcurrentDictionary<string, AccessTokenIdentity> accessTokens = [];
 
         /// <summary>
         /// Issues a token of the account for one scope.
@@ -22,20 +25,31 @@ namespace DiGi.Node.WebAPI.xUnit
         public string Issue(string email, string scope)
         {
             string result = $"digi_pat_{Guid.NewGuid():N}";
-            accessTokens[result] = (email, scope);
+            accessTokens[result] = new AccessTokenIdentity(email, Guid.NewGuid(), "xUnit", scope);
             return result;
         }
 
         /// <inheritdoc/>
         public Task<string?> EmailAsync(string? authorizationHeader, string scope, CancellationToken cancellationToken = default)
         {
+            return Task.FromResult(Identity(authorizationHeader, [scope])?.Email);
+        }
+
+        /// <inheritdoc/>
+        public Task<AccessTokenIdentity?> IdentityAsync(string? authorizationHeader, IReadOnlyCollection<string> scopes, CancellationToken cancellationToken = default)
+        {
+            return Task.FromResult(Identity(authorizationHeader, scopes));
+        }
+
+        private AccessTokenIdentity? Identity(string? authorizationHeader, IReadOnlyCollection<string> scopes)
+        {
             const string prefix = "Bearer ";
-            if (authorizationHeader is null || !authorizationHeader.StartsWith(prefix, StringComparison.Ordinal) || !accessTokens.TryGetValue(authorizationHeader[prefix.Length..], out (string Email, string Scope) accessToken) || !string.Equals(accessToken.Scope, scope, StringComparison.Ordinal))
+            if (authorizationHeader is null || !authorizationHeader.StartsWith(prefix, StringComparison.Ordinal) || !accessTokens.TryGetValue(authorizationHeader[prefix.Length..], out AccessTokenIdentity? result) || !scopes.Contains(result.Scope, StringComparer.Ordinal))
             {
-                return Task.FromResult<string?>(null);
+                return null;
             }
 
-            return Task.FromResult<string?>(accessToken.Email);
+            return result;
         }
     }
 }

@@ -35,7 +35,8 @@ namespace DiGi.User.WebAPI.xUnit
             Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 0, null)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", Constants.AccessToken.LifetimeDays_Maximum + 1, null)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 30, "admin")).StatusCode);
-            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 30, "node.run")).StatusCode);   // deferred to DiGi-Organization/DiGi.User.WebAPI#9
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", Constants.AccessToken.LifetimeDays_Maximum_NodeRun + 1, DiGi.WebAPI.Constants.AccessTokenScope.NodeRun)).StatusCode);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "Claude", 0, DiGi.WebAPI.Constants.AccessTokenScope.NodeRun)).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await userWebAPIHost.HttpClient.DeleteAsync("user/accesstokens")).StatusCode);
             Assert.Equal(HttpStatusCode.BadRequest, (await userWebAPIHost.HttpClient.DeleteAsync("user/accesstokens?id=not-a-guid")).StatusCode);
         }
@@ -188,6 +189,67 @@ namespace DiGi.User.WebAPI.xUnit
             string authorizationHeader_OrtoAreaRead = "Bearer " + accessTokenString_OrtoAreaRead;
             Assert.Equal(UserWebAPITestUser.Email, await userWebAPIHost.AccessTokenValidator.EmailAsync(authorizationHeader_OrtoAreaRead, DiGi.WebAPI.Constants.AccessTokenScope.OrtoAreaRead));
             Assert.Null(await userWebAPIHost.AccessTokenValidator.EmailAsync(authorizationHeader_OrtoAreaRead, DiGi.WebAPI.Constants.AccessTokenScope.NodeRead));
+        }
+
+        /// <summary>
+        /// Tests a token of scope <see cref="DiGi.WebAPI.Constants.AccessTokenScope.NodeRun"/> and the identity the validator answers (DiGi.User.WebAPI#9): it lives 30 days at most and when none is asked for; the identity carries the owner, the identifier, the name and the scope of a token of any accepted scope; an unknown, revoked, expired or not accepted token gives none; and <c>EmailAsync</c> still takes exactly one scope.
+        /// <para>Requires a database: returns without asserting when User_PostgreSQL_Main.conf is absent or unreachable.</para>
+        /// <para>Medium test: runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
+        /// </summary>
+        [MediumFact]
+        public async Task UserController_AccessTokens_NodeRun()
+        {
+            await using UserWebAPITestUser? userWebAPITestUser = await UserWebAPITestUser.CreateAsync();
+            if (userWebAPITestUser is null)
+            {
+                return;
+            }
+
+            await using UserWebAPIHost userWebAPIHost = await UserWebAPIHost.CreateAsync();
+
+            string? sessionToken = await LoginAsync(userWebAPIHost.HttpClient);
+            Assert.False(string.IsNullOrWhiteSpace(sessionToken));
+            SetBearer(userWebAPIHost.HttpClient, sessionToken!);
+
+            string nodeRead = DiGi.WebAPI.Constants.AccessTokenScope.NodeRead;
+            string nodeRun = DiGi.WebAPI.Constants.AccessTokenScope.NodeRun;
+            string[] scopes = [nodeRead, nodeRun];
+
+            (string accessTokenString_NodeRun, UserAccessToken userAccessToken_NodeRun) = await CreateAccessTokenAsync(userWebAPIHost.HttpClient, "xUnit node.run", nodeRun);
+            Assert.Equal(nodeRun, userAccessToken_NodeRun.Scope);
+            Assert.InRange((userAccessToken_NodeRun.ExpiresAt - userAccessToken_NodeRun.CreatedAt).TotalDays, 29.99, 30.01);
+            Assert.Equal(HttpStatusCode.BadRequest, (await PostAccessTokenAsync(userWebAPIHost.HttpClient, "xUnit long", 31, nodeRun)).StatusCode);
+
+            using HttpResponseMessage httpResponseMessage_Default = await PostAccessTokenAsync(userWebAPIHost.HttpClient, "xUnit default", null, nodeRun);
+            UserAccessToken userAccessToken_Default = new(JsonNode.Parse(await httpResponseMessage_Default.Content.ReadAsStringAsync())?["AccessToken"] as JsonObject);
+            Assert.InRange((userAccessToken_Default.ExpiresAt - userAccessToken_Default.CreatedAt).TotalDays, 29.99, 30.01);
+
+            (string accessTokenString_NodeRead, UserAccessToken userAccessToken_NodeRead) = await CreateAccessTokenAsync(userWebAPIHost.HttpClient, "xUnit node.read", nodeRead);
+
+            DiGi.WebAPI.Interfaces.IAccessTokenValidator accessTokenValidator = userWebAPIHost.AccessTokenValidator;
+            foreach ((string accessTokenString, UserAccessToken userAccessToken) in new[] { (accessTokenString_NodeRun, userAccessToken_NodeRun), (accessTokenString_NodeRead, userAccessToken_NodeRead) })
+            {
+                DiGi.WebAPI.Classes.AccessTokenIdentity? accessTokenIdentity = await accessTokenValidator.IdentityAsync("Bearer " + accessTokenString, scopes);
+                Assert.NotNull(accessTokenIdentity);
+                Assert.Equal((UserWebAPITestUser.Email, userAccessToken.Id, userAccessToken.Name, userAccessToken.Scope), (accessTokenIdentity.Email, accessTokenIdentity.Id, accessTokenIdentity.Name, (string?)accessTokenIdentity.Scope));
+            }
+
+            Assert.Null(await accessTokenValidator.IdentityAsync("Bearer " + accessTokenString_NodeRead, [nodeRun]));
+            Assert.Null(await accessTokenValidator.IdentityAsync("Bearer " + accessTokenString_NodeRun, []));
+            Assert.Null(await accessTokenValidator.IdentityAsync("Bearer " + Create.UserAccessTokenString(), scopes));
+            Assert.Null(await accessTokenValidator.IdentityAsync("Bearer " + sessionToken, scopes));
+            Assert.Null(await accessTokenValidator.IdentityAsync(null, scopes));
+            Assert.Null(await accessTokenValidator.EmailAsync("Bearer " + accessTokenString_NodeRun, nodeRead));
+            Assert.Equal(UserWebAPITestUser.Email, await accessTokenValidator.EmailAsync("Bearer " + accessTokenString_NodeRun, nodeRun));
+
+            // The route makes no token that has already expired, so this one is stored directly.
+            string accessTokenString_Expired = Create.UserAccessTokenString();
+            DateTimeOffset createdAt = DateTimeOffset.UtcNow.AddDays(-2);
+            Assert.True(await userWebAPITestUser.UserPostgreSQLConverter.InsertUserAccessTokenAsync(UserWebAPITestUser.Email, new UserAccessToken(Guid.NewGuid(), "xUnit expired", nodeRun, createdAt, createdAt.AddDays(1), null), Query.AccessTokenHash(accessTokenString_Expired), Constants.AccessToken.ActiveTokenCount_Maximum));
+            Assert.Null(await accessTokenValidator.IdentityAsync("Bearer " + accessTokenString_Expired, scopes));
+
+            Assert.Equal(HttpStatusCode.OK, (await userWebAPIHost.HttpClient.DeleteAsync($"user/accesstokens?id={userAccessToken_NodeRun.Id}")).StatusCode);
+            Assert.Null(await accessTokenValidator.IdentityAsync("Bearer " + accessTokenString_NodeRun, scopes));
         }
 
         /// <summary>

@@ -17,5 +17,14 @@ namespace DiGi.WebAPI.xUnit
             FieldInfo[] fieldInfos = typeof(DiGi.WebAPI.Constants.AccessTokenScope).GetFields(BindingFlags.Public | BindingFlags.Static);
             Assert.Equal(fieldInfos.Length, fieldInfos.Select(fieldInfo => fieldInfo.GetRawConstantValue()).Distinct().Count());
         }
+
+        /// <summary>
+        /// Verifies that <see cref="DiGi.WebAPI.Constants.AccessTokenScope.NodeRun"/> is <c>node.run</c>: the value is stored with every token (DiGi.WebAPI#8).
+        /// </summary>
+        [Fact]
+        public void AccessTokenScope_NodeRun()
+        {
+            Assert.Equal("node.run", DiGi.WebAPI.Constants.AccessTokenScope.NodeRun);
+        }
     }
 }
