@@ -1,0 +1,110 @@
+using DiGi.GIS.PostgreSQL.Solar.Classes;
+using DiGi.Node.Classes;
+using DiGi.Node.Constants;
+using DiGi.Node.Enums;
+using DiGi.Node.PostgreSQL.Classes;
+using DiGi.Node.PostgreSQL.Enums;
+using DiGi.Node.WebAPI.Classes;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Threading.Tasks;
+
+namespace DiGi.Node.WebAPI.xUnit
+{
+    public partial class Facts
+    {
+        /// <summary>
+        /// Proves the committed solar system workflow (DiGi.Node, <c>files/workflows</c>) against the running service: signed with a release key it is offered, its steps fit the server's steps and the solar package, and what a start sends is read by every step (DiGi.Node#15).
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeSolarWorkflowDefinition()
+        {
+            string text = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Definitions", "solar.buildingradiation.json"));
+            NodeWorkflow nodeWorkflow = Assert.Single(Core.Convert.ToDiGi<NodeWorkflow>(text)!);
+
+            // The ports and the parameters of digi.solar.buildingradiation 0.1.0, as in NodePackage.json of DiGi.Node.Packages.Solar.
+            const string parametersJson_Solver = """
+                {"type":"object","required":["countyIds"],"additionalProperties":false,"properties":{
+                "countyIds":{"type":"array","items":{"type":"integer","format":"digi-county-id"},"minItems":1,"maxItems":50},
+                "radii":{"type":"array","items":{"type":"integer","minimum":0,"maximum":500},"minItems":1,"default":[0,50,100]},
+                "skipExisting":{"type":"boolean","default":true},
+                "buildingCountMax":{"type":["integer","null"],"minimum":1,"default":null},
+                "tileSize":{"type":"integer","minimum":50,"maximum":1000,"default":250},
+                "buildingBatchSize":{"type":"integer","minimum":10,"maximum":1000,"default":100},
+                "receiverCountMax":{"type":"integer","default":400},
+                "casterTriangleCountMax":{"type":"integer","default":32000},
+                "maxDegreeOfParallelism":{"type":"integer","minimum":0,"default":0}}}
+                """;
+            PackageManifest packageManifest_Solver = new("digi.solar.buildingradiation", "0.1.0", PackageTrust.System, PackageKind.Step, 1, null, null, null, null, NodeSandboxMode.Undefined, parametersJson_Solver, null, null, null, null, new PackageLimits(null, 256, null, null), solverVersion: 1,
+                packagePorts_Input: [new PackagePort("tile", NodeArtifactKind.Object, PackagePortCount.One, [typeof(BuildingSolarRadiationTile).FullName!], null), new PackagePort("weather", NodeArtifactKind.Object, PackagePortCount.One, [typeof(DiGi.EPW.Classes.EPWFile).FullName!], null)],
+                packagePorts_Output: [new PackagePort("results", NodeArtifactKind.Object, PackagePortCount.One, [typeof(BuildingSolarRadiationTileResult).FullName!], null), new PackagePort("map", NodeArtifactKind.File, PackagePortCount.One, null, ["text/csv"])]);
+
+            using ECDsa eCDsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            if (Directory.Exists(workflowsDirectory))
+            {
+                Directory.Delete(workflowsDirectory, true);
+            }
+
+            Directory.CreateDirectory(workflowsDirectory);
+            WriteWorkflowDefinition("solar.json", eCDsa, nodeWorkflow);
+
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(false, null, [new PackageKey("release", System.Convert.ToBase64String(eCDsa.ExportSubjectPublicKeyInfo()))]));
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+            byte[] content = Guid.NewGuid().ToByteArray();
+            await ExecuteAsync(npgsqlConnection, $"DELETE FROM node.package WHERE name = '{packageManifest_Solver.Name}'");
+            Assert.Equal(NodeInsertOutcome.Inserted, await DiGi.Node.PostgreSQL.Modify.InsertNodePackageAsync(npgsqlConnection, Guid.NewGuid(), packageManifest_Solver, System.Convert.ToHexStringLower(SHA256.HashData(content)), [1], NodeSignatureAlgorithm.EcdsaP256Sha256, content, null, null, NodePackageCreator.Pipeline, null));
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            using (HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/workflows/definitions", SessionOf(nodeWebAPIHost, nodeUser)))
+            {
+                NodeWorkflow nodeWorkflow_Offered = Assert.Single((await ReadAsync<NodeWorkflowDefinitionsResult>(httpResponseMessage)).NodeWorkflows!);
+                Assert.Equal(("solar.buildingradiation", "1.0.0", nodeWorkflow.ParametersJson), (nodeWorkflow_Offered.Name, nodeWorkflow_Offered.Version, nodeWorkflow_Offered.ParametersJson));
+            }
+
+            Assert.Equal((10, "solve"), (Assert.Single(nodeWorkflow.FailurePolicies!).MaxFailedPercent!.Value, nodeWorkflow.FailurePolicies![0].StepId));
+
+            Dictionary<string, PackageManifest> packageManifests_Server = nodeWebAPIHost.Services.GetRequiredService<NodeServerStepQueue>().NodeServerSteps.ToDictionary(x => x.PackageManifest.Name!, x => x.PackageManifest);
+            Dictionary<string, PackageManifest> packageManifests = nodeWorkflow.Steps!.ToDictionary(x => x.Id!, x => x.PackageName == packageManifest_Solver.Name ? packageManifest_Solver : packageManifests_Server[x.PackageName!]);
+
+            // What the run form sends: only the counties, every field filled in, and a value the schema refuses.
+            foreach ((string parametersJson, int[] radii, bool skipExisting, int? buildingCountMax) in new (string, int[], bool, int?)[]
+            {
+                ("{\"countyIds\":[5]}", [0, 50, 100], true, null),
+                ("{\"countyIds\":[5,7],\"radii\":[0,50],\"skipExisting\":false,\"buildingCountMax\":3}", [0, 50], false, 3)
+            })
+            {
+                Assert.Empty(DiGi.Node.Query.ParameterErrors(parametersJson, nodeWorkflow.ParametersJson));
+                Assert.Empty(DiGi.Node.PostgreSQL.Query.NodeWorkflowInputErrors(nodeWorkflow, packageManifests, parametersJson, null));
+
+                foreach (NodeWorkflowStep nodeWorkflowStep in nodeWorkflow.Steps!.Where(x => x.Id != "store"))
+                {
+                    string parametersJson_Step = DiGi.Node.Query.NodeWorkflowStepParametersJson(nodeWorkflowStep.ParametersJson, parametersJson)!;
+                    if (nodeWorkflowStep.Id == "solve")
+                    {
+                        // What the server's check of a sample reads. The cap of a trial run is not among it: the reading step applies it.
+                        BuildingSolarRadiationSolveOptions? buildingSolarRadiationSolveOptions = Create.NodeSolarSolveOptions(parametersJson_Step);
+                        Assert.NotNull(buildingSolarRadiationSolveOptions);
+                        Assert.Equal(radii.Select(x => (double)x), buildingSolarRadiationSolveOptions.Radii!.Select(x => (double)x));
+                        continue;
+                    }
+
+                    NodeBuildingTilesParameters? nodeBuildingTilesParameters = Create.NodeBuildingTilesParameters(parametersJson_Step);
+                    Assert.NotNull(nodeBuildingTilesParameters);
+                    Assert.Equal(radii.Select(x => (double)x), nodeBuildingTilesParameters.Radii.Select(x => (double)x));
+                    Assert.Equal((skipExisting, buildingCountMax), (nodeBuildingTilesParameters.SkipExisting, nodeBuildingTilesParameters.BuildingCountMax));
+                }
+            }
+
+            Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{\"countyIds\":[5],\"tileSize\":100}", nodeWorkflow.ParametersJson));
+            Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{}", nodeWorkflow.ParametersJson));
+        }
+    }
+}

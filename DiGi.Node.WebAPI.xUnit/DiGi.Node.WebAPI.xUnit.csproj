@@ -46,6 +46,8 @@
   <ItemGroup>
     <!-- The committed defaults of the service, for the fact that they deny. -->
     <None Include="..\..\DiGi.Node\files\Node*.json" Link="Defaults\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <!-- The system workflows before they are signed. Not into "workflows": the facts of the workflow routes empty that folder. -->
+    <None Include="..\..\DiGi.Node\files\workflows\solar.buildingradiation.json" Link="Definitions\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <!-- The guards of the development server, as files: a reference would stop the build of the facts while that server runs. -->
