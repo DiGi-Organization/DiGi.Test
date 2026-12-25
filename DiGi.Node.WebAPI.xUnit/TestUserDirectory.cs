@@ -22,6 +22,11 @@ namespace DiGi.Node.WebAPI.xUnit
         public bool IsUnreadable { get; set; }
 
         /// <summary>
+        /// Gets the accounts whose switch "May write shared data" is off.
+        /// </summary>
+        public HashSet<int> UserIds_WithoutSharedData { get; } = [];
+
+        /// <summary>
         /// Creates an account with an email of its own.
         /// </summary>
         /// <returns>The account.</returns>
@@ -86,7 +91,7 @@ namespace DiGi.Node.WebAPI.xUnit
         /// <inheritdoc/>
         public Task<bool> IsSharedDataWriterAsync(int userId, int commandTimeout = 30, CancellationToken cancellationToken = default)
         {
-            return Task.FromResult(!IsUnreadable && nodeUsers.ContainsKey(userId));
+            return Task.FromResult(!IsUnreadable && nodeUsers.ContainsKey(userId) && !UserIds_WithoutSharedData.Contains(userId));
         }
     }
 }

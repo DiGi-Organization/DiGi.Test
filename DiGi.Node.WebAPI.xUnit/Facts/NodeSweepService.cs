@@ -103,7 +103,7 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Proves D102 through the timer: a <c>SolverVersion</c> in <c>Node.json</c> that the version of a running job's script does not have disables the script, and the job still completes, without the machine being marked as disputed.
+        /// Proves D102 through the timer: without a <c>SolverVersion</c> in <c>Node.json</c> a script of another version than the server's own solver is disabled, and a value there that the version of a running job's script does not have disables that script too, while the job still completes, without the machine being marked as disputed.
         /// <para>Skips without the test database of D12 (<c>Node_WebAPI_PostgreSQL_Test.conf</c> in <c>DiGi.Test/user files</c>).</para>
         /// </summary>
         [MediumSkippableFact]
@@ -120,11 +120,20 @@ namespace DiGi.Node.WebAPI.xUnit
             await ExecuteAsync(npgsqlConnection, $"UPDATE node.package SET manifest = jsonb_set(jsonb_set(manifest, '{{Kind}}', '{(int)PackageKind.Task}'), '{{SolverVersion}}', '1') WHERE id = '{packageId}'");
             (Guid jobId, Guid claimId) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
 
+            Guid packageId_Old = await InsertOperatorPackageAsync(npgsqlConnection, "sweep.fact.solver.old");
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.package SET manifest = jsonb_set(jsonb_set(manifest, '{{Kind}}', '{(int)PackageKind.Task}'), '{{SolverVersion}}', '0') WHERE id = '{packageId_Old}'");
+
             try
             {
+                IServiceProvider serviceProvider = nodeWebAPIHost.Services;
+
+                await WriteAlarmNodeConfigurationAsync("\"MinimumWindowsBuild\": 1");
+                Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, serviceProvider.GetRequiredService<INodeMailSender>(), nodeWebAPIHost.UserDirectory, serviceProvider.GetRequiredService<TimeProvider>(), serviceProvider.GetRequiredService<NodeServerStepQueue>()));
+                Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.package WHERE id = '{packageId_Old}' AND disabled_at IS NOT NULL"));
+                Assert.Equal("0", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.package WHERE id = '{packageId}' AND disabled_at IS NOT NULL"));
+
                 await WriteAlarmNodeConfigurationAsync("\"SolverVersion\": 2");
 
-                IServiceProvider serviceProvider = nodeWebAPIHost.Services;
                 Assert.True(await nodeWebAPIHost.Converter.RunNodeSweepAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.SweepState, nodeWebAPIHost.HeartbeatSignal, serviceProvider.GetRequiredService<INodeMailSender>(), nodeWebAPIHost.UserDirectory, serviceProvider.GetRequiredService<TimeProvider>(), serviceProvider.GetRequiredService<NodeServerStepQueue>()));
                 Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.package WHERE id = '{packageId}' AND disabled_at IS NOT NULL"));
 

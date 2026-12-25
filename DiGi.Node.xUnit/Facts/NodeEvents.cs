@@ -35,7 +35,8 @@ namespace DiGi.Node.xUnit
             string[] expected = nodeEventType switch
             {
                 NodeEventType.JobCreated or NodeEventType.JobStarted or NodeEventType.JobInterrupted or NodeEventType.JobResumed or NodeEventType.JobMoved or NodeEventType.JobHandedBack or NodeEventType.JobSucceeded or NodeEventType.JobFailed or NodeEventType.JobCanceled or NodeEventType.JobExpired or NodeEventType.JobFinishedLate or NodeEventType.JobResultUnused or NodeEventType.JobDeletionUpcoming or NodeEventType.JobCannotStart or NodeEventType.JobWaitingLong => ["Solar radiation"],
-                NodeEventType.WorkflowStarted or NodeEventType.WorkflowSucceeded or NodeEventType.WorkflowFailed or NodeEventType.WorkflowCanceled or NodeEventType.WorkflowStuck => ["Workflow 'Roof variants 1.0.0'"],
+                NodeEventType.WorkflowStarted or NodeEventType.WorkflowSucceeded or NodeEventType.WorkflowFailed or NodeEventType.WorkflowCanceled or NodeEventType.WorkflowStuck or NodeEventType.ResultsKeptPrivate => ["Workflow 'Roof variants 1.0.0'"],
+                NodeEventType.NodeResultsDisputed => ["Studio PC", "workflow 'Roof variants 1.0.0'"],
                 NodeEventType.SettingChanged => ["jobs.maxActive", "from 20 to 30"],
                 NodeEventType.RetentionShortened => ["jobs.maxActive", "2027-01-15"],
                 NodeEventType.PairingLocked => ["10 failed"],
@@ -134,6 +135,10 @@ namespace DiGi.Node.xUnit
             Assert.Equal("The operator cleared the dispute mark of machine 'M'.", Query.NodeEventText(NodeEventType.NodeDisputeCleared, "{\"machineName\":\"M\"}", NodeEventActor.Operator));
 
             Assert.Contains("a step cannot run with the values it was given", Query.NodeEventText(NodeEventType.WorkflowFailed, "{\"workflowName\":\"A\",\"reason\":36}"));
+            Assert.Contains("the server's check got other results", Query.NodeEventText(NodeEventType.WorkflowFailed, "{\"workflowName\":\"A\",\"reason\":37}"));
+            Assert.Equal("Machine 'M' is marked as disputed: the server solved a sample of its results again and got other values.", Query.NodeEventText(NodeEventType.NodeResultsDisputed, "{\"machineName\":\"M\"}"));
+            Assert.Equal("Workflow 'A' kept its results as your own output and wrote nothing to the shared table: your account may not write shared data.", Query.NodeEventText(NodeEventType.ResultsKeptPrivate, "{\"workflowName\":\"A\",\"why\":\"SharedDataWriter\"}"));
+            Assert.Contains("another solver version", Query.NodeEventText(NodeEventType.ResultsKeptPrivate, "{\"workflowName\":\"A\",\"why\":\"SolverVersion\"}"));
             Assert.Equal("Job 'A' was cancelled by you.", Query.NodeEventText(NodeEventType.JobCanceled, "{\"packageName\":\"A\",\"reason\":1}"));
             Assert.Equal("Job 'A' was cancelled by the machine's owner.", Query.NodeEventText(NodeEventType.JobCanceled, "{\"packageName\":\"A\",\"reason\":\"NodeOwner\"}"));
             Assert.Equal("Job 'A' was cancelled at the machine.", Query.NodeEventText(NodeEventType.JobCanceled, "{\"packageName\":\"A\",\"reason\":22}"));
@@ -194,6 +199,8 @@ namespace DiGi.Node.xUnit
                 (NodeEventType.WorkflowStarted, NodeEventSeverity.Info, NodeEventCategory.Info),
                 (NodeEventType.WorkflowSucceeded, NodeEventSeverity.Notice, NodeEventCategory.Jobs),
                 (NodeEventType.WorkflowStuck, NodeEventSeverity.Warning, NodeEventCategory.Jobs),
+                (NodeEventType.NodeResultsDisputed, NodeEventSeverity.Warning, NodeEventCategory.Machines),
+                (NodeEventType.ResultsKeptPrivate, NodeEventSeverity.Info, NodeEventCategory.Info),
             ];
 
             foreach ((NodeEventType nodeEventType, NodeEventSeverity nodeEventSeverity, NodeEventCategory nodeEventCategory) in expected)
