@@ -37,6 +37,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                 (typeof(Building2DController), nameof(Building2DController.GetBuilding2DReferenceByReferenceAsync), "reference"),
                 (typeof(Building2DController), nameof(Building2DController.GetBuilding2DReferencesByAdministrativeAreal2DIdAsync), "administrativeAreal2DId"),
                 (typeof(Building2DController), nameof(Building2DController.GetCentroidsByAdministrativeAreal2DIdAsync), "administrativeAreal2DId"),
+                (typeof(Building2DController), nameof(Building2DController.GetGeometrySourceSummariesByCountyIdsAsync), "countyIds"),
                 (typeof(Building2DController), nameof(Building2DController.GetPoint2DsByAdministrativeAreal2DIdAsync), "administrativeAreal2DId"),
                 (typeof(Building2DController), nameof(Building2DController.GetReferencesByCountyIdAsync), "countyId"),
                 (typeof(BuildingDataController), nameof(BuildingDataController.GetCountByCountyIdAsync), "countyId"),

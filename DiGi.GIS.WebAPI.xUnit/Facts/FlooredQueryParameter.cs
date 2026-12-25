@@ -23,6 +23,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                 (typeof(BuildingController), nameof(BuildingController.GetCountAsync), "commandTimeout", 0, false),
                 (typeof(Building2DController), nameof(Building2DController.GetCountyPartMismatchesAsync), "commandTimeout", 0, false),
                 (typeof(Building2DController), nameof(Building2DController.GetEstimatedCountsByCountyIdsAsync), "commandTimeout", 0, false),
+                (typeof(Building2DController), nameof(Building2DController.GetGeometrySourceSummariesByCountyIdsAsync), "commandTimeout", 0, false),
                 (typeof(Building2DController), nameof(Building2DController.GetPoint2DsByAdministrativeAreal2DIdAsync), "commandTimeout", 0, false),
                 (typeof(Building2DController), nameof(Building2DController.GetCentroidsByAdministrativeAreal2DIdAsync), "commandTimeout", 0, false),
                 (typeof(Building2DController), nameof(Building2DController.GetReferenceDuplicatesAsync), "commandTimeout", 0, false),
@@ -209,7 +210,8 @@ namespace DiGi.GIS.WebAPI.xUnit
             // 81 since buildingdata/bystreet.
             // 82 since openbuilding/attributecompleteness (DiGi-Organization/DiGi.GIS.PostgreSQL#160).
             // 84 since openbuilding/planningmeasures and planningdifferences (DiGi-Organization/DiGi.GIS.WebAPI#109).
-            Assert.Equal(84, count);
+            // 85 since building2d/geometrysourcesummariesbycountyids (DiGi-Organization/DiGi.GIS.WebAPI#110).
+            Assert.Equal(85, count);
         }
 
         /// <summary>
