@@ -3,6 +3,7 @@ using DiGi.GIS.PostgreSQL;
 using DiGi.GIS.PostgreSQL.Classes;
 using DiGi.GIS.PostgreSQL.Solar;
 using DiGi.GIS.PostgreSQL.Solar.Classes;
+using DiGi.GIS.PostgreSQL.Solar.Enums;
 using DiGi.Node.Classes;
 using DiGi.Node.Constants;
 using DiGi.Node.Enums;
@@ -161,7 +162,8 @@ namespace DiGi.Node.WebAPI.xUnit
                 gISScratch_Read is null ? null : new Building2DPostgreSQLConverter(gISScratch_Read.Main),
                 gISScratch_Read is null ? null : new BuildingModelPostgreSQLConverter(gISScratch_Read.Storage, DiGi.Analytical.Building.Enums.BuildingModelDetailLevel.Component),
                 gISScratch_Read is null ? null : new BuildingSolarRadiationPostgreSQLConverter(gISScratch_Read.Storage),
-                gISScratch_Read is null ? null : new EPWFilePostgreSQLConverter(gISScratch_Read.Main));
+                gISScratch_Read is null ? null : new EPWFilePostgreSQLConverter(gISScratch_Read.Main),
+                nodeWebAPIHost.Services.GetRequiredService<NodeResultOverviewCache>());
         }
 
         private static NodeEPWServerStep WeatherStep(NodeWebAPIHost nodeWebAPIHost, GISScratch? gISScratch_Read)
@@ -192,12 +194,14 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.NotNull(nodeBuildingTilesParameters);
             Assert.Equal([7, 5], nodeBuildingTilesParameters.CountyIds);
             Assert.Equal([0, 50, 100], nodeBuildingTilesParameters.Radii);
-            Assert.Equal((true, null, 250, 400), (nodeBuildingTilesParameters.SkipExisting, nodeBuildingTilesParameters.BuildingCountMax, nodeBuildingTilesParameters.TileSize, nodeBuildingTilesParameters.ReceiverCountMax));
+            Assert.False(nodeBuildingTilesParameters.IncludeUnknownAge);
+            Assert.Equal((BuildingSelection.Missing, null, 250, 400), (nodeBuildingTilesParameters.Selection, nodeBuildingTilesParameters.BuildingCountMax, nodeBuildingTilesParameters.TileSize, nodeBuildingTilesParameters.ReceiverCountMax));
 
-            nodeBuildingTilesParameters = Create.NodeBuildingTilesParameters("{\"countyIds\":[5],\"radii\":[50,0,50],\"skipExisting\":false,\"buildingCountMax\":3,\"tileSize\":500,\"receiverCountMax\":100}");
+            nodeBuildingTilesParameters = Create.NodeBuildingTilesParameters("{\"countyIds\":[5],\"radii\":[50,0,50],\"selection\":2,\"includeUnknownAge\":true,\"buildingCountMax\":3,\"tileSize\":500,\"receiverCountMax\":100}");
             Assert.NotNull(nodeBuildingTilesParameters);
             Assert.Equal([0, 50], nodeBuildingTilesParameters.Radii);
-            Assert.Equal((false, 3, 500, 100), (nodeBuildingTilesParameters.SkipExisting, nodeBuildingTilesParameters.BuildingCountMax, nodeBuildingTilesParameters.TileSize, nodeBuildingTilesParameters.ReceiverCountMax));
+            Assert.True(nodeBuildingTilesParameters.IncludeUnknownAge);
+            Assert.Equal((BuildingSelection.MissingOrChanged, 3, 500, 100), (nodeBuildingTilesParameters.Selection, nodeBuildingTilesParameters.BuildingCountMax, nodeBuildingTilesParameters.TileSize, nodeBuildingTilesParameters.ReceiverCountMax));
 
             Assert.Equal(50, Create.NodeBuildingTilesParameters($"{{\"countyIds\":[{string.Join(",", Enumerable.Range(1, 50))}]}}")?.CountyIds.Count);
             foreach (string? parametersJson in new[]
@@ -205,7 +209,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 null, "", "[]", "{", "{}", "{\"countyIds\":[]}", "{\"countyIds\":5}", "{\"countyIds\":[\"5\"]}", "{\"countyIds\":[5.5]}",
                 $"{{\"countyIds\":[{string.Join(",", Enumerable.Range(1, 51))}]}}",
                 "{\"countyIds\":[5],\"radii\":[]}", "{\"countyIds\":[5],\"radii\":[501]}", "{\"countyIds\":[5],\"radii\":[-1]}", "{\"countyIds\":[5],\"radii\":[0,1,2,3,4,5,6,7,8,9,10]}",
-                "{\"countyIds\":[5],\"tileSize\":49}", "{\"countyIds\":[5],\"buildingCountMax\":0}", "{\"countyIds\":[5],\"skipExisting\":1}", "{\"countyIds\":[5],\"other\":1}"
+                "{\"countyIds\":[5],\"tileSize\":49}", "{\"countyIds\":[5],\"buildingCountMax\":0}", "{\"countyIds\":[5],\"skipExisting\":true}", "{\"countyIds\":[5],\"selection\":0}", "{\"countyIds\":[5],\"selection\":4}", "{\"countyIds\":[5],\"selection\":\"2\"}", "{\"countyIds\":[5],\"includeUnknownAge\":1}", "{\"countyIds\":[5],\"other\":1}"
             })
             {
                 Assert.Null(Create.NodeBuildingTilesParameters(parametersJson));
@@ -245,7 +249,7 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Proves the two GIS steps on the test databases (DiGi.Node#15): one artifact for each tile with the neighbours of the other county part, a building without a model goes in without one, the same data gives the same artifacts, the input hashes and the solved results are those the solve of the tray stores, <c>skipExisting</c> leaves out what is stored, and a building imported again has another hash.
+        /// Proves the two GIS steps on the test databases (DiGi.Node#15): one artifact for each tile with the neighbours of the other county part, a building without a model goes in without one, the same data gives the same artifacts, the input hashes and the solved results are those the solve of the tray stores, the selection <c>Missing</c> leaves out what is stored, and a building imported again has another hash.
         /// <para>Medium test (16 s): runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
         /// </summary>
         [MediumSkippableFact]
@@ -259,15 +263,15 @@ namespace DiGi.Node.WebAPI.xUnit
             try
             {
                 GISScratch gISScratch_Stored = await SeedGISScratchAsync(connectionData_Main, connectionData_Storage);
-                NodeServerStepContext Context(bool skipExisting) => new(nodeUser.UserId, Guid.NewGuid(), $"{{\"countyIds\":[{gISScratch_Stored.CountyId_A}],\"radii\":[0,50],\"skipExisting\":{(skipExisting ? "true" : "false")}}}", new Dictionary<string, List<string>>());
+                NodeServerStepContext Context(BuildingSelection selection) => new(nodeUser.UserId, Guid.NewGuid(), $"{{\"countyIds\":[{gISScratch_Stored.CountyId_A}],\"radii\":[0,50],\"selection\":{(int)selection}}}", new Dictionary<string, List<string>>());
 
-                string sha256_Weather = Assert.Single((await WeatherStep(nodeWebAPIHost, gISScratch_Stored).ExecuteAsync(Context(true), CancellationToken.None)).Outputs!["weather"]);
+                string sha256_Weather = Assert.Single((await WeatherStep(nodeWebAPIHost, gISScratch_Stored).ExecuteAsync(Context(BuildingSelection.Missing), CancellationToken.None)).Outputs!["weather"]);
                 EPWFile ePWFile = ReadArtifact<EPWFile>(sha256_Weather);
 
                 NodeBuildingTilesServerStep nodeBuildingTilesServerStep = TilesStep(nodeWebAPIHost, gISScratch_Stored);
-                List<string> sha256s = (await nodeBuildingTilesServerStep.ExecuteAsync(Context(true), CancellationToken.None)).Outputs!["tiles"];
+                List<string> sha256s = (await nodeBuildingTilesServerStep.ExecuteAsync(Context(BuildingSelection.Missing), CancellationToken.None)).Outputs!["tiles"];
                 Assert.Equal(2, sha256s.Count);
-                Assert.Equal(sha256s, (await nodeBuildingTilesServerStep.ExecuteAsync(Context(false), CancellationToken.None)).Outputs!["tiles"]);
+                Assert.Equal(sha256s, (await nodeBuildingTilesServerStep.ExecuteAsync(Context(BuildingSelection.All), CancellationToken.None)).Outputs!["tiles"]);
                 Assert.Equal("3", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.artifact_ref WHERE owner_user_id = {nodeUser.UserId} AND role = {(int)NodeArtifactRole.Intermediate} AND expires_at IS NULL"));
                 Assert.Equal("0", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.artifact_upload WHERE committed_at IS NULL"));
                 Assert.Empty(Directory.GetDirectories(Path.Combine(artifactsDirectory, "uploads")));
@@ -287,12 +291,12 @@ namespace DiGi.Node.WebAPI.xUnit
                 Assert.All(buildingSolarRadiationTiles.SelectMany(x => x.Buildings!).Where(x => x.BuildingModel is not null), x => Assert.Equal(gISScratch_Stored.EPWFileId, x.EPWFileId));
 
                 // The count beside the source takes the same selection (25 §3.2): the two tiles and their four buildings.
-                NodeSourceCount nodeSourceCount = (await nodeBuildingTilesServerStep.CountAsync(Context(true).ParametersJson, CancellationToken.None))!;
+                NodeSourceCount nodeSourceCount = (await nodeBuildingTilesServerStep.CountAsync(Context(BuildingSelection.Missing).ParametersJson, CancellationToken.None))!;
                 Assert.Equal((2, 4L), (nodeSourceCount.ElementCount, nodeSourceCount.UnitCount));
 
                 // A trial gives a few of the same tiles, the same ones every time, so the full run reuses what was solved for them (25 §3.3).
                 await ExecuteAsync(npgsqlConnection, $"INSERT INTO node.setting (key, source, value) VALUES ('trial.elements', {(int)NodeSettingSource.Platform}, 1)");
-                NodeServerStepContext context_Trial = new(nodeUser.UserId, Guid.NewGuid(), Context(true).ParametersJson, new Dictionary<string, List<string>>(), true);
+                NodeServerStepContext context_Trial = new(nodeUser.UserId, Guid.NewGuid(), Context(BuildingSelection.Missing).ParametersJson, new Dictionary<string, List<string>>(), true);
                 string sha256_Trial = Assert.Single((await nodeBuildingTilesServerStep.ExecuteAsync(context_Trial, CancellationToken.None)).Outputs!["tiles"]);
                 Assert.Contains(sha256_Trial, sha256s);
                 Assert.Equal(sha256_Trial, Assert.Single((await nodeBuildingTilesServerStep.ExecuteAsync(context_Trial, CancellationToken.None)).Outputs!["tiles"]));
@@ -337,12 +341,12 @@ namespace DiGi.Node.WebAPI.xUnit
                 }
 
                 // Only the building without a model still has no result.
-                BuildingSolarRadiationTile buildingSolarRadiationTile_Rest = ReadArtifact<BuildingSolarRadiationTile>(Assert.Single((await nodeBuildingTilesServerStep.ExecuteAsync(Context(true), CancellationToken.None)).Outputs!["tiles"]));
+                BuildingSolarRadiationTile buildingSolarRadiationTile_Rest = ReadArtifact<BuildingSolarRadiationTile>(Assert.Single((await nodeBuildingTilesServerStep.ExecuteAsync(Context(BuildingSelection.Missing), CancellationToken.None)).Outputs!["tiles"]));
                 Assert.Equal([$"{gISScratch}-M"], buildingSolarRadiationTile_Rest.Buildings!.Select(x => x.Reference));
 
                 // The neighbour in the other county part grows: R0 with neighbours is another input, R0 alone is not.
                 await StoreGISModelAsync(gISScratch_Stored, gISScratch_Stored.CountyId_B, SolarFacts.SolarFixture_Box($"{gISScratch}-B1", 15, -20, 10, 10, 35));
-                Dictionary<string, string> inputHashes_R0 = ReadArtifact<BuildingSolarRadiationTile>((await nodeBuildingTilesServerStep.ExecuteAsync(Context(false), CancellationToken.None)).Outputs!["tiles"][0]).Buildings![1].InputHashes!;
+                Dictionary<string, string> inputHashes_R0 = ReadArtifact<BuildingSolarRadiationTile>((await nodeBuildingTilesServerStep.ExecuteAsync(Context(BuildingSelection.All), CancellationToken.None)).Outputs!["tiles"][0]).Buildings![1].InputHashes!;
                 Assert.Equal(inputHashes[$"{gISScratch}-R0"]["0"], inputHashes_R0["0"]);
                 Assert.NotEqual(inputHashes[$"{gISScratch}-R0"]["50"], inputHashes_R0["50"]);
             }

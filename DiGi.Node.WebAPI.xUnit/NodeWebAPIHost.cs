@@ -112,8 +112,9 @@ namespace DiGi.Node.WebAPI.xUnit
         /// <param name="withSweepService">Keeps the hosted timer of the sweeps; without it, the default, no pass changes the test database behind a fact.</param>
         /// <param name="timeProvider">The clock of the services, for a fact that moves time, or null for the system clock.</param>
         /// <param name="clientAddressOptions">The trusted proxies of a fact about the per-address limits. Every request then arrives from the first of them, so its <c>CF-Connecting-IP</c> header names the client. Null keeps the registered options and no address.</param>
+        /// <param name="action_Services">Adds the services another extension would, or null.</param>
         /// <returns>A started <see cref="NodeWebAPIHost"/>.</returns>
-        public static async Task<NodeWebAPIHost> CreateAsync(DiGi.Node.WebAPI.Classes.NodeAdminConfiguration? nodeAdminConfiguration = null, bool withSweepService = false, TimeProvider? timeProvider = null, ClientAddressOptions? clientAddressOptions = null)
+        public static async Task<NodeWebAPIHost> CreateAsync(DiGi.Node.WebAPI.Classes.NodeAdminConfiguration? nodeAdminConfiguration = null, bool withSweepService = false, TimeProvider? timeProvider = null, ClientAddressOptions? clientAddressOptions = null, Action<IServiceCollection>? action_Services = null)
         {
             string? directory_Extension = Path.GetDirectoryName(typeof(Modify).Assembly.Location);
 
@@ -166,6 +167,8 @@ namespace DiGi.Node.WebAPI.xUnit
             {
                 webApplicationBuilder.Services.AddSingleton(clientAddressOptions);
             }
+
+            action_Services?.Invoke(webApplicationBuilder.Services);
 
             IMvcBuilder mvcBuilder = webApplicationBuilder.Services.AddControllers();
             _ = mvcBuilder.AddApplicationPart(typeof(Classes.NodeReleaseController).Assembly);

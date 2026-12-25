@@ -1,4 +1,5 @@
 using DiGi.GIS.PostgreSQL.Solar.Classes;
+using DiGi.GIS.PostgreSQL.Solar.Enums;
 using DiGi.Node.Classes;
 using DiGi.Node.Constants;
 using DiGi.Node.Enums;
@@ -65,10 +66,10 @@ namespace DiGi.Node.WebAPI.xUnit
             Dictionary<string, PackageManifest> packageManifests = nodeWorkflow.Steps!.ToDictionary(x => x.Id!, x => x.PackageName == packageManifest_Solver.Name ? packageManifest_Solver : packageManifests_Server[x.PackageName!]);
 
             // What the run form sends: only the counties, every field filled in, and a value the schema refuses.
-            foreach ((string parametersJson, int[] radii, bool skipExisting, int? buildingCountMax) in new (string, int[], bool, int?)[]
+            foreach ((string parametersJson, int[] radii, BuildingSelection selection, bool includeUnknownAge, int? buildingCountMax) in new (string, int[], BuildingSelection, bool, int?)[]
             {
-                ("{\"countyIds\":[5]}", [0, 50, 100], true, null),
-                ("{\"countyIds\":[5,7],\"radii\":[0,50],\"skipExisting\":false,\"buildingCountMax\":3}", [0, 50], false, 3)
+                ("{\"countyIds\":[5]}", [0, 50, 100], BuildingSelection.Missing, false, null),
+                ("{\"countyIds\":[5,7],\"radii\":[0,50],\"selection\":2,\"includeUnknownAge\":true,\"buildingCountMax\":3}", [0, 50], BuildingSelection.MissingOrChanged, true, 3)
             })
             {
                 Assert.Empty(DiGi.Node.Query.ParameterErrors(parametersJson, nodeWorkflow.ParametersJson));
@@ -89,12 +90,14 @@ namespace DiGi.Node.WebAPI.xUnit
                     NodeBuildingTilesParameters? nodeBuildingTilesParameters = Create.NodeBuildingTilesParameters(parametersJson_Step);
                     Assert.NotNull(nodeBuildingTilesParameters);
                     Assert.Equal(radii.Select(x => (double)x), nodeBuildingTilesParameters.Radii.Select(x => (double)x));
-                    Assert.Equal((skipExisting, buildingCountMax), (nodeBuildingTilesParameters.SkipExisting, nodeBuildingTilesParameters.BuildingCountMax));
+                    Assert.Equal((selection, includeUnknownAge, buildingCountMax), (nodeBuildingTilesParameters.Selection, nodeBuildingTilesParameters.IncludeUnknownAge, nodeBuildingTilesParameters.BuildingCountMax));
                 }
             }
 
             Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{\"countyIds\":[5],\"tileSize\":100}", nodeWorkflow.ParametersJson));
             Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{}", nodeWorkflow.ParametersJson));
+            Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{\"countyIds\":[5],\"selection\":0}", nodeWorkflow.ParametersJson));
+            Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{\"countyIds\":[5],\"skipExisting\":true}", nodeWorkflow.ParametersJson));
         }
 
         // The ports and the parameters of digi.solar.buildingradiation 0.1.0, as in NodePackage.json of DiGi.Node.Packages.Solar.
