@@ -113,7 +113,12 @@ namespace DiGi.Node.WebAPI.xUnit
 
             using (HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/workflows/definitions", token))
             {
-                Assert.Equal([("result", "1.0.0"), ("study", "1.0.0")], (await ReadAsync<NodeWorkflowDefinitionsResult>(httpResponseMessage)).NodeWorkflows!.Select(x => (x.Name, x.Version)).Order());
+                NodeWorkflowDefinitionsResult nodeWorkflowDefinitionsResult = await ReadAsync<NodeWorkflowDefinitionsResult>(httpResponseMessage);
+                Assert.Equal([("result", "1.0.0"), ("study", "1.0.0")], nodeWorkflowDefinitionsResult.NodeWorkflows!.Select(x => (x.Name, x.Version)).Order());
+
+                // Neither maps over a server source, so neither has a trial.
+                Assert.Empty(nodeWorkflowDefinitionsResult.TrialWorkflows!);
+                Assert.Null(nodeWorkflowDefinitionsResult.TrialElementCount);
             }
 
             // The second element is written with its type last and with spaces; the third is the first one again.

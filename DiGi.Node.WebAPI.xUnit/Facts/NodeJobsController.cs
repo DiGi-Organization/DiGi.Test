@@ -776,6 +776,11 @@ namespace DiGi.Node.WebAPI.xUnit
 
                 string expected = string.Create(System.Globalization.CultureInfo.InvariantCulture, $"{100 + n},{10.5 + n},{20.5 + n},{1000 + n},{2000 + n},{n},{3000 + n},{4000 + n}");
                 Assert.Equal((routes[i], expected), (routes[i], await ScalarAsync(npgsqlConnection, $"SELECT concat_ws(',', peak_memory_mib, cpu_seconds, run_seconds, input_bytes, output_bytes, granted_threads, speed_single, units) FROM node.job_claim WHERE id = '{claimId}'")));
+
+                // The owner of the job reads them in its details (25 §1).
+                using HttpResponseMessage httpResponseMessage_Details = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, $"node/user/jobs/{jobId}", token);
+                NodeJobMeasures? nodeJobMeasures_Read = (await ReadAsync<NodeJobDetailsResult>(httpResponseMessage_Details)).Measures;
+                Assert.Equal((100 + n, 20.5 + n, 1000L + n, n), (nodeJobMeasures_Read?.PeakMemoryMiB, nodeJobMeasures_Read?.RunSeconds, nodeJobMeasures_Read?.InputBytes, nodeJobMeasures_Read?.GrantedThreads));
             }
 
             // Nothing sent, nothing written; the claim keeps only the threads it was granted.
@@ -784,6 +789,10 @@ namespace DiGi.Node.WebAPI.xUnit
             using HttpResponseMessage httpResponseMessage_Silent = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId_Silent}/complete", sessionToken_Silent, new NodeJobCompleteRequest(claimId_Silent, "{\"done\": 1}", null, null));
             Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Silent.StatusCode);
             Assert.Equal("1", await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.job_claim WHERE id = '{claimId_Silent}' AND num_nonnulls(peak_memory_mib, cpu_seconds, run_seconds, input_bytes, output_bytes, speed_single, units) = 0"));
+
+            // A claim that measured nothing gives no measures, not zeros.
+            using HttpResponseMessage httpResponseMessage_Unknown = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, $"node/user/jobs/{jobId_Silent}", token);
+            Assert.Null((await ReadAsync<NodeJobDetailsResult>(httpResponseMessage_Unknown)).Measures);
         }
 
         /// <summary>

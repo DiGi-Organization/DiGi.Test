@@ -50,7 +50,12 @@ namespace DiGi.Node.WebAPI.xUnit
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
             using (HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, "node/user/workflows/definitions", SessionOf(nodeWebAPIHost, nodeUser)))
             {
-                NodeWorkflow nodeWorkflow_Offered = Assert.Single((await ReadAsync<NodeWorkflowDefinitionsResult>(httpResponseMessage)).NodeWorkflows!);
+                NodeWorkflowDefinitionsResult nodeWorkflowDefinitionsResult = await ReadAsync<NodeWorkflowDefinitionsResult>(httpResponseMessage);
+                NodeWorkflow nodeWorkflow_Offered = Assert.Single(nodeWorkflowDefinitionsResult.NodeWorkflows!);
+
+                // It maps over the tiles of a server source, so it has a trial of three of them.
+                Assert.Equal(["solar.buildingradiation@1.0.0"], nodeWorkflowDefinitionsResult.TrialWorkflows!);
+                Assert.Equal(3, nodeWorkflowDefinitionsResult.TrialElementCount);
                 Assert.Equal(("solar.buildingradiation", "1.0.0", nodeWorkflow.ParametersJson), (nodeWorkflow_Offered.Name, nodeWorkflow_Offered.Version, nodeWorkflow_Offered.ParametersJson));
             }
 
