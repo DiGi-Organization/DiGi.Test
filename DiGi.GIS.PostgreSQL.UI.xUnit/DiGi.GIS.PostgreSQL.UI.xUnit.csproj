@@ -159,6 +159,10 @@
     <Reference Include="DiGi.YOLO">
       <HintPath>..\..\DiGi.YOLO\bin\DiGi.YOLO.dll</HintPath>
     </Reference>
+    <!-- The contracts the "DiGi Node" page reads and sends (DiGi.GIS.PostgreSQL.UI#81). -->
+    <Reference Include="DiGi.Node">
+      <HintPath>..\..\DiGi.Node\bin\DiGi.Node.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.PostgreSQL">
       <HintPath>..\..\DiGi.PostgreSQL\bin\DiGi.PostgreSQL.dll</HintPath>
     </Reference>
