@@ -355,6 +355,45 @@ namespace DiGi.GIS.Analytical.xUnit
         }
 
         /// <summary>
+        /// Verifies that <see cref="Modify.GenerateOpenings"/> puts the entrance door on a wall that holds it: a wall nearest the address point but too narrow for the door is passed over, and where no wall holds it the building keeps a front wall and gets no door (DiGi-Organization/DiGi.GIS.Analytical#5).
+        /// </summary>
+        [Fact]
+        public void Modify_GenerateOpenings_NarrowFrontWall()
+        {
+            // A rectangle with one corner cut off by a 1.70 m wall, too narrow for a 1.00 m door between its 0.50 m corner margins.
+            PolygonalFace2D? polygonalFace2D = Geometry.Planar.Create.PolygonalFace2D(new Point2D(0, 0), new Point2D(10, 0), new Point2D(10, 8), new Point2D(1.2, 8), new Point2D(0, 6.8));
+            Assert.NotNull(polygonalFace2D);
+            Building2D building2D = new(Guid.NewGuid(), Guid.NewGuid().ToString(), polygonalFace2D, 1, null, BuildingGeneralFunction.residential_buildings, [BuildingSpecificFunction.single_family_building]);
+            BuildingModel? buildingModel = Create.BuildingModel(building2D, 0, 3.0);
+            Assert.NotNull(buildingModel);
+
+            // The address point faces the cut corner.
+            OpeningGenerationResult? openingGenerationResult = buildingModel.GenerateOpenings(building2D, OpeningGeneration_Input(2015, new Point2D(-1, 9)));
+            Assert.NotNull(openingGenerationResult);
+            Assert.Equal(FrontWallRule.AddressPoint, openingGenerationResult.FrontWallRule);
+            Assert.Equal(1, openingGenerationResult.DoorCount);
+
+            IDoor door = Assert.Single(buildingModel.GetOpenings<IDoor>() ?? []);
+            BoundingBox3D? boundingBox3D = door.Surface3D(buildingModel.GetDoorConstruction(door))?.GetBoundingBox();
+            Assert.NotNull(boundingBox3D);
+
+            // One of the two walls next to the cut corner: along y = 8 or along x = 0.
+            Assert.True(Math.Abs(boundingBox3D.Min!.Y - 8) < 1e-6 || Math.Abs(boundingBox3D.Max!.X) < 1e-6, $"The door stands at x {boundingBox3D.Min.X} to {boundingBox3D.Max!.X}, y {boundingBox3D.Min.Y} to {boundingBox3D.Max.Y}.");
+
+            // No wall of a 1.7 m square holds the door.
+            polygonalFace2D = Geometry.Planar.Create.PolygonalFace2D(new Point2D(0, 0), new Point2D(1.7, 0), new Point2D(1.7, 1.7), new Point2D(0, 1.7));
+            Assert.NotNull(polygonalFace2D);
+            building2D = new(Guid.NewGuid(), Guid.NewGuid().ToString(), polygonalFace2D, 1, null, BuildingGeneralFunction.residential_buildings, [BuildingSpecificFunction.single_family_building]);
+            buildingModel = Create.BuildingModel(building2D, 0, 3.0);
+            Assert.NotNull(buildingModel);
+
+            openingGenerationResult = buildingModel.GenerateOpenings(building2D, OpeningGeneration_Input(2015, new Point2D(0.85, -3)));
+            Assert.NotNull(openingGenerationResult);
+            Assert.Equal(FrontWallRule.AddressPoint, openingGenerationResult.FrontWallRule);
+            Assert.Equal(0, openingGenerationResult.DoorCount);
+        }
+
+        /// <summary>
         /// Tests that <see cref="Modify.GenerateOpenings"/> places no opening on the shared parts of a terrace split with <see cref="DiGi.Analytical.Building.Modify.SplitPartyWalls"/>, reports them, and gives the middle house the terraced type (DiGi-Organization/DiGi.GIS.Analytical#2).
         /// </summary>
         [Fact]
