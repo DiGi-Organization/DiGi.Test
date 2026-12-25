@@ -199,7 +199,7 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.Equal(nodeUser.Email, nodeAdminPackage_User.Owner?.Email);
 
             // Nothing of a package itself leaves: no member beyond these, and neither the source nor the content.
-            string[] names = ["_type", "Id", "Name", "Version", "Sha256", "Trust", "Owner", "CreatedAt", "DisabledAt", "StoppedAt"];
+            string[] names = ["_type", "Id", "Name", "Version", "Sha256", "Trust", "Owner", "CreatedAt", "DisabledAt", "StoppedAt", "MemoryLimitMiB", "MemoryPeakMiB", "MemoryMeasureCount"];
             Assert.All(JsonNode.Parse(text)!["NodeAdminPackages"]!.AsArray(), x => Assert.Subset(names.ToHashSet(), x!.AsObject().Select(y => y.Key).ToHashSet()));
             Assert.DoesNotContain("secret-source", text);
             Assert.DoesNotContain(System.Convert.ToBase64String(packageId_User.ToByteArray()), text);

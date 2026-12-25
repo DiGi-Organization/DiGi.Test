@@ -55,6 +55,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 "POST node/user/jobs/{id}/cancel",
                 "POST node/user/workflows",
                 "POST node/user/workflows/{id}/cancel",
+                "POST node/user/estimates",
             ];
 
             List<(string Method, string Route)> routes = [];
@@ -100,6 +101,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 "GET node/user/workflows/definitions",
                 "GET node/user/workflows",
                 "POST node/user/workflows",
+                "POST node/user/estimates",
                 "GET node/user/workflows/{id}",
                 "GET node/user/workflows/{id}/map",
                 "POST node/user/workflows/{id}/cancel",
@@ -227,6 +229,7 @@ namespace DiGi.Node.WebAPI.xUnit
                     {
                         "POST node/user/jobs" => new NodeJobCreateRequest(packageId, NodeJobTarget.Node, nodeId, "{}", Guid.NewGuid()),
                         "POST node/user/workflows" => new NodeWorkflowCreateRequest("study", "1.0.0", "{}", NodeJobTarget.OwnNodes, null, Guid.NewGuid()),
+                        "POST node/user/estimates" => new NodeEstimateRequest(null, "study", "1.0.0", "{}", NodeJobTarget.OwnNodes, null),
                         "POST node/user/events/read" => new NodeEventReadRequest([Guid.NewGuid()], null),
                         _ => null,
                     };
@@ -291,6 +294,7 @@ namespace DiGi.Node.WebAPI.xUnit
                     {
                         "POST node/user/jobs" => new NodeJobCreateRequest(Guid.NewGuid(), NodeJobTarget.Node, Guid.NewGuid(), "{}", Guid.NewGuid()),
                         "POST node/user/workflows" => new NodeWorkflowCreateRequest("study", "1.0.0", "{}", NodeJobTarget.OwnNodes, null, Guid.NewGuid()),
+                        "POST node/user/estimates" => new NodeEstimateRequest(null, "study", "1.0.0", "{}", NodeJobTarget.OwnNodes, null),
                         "POST node/user/events/read" => new NodeEventReadRequest([Guid.NewGuid()], null),
                         _ => null,
                     };

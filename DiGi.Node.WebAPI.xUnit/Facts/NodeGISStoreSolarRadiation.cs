@@ -176,8 +176,15 @@ namespace DiGi.Node.WebAPI.xUnit
                 static (long, long, string?) Summary(NodeServerStepResult x) => (x.Report!.StoredCount, x.Report.RefusedCount, x.Report.KeptPrivateReason);
                 Task<string?> EventCountAsync(Guid workflowId, NodeEventType nodeEventType) => ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.event WHERE workflow_id = '{workflowId}' AND type = {(int)nodeEventType}");
 
-                // An account without the switch: the results stay its own output.
+                // A trial of an account that may write shared data leaves the shared table unchanged (25 §3.3).
                 (NodeServerStepContext context, Guid workflowId) = await SolvedAsync();
+                NodeServerStepResult nodeServerStepResult_Trial = await nodeStoreSolarRadiationServerStep.ExecuteAsync(new NodeServerStepContext(context.UserId, context.WorkflowId, context.ParametersJson, context.Inputs, true), CancellationToken.None);
+                Assert.Equal((0L, 0L, "Trial"), Summary(nodeServerStepResult_Trial));
+                Assert.Equal(context.Inputs["results"], nodeServerStepResult_Trial.Outputs!["results"]);
+                Assert.Equal("0", await ScalarAsync(npgsqlConnection_Storage, text_Count));
+
+                // An account without the switch: the results stay its own output.
+                (context, workflowId) = await SolvedAsync();
                 nodeWebAPIHost.UserDirectory.UserIds_WithoutSharedData.Add(nodeUser.UserId);
                 NodeServerStepResult nodeServerStepResult = await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None);
                 Assert.Equal(context.Inputs["results"], nodeServerStepResult.Outputs!["results"]);

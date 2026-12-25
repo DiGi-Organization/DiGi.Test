@@ -286,6 +286,17 @@ namespace DiGi.Node.WebAPI.xUnit
                 Assert.All(inputHashes.Values, x => Assert.Equal(["0", "50"], x.Keys.Order(StringComparer.Ordinal)));
                 Assert.All(buildingSolarRadiationTiles.SelectMany(x => x.Buildings!).Where(x => x.BuildingModel is not null), x => Assert.Equal(gISScratch_Stored.EPWFileId, x.EPWFileId));
 
+                // The count beside the source takes the same selection (25 §3.2): the two tiles and their four buildings.
+                NodeSourceCount nodeSourceCount = (await nodeBuildingTilesServerStep.CountAsync(Context(true).ParametersJson, CancellationToken.None))!;
+                Assert.Equal((2, 4L), (nodeSourceCount.ElementCount, nodeSourceCount.UnitCount));
+
+                // A trial gives a few of the same tiles, the same ones every time, so the full run reuses what was solved for them (25 §3.3).
+                await ExecuteAsync(npgsqlConnection, $"INSERT INTO node.setting (key, source, value) VALUES ('trial.elements', {(int)NodeSettingSource.Platform}, 1)");
+                NodeServerStepContext context_Trial = new(nodeUser.UserId, Guid.NewGuid(), Context(true).ParametersJson, new Dictionary<string, List<string>>(), true);
+                string sha256_Trial = Assert.Single((await nodeBuildingTilesServerStep.ExecuteAsync(context_Trial, CancellationToken.None)).Outputs!["tiles"]);
+                Assert.Contains(sha256_Trial, sha256s);
+                Assert.Equal(sha256_Trial, Assert.Single((await nodeBuildingTilesServerStep.ExecuteAsync(context_Trial, CancellationToken.None)).Outputs!["tiles"]));
+
                 // What a node makes of the artifacts.
                 Dictionary<(string Reference, double Radius), string> results = buildingSolarRadiationTiles
                     .SelectMany(x => x.BuildingSolarRadiationTileResult(ePWFile, new BuildingSolarRadiationSolveOptions() { Radii = [0, 50] })!.BuildingSolarRadiationResults!)
