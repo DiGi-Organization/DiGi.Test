@@ -92,6 +92,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 "GET node/user/workflows",
                 "POST node/user/workflows",
                 "GET node/user/workflows/{id}",
+                "GET node/user/workflows/{id}/map",
                 "POST node/user/workflows/{id}/cancel",
             ];
             Assert.Empty(routes_Required.Except(routes.Select(x => $"{x.Method} {x.Route}")));
