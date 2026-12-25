@@ -32,6 +32,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
             TableName.ArtifactReference,
             TableName.ArtifactUpload,
             TableName.Workflow,
+            TableName.RunSetup,
             TableName.WorkflowStep,
         ];
 

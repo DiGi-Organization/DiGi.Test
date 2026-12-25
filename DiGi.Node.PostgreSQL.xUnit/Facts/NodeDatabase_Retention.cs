@@ -106,6 +106,9 @@ namespace DiGi.Node.PostgreSQL.xUnit
                 $"INSERT INTO {TableName.ArtifactReference} (owner_user_id, sha256, role, pinned) VALUES ({nodeUser.UserId}, '{sha256}', 3, true), ({nodeUser_Other.UserId}, '{sha256}', 3, true); " +
                 $"INSERT INTO {TableName.ArtifactUpload} (id, user_id, kind, sha256) VALUES ('{Guid.NewGuid()}', {nodeUser.UserId}, 1, '{sha256}');");
 
+            Assert.Equal(NodeInsertOutcome.Inserted, await npgsqlConnection.InsertNodeRunSetupAsync(TestRunSetup("mine", "Own.Script", null, PackageTrust.User), nodeUser.UserId, 50));
+            Assert.Equal(NodeInsertOutcome.Inserted, await npgsqlConnection.InsertNodeRunSetupAsync(TestRunSetup("theirs", null, "study"), nodeUser_Other.UserId, 50));
+
             await testUserDirectory.DeleteUsersAsync(nodeUser.UserId);
 
             Assert.Equal(1, (await npgsqlConnection.ReconcileNodeAccountsAsync(testUserDirectory))!.MissingCount);
@@ -147,6 +150,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Assert.Equal("0", await CountAsync(npgsqlConnection, TableName.WorkflowStep));
             Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.ArtifactReference, $"owner_user_id = {nodeUser_Other.UserId}"));
             Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Artifact));
+            Assert.Equal("theirs", await ScalarAsync(npgsqlConnection, $"SELECT string_agg(name, ',') FROM {TableName.RunSetup}"));
         }
 
         /// <summary>

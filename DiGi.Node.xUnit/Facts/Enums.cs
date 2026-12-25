@@ -51,6 +51,7 @@ namespace DiGi.Node.xUnit
         [InlineData(typeof(NodePackageCreator), "Undefined Pipeline User Assistant")]
         [InlineData(typeof(NodeEventCategory), "Undefined Security Decisions Jobs Interruptions Machines Sharing Info Operator")]
         [InlineData(typeof(NodeNotificationChannel), "Undefined Bell Tray Email")]
+        [InlineData(typeof(NodeRunSetupChange), "Undefined NewVersion Parameters Machine InputFile SharedData Unavailable")]
         public void Enums_Pinned(Type type, string expected)
         {
             List<string> expected_Temp = [];

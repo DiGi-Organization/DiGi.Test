@@ -55,7 +55,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
         {
             await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
 
-            Assert.Equal("16", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'node' AND column_name LIKE '%user_id'"));
+            Assert.Equal("17", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'node' AND column_name LIKE '%user_id'"));
             Assert.Equal("0", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM information_schema.columns WHERE table_schema = 'node' AND column_name LIKE '%user_id' AND data_type <> 'integer'"));
         }
     }

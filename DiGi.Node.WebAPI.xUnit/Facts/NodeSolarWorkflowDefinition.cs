@@ -28,22 +28,7 @@ namespace DiGi.Node.WebAPI.xUnit
             string text = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Definitions", "solar.buildingradiation.json"));
             NodeWorkflow nodeWorkflow = Assert.Single(Core.Convert.ToDiGi<NodeWorkflow>(text)!);
 
-            // The ports and the parameters of digi.solar.buildingradiation 0.1.0, as in NodePackage.json of DiGi.Node.Packages.Solar.
-            const string parametersJson_Solver = """
-                {"type":"object","required":["countyIds"],"additionalProperties":false,"properties":{
-                "countyIds":{"type":"array","items":{"type":"integer","format":"digi-county-id"},"minItems":1,"maxItems":50},
-                "radii":{"type":"array","items":{"type":"integer","minimum":0,"maximum":500},"minItems":1,"default":[0,50,100]},
-                "skipExisting":{"type":"boolean","default":true},
-                "buildingCountMax":{"type":["integer","null"],"minimum":1,"default":null},
-                "tileSize":{"type":"integer","minimum":50,"maximum":1000,"default":250},
-                "buildingBatchSize":{"type":"integer","minimum":10,"maximum":1000,"default":100},
-                "receiverCountMax":{"type":"integer","default":400},
-                "casterTriangleCountMax":{"type":"integer","default":32000},
-                "maxDegreeOfParallelism":{"type":"integer","minimum":0,"default":0}}}
-                """;
-            PackageManifest packageManifest_Solver = new("digi.solar.buildingradiation", "0.1.0", PackageTrust.System, PackageKind.Step, 1, null, null, null, null, NodeSandboxMode.Undefined, parametersJson_Solver, null, null, null, null, new PackageLimits(null, 256, null, null), solverVersion: 1,
-                packagePorts_Input: [new PackagePort("tile", NodeArtifactKind.Object, PackagePortCount.One, [typeof(BuildingSolarRadiationTile).FullName!], null), new PackagePort("weather", NodeArtifactKind.Object, PackagePortCount.One, [typeof(DiGi.EPW.Classes.EPWFile).FullName!], null)],
-                packagePorts_Output: [new PackagePort("results", NodeArtifactKind.Object, PackagePortCount.One, [typeof(BuildingSolarRadiationTileResult).FullName!], null), new PackagePort("map", NodeArtifactKind.File, PackagePortCount.One, null, ["text/csv"])]);
+            PackageManifest packageManifest_Solver = SolarSolverPackageManifest();
 
             using ECDsa eCDsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             if (Directory.Exists(workflowsDirectory))
@@ -105,6 +90,26 @@ namespace DiGi.Node.WebAPI.xUnit
 
             Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{\"countyIds\":[5],\"tileSize\":100}", nodeWorkflow.ParametersJson));
             Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{}", nodeWorkflow.ParametersJson));
+        }
+
+        // The ports and the parameters of digi.solar.buildingradiation 0.1.0, as in NodePackage.json of DiGi.Node.Packages.Solar.
+        private static PackageManifest SolarSolverPackageManifest()
+        {
+            const string parametersJson_Solver = """
+                {"type":"object","required":["countyIds"],"additionalProperties":false,"properties":{
+                "countyIds":{"type":"array","items":{"type":"integer","format":"digi-county-id"},"minItems":1,"maxItems":50},
+                "radii":{"type":"array","items":{"type":"integer","minimum":0,"maximum":500},"minItems":1,"default":[0,50,100]},
+                "skipExisting":{"type":"boolean","default":true},
+                "buildingCountMax":{"type":["integer","null"],"minimum":1,"default":null},
+                "tileSize":{"type":"integer","minimum":50,"maximum":1000,"default":250},
+                "buildingBatchSize":{"type":"integer","minimum":10,"maximum":1000,"default":100},
+                "receiverCountMax":{"type":"integer","default":400},
+                "casterTriangleCountMax":{"type":"integer","default":32000},
+                "maxDegreeOfParallelism":{"type":"integer","minimum":0,"default":0}}}
+                """;
+            return new PackageManifest("digi.solar.buildingradiation", "0.1.0", PackageTrust.System, PackageKind.Step, 1, null, null, null, null, NodeSandboxMode.Undefined, parametersJson_Solver, null, null, null, null, new PackageLimits(null, 256, null, null), solverVersion: 1,
+                packagePorts_Input: [new PackagePort("tile", NodeArtifactKind.Object, PackagePortCount.One, [typeof(BuildingSolarRadiationTile).FullName!], null), new PackagePort("weather", NodeArtifactKind.Object, PackagePortCount.One, [typeof(DiGi.EPW.Classes.EPWFile).FullName!], null)],
+                packagePorts_Output: [new PackagePort("results", NodeArtifactKind.Object, PackagePortCount.One, [typeof(BuildingSolarRadiationTileResult).FullName!], null), new PackagePort("map", NodeArtifactKind.File, PackagePortCount.One, null, ["text/csv"])]);
         }
     }
 }

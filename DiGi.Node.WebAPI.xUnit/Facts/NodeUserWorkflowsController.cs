@@ -36,9 +36,11 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         // The host with an empty database, empty folders, the package of the step and the definition that uses it.
-        private static async Task<(NodeWebAPIHost NodeWebAPIHost, NpgsqlConnection NpgsqlConnection)> WorkflowHostAsync()
+        private static async Task<(NodeWebAPIHost NodeWebAPIHost, NpgsqlConnection NpgsqlConnection)> WorkflowHostAsync(ECDsa? eCDsa_Release = null)
         {
-            using ECDsa eCDsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            // A fact that writes further definitions while the host runs brings the key they are signed with.
+            using ECDsa eCDsa_Own = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            ECDsa eCDsa = eCDsa_Release ?? eCDsa_Own;
             using ECDsa eCDsa_Foreign = ECDsa.Create(ECCurve.NamedCurves.nistP256);
             foreach (string directory in new[] { workflowsDirectory, artifactsDirectory })
             {
