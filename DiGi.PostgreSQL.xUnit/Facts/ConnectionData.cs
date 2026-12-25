@@ -88,6 +88,26 @@ namespace DiGi.PostgreSQL.xUnit
         }
 
         /// <summary>
+        /// Verifies that <see cref="ConnectionData.GetDefault"/>, the connection that creates a database or removes a tablespace, reaches the configured server: the port is kept, whatever it is, and no database is named.
+        /// </summary>
+        [Fact]
+        public void ConnectionData_GetDefault()
+        {
+            ConnectionData connectionData = new("host", "user", "pass", "db", 55432)
+            {
+                MaximumPoolSize = 5,
+                PoolTimeout = 15
+            };
+
+            Assert.Equal("Host=host;Port=55432;Username=user;Password=pass", connectionData.GetDefault().ToString());
+
+            // Without a port both connections leave it out, so both reach the same default server.
+            ConnectionData connectionData_NoPort = new("host", "user", "pass", "db", null);
+            Assert.Null(connectionData_NoPort.GetDefault().Port);
+            Assert.Equal("Host=host;Username=user;Password=pass", connectionData_NoPort.GetDefault().ToString());
+        }
+
+        /// <summary>
         /// Smoke-tests that the per-storage-method configuration files still parse into <see cref="ConnectionData"/>.
         /// </summary>
         [SkippableFact]
