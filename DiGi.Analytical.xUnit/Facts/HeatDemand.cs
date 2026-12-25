@@ -28,7 +28,7 @@ namespace DiGi.Analytical.xUnit
         private static readonly double[] heatDemand_IrradiationsRoof = [20.0, 35.0, 70.0, 110.0, 150.0, 155.0, 160.0, 140.0, 95.0, 55.0, 22.0, 14.0];
 
         /// <summary>
-        /// Tests <see cref="Building.Energy.Create.HeatDemandResult(BuildingModel?, MonthlyClimate?, TypologyData?, HeatDemandOptions?, double)"/> on an in-code box (DiGi-Organization/DiGi.Analytical#21): every heat transfer coefficient, the internal heat capacity, the areas and one month of the balance are asserted exactly against the box's own arithmetic.
+        /// Tests <see cref="Building.Energy.Create.HeatDemandResult(BuildingModel?, MonthlyClimate?, TypologyData?, HeatDemandOptions?, double, System.Threading.CancellationToken)"/> on an in-code box (DiGi-Organization/DiGi.Analytical#21): every heat transfer coefficient, the internal heat capacity, the areas and one month of the balance are asserted exactly against the box's own arithmetic.
         /// <para>The 10 x 8 x 3 m box has one space, layered walls, roof and floor with declared U (0.30, 0.25 and 0.35), and two 1.2 x 1.5 m windows (Uw 1.3, g 0.6) in the south wall: one with a 1.0 x 1.3 m pane, one without panes, which takes (1 − F_f)·A_w and is counted once. The floor lies on the ground, so its declared 0.35 must not appear: H_g follows PN-EN ISO 13370 from its layers. Only the south wall and the roof have irradiation, so three surfaces are counted as missing.</para>
         /// </summary>
         [Fact]

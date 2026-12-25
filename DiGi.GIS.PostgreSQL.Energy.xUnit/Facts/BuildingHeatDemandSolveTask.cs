@@ -372,6 +372,11 @@ namespace DiGi.GIS.PostgreSQL.Energy.xUnit
 
             public bool Initialized { get; set; } = true;
 
+            /// <summary>
+            /// Gets or sets the action run when the building models of a batch are read, just before the batch is calculated.
+            /// </summary>
+            public Action? BuildingModelsRead { get; set; }
+
             public int ReadCount { get; private set; }
 
             public List<(int CountyId, List<BuildingHeatDemandResult> BuildingHeatDemandResults)> Writes { get; } = [];
@@ -402,6 +407,7 @@ namespace DiGi.GIS.PostgreSQL.Energy.xUnit
 
             protected override Task<List<BuildingModel?>?> ReadBuildingModelsAsync(int countyId, List<string> references, int commandTimeout, CancellationToken cancellationToken)
             {
+                BuildingModelsRead?.Invoke();
                 return Task.FromResult<List<BuildingModel?>?>([.. Copies(references)]);
             }
 
