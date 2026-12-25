@@ -235,6 +235,46 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
         }
 
         /// <summary>
+        /// The list of scripts shows each limit in MiB and, only where runs were measured, the peak and how many runs it is from: a package without a measured run shows nothing there, not 0.
+        /// </summary>
+        [Fact]
+        public void NodeAdminControl_PackageMemory()
+        {
+            NodeAdminHandler nodeAdminHandler = CreateNodeAdminHandler();
+            DateTimeOffset dateTimeOffset = new(2026, 12, 20, 10, 0, 0, TimeSpan.Zero);
+            nodeAdminHandler.Answers["node/admin/packages"] = (HttpStatusCode.OK, Core.Convert.ToSystem_String(new NodeAdminPackagesResult([
+                new NodeAdminPackage(Guid.NewGuid(), "gis.solar", "1.2.0", new string('a', 64), PackageTrust.System, null, dateTimeOffset, null, null, 4096, 3100, 12),
+                new NodeAdminPackage(Guid.NewGuid(), "own.script", "0.1.0", new string('b', 64), PackageTrust.User, new NodeUser(7, "owner@node.test"), dateTimeOffset, null, null, 2048)]))!);
+
+            Exception? exception = RunSTA_Async(async () =>
+            {
+                using HttpClient httpClient = CreateNodeAdminHttpClient(nodeAdminHandler);
+                NodeAdminControl nodeAdminControl = new();
+                nodeAdminControl.SetHttpClient(httpClient);
+                await nodeAdminControl.RefreshAsync();
+
+                // The cells exist only once the tab with the list is laid out.
+                nodeAdminControl.TabControl_Views.SelectedItem = nodeAdminControl.TabItem_Packages;
+                nodeAdminControl.Measure(new System.Windows.Size(1600, 600));
+                nodeAdminControl.Arrange(new System.Windows.Rect(0, 0, 1600, 600));
+                nodeAdminControl.UpdateLayout();
+
+                DataGrid dataGrid = nodeAdminControl.DataGrid_Packages;
+                List<string> Texts(string header)
+                {
+                    DataGridColumn dataGridColumn = dataGrid.Columns.Single(x => (string)x.Header == header);
+                    return dataGrid.Items.Cast<object>().Select(x => ((TextBlock)dataGridColumn.GetCellContent(x)).Text).ToList();
+                }
+
+                Assert.Equal(["4096", "2048"], Texts("Memory limit (MiB)"));
+                Assert.Equal(["3100", ""], Texts("Memory used, p95 (MiB)"));
+                Assert.Equal(["12", ""], Texts("Measured runs"));
+            });
+
+            Assert.Null(exception);
+        }
+
+        /// <summary>
         /// The confirmation cannot be accepted until a reason is typed.
         /// </summary>
         [Fact]
