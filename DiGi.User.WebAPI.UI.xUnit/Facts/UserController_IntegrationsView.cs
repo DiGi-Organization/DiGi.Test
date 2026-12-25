@@ -45,7 +45,10 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 "add", "add-reason", "status", "list", "empty",
                 "limits-status", "limits", "own-usage", "limit-form", "limit-value", "limit-range", "limit-reset", "limit-off", "limit-message", "other-limits",
                 "add-dialog", "add-form", "service", "key", "key-link", "fetch-models", "model", "name", "privacy", "service-name", "confirm", "add-message", "save", "cancel",
-                "key-dialog", "key-form", "key-model", "new-key", "key-message", "key-cancel"
+                "key-dialog", "key-form", "key-model", "new-key", "key-message", "key-cancel",
+                "small-warning", "delete-dialog", "delete-text", "delete-rules", "delete-rules-too",
+                "body", "pause", "pause-counts", "pause-cancel", "pause-message", "subjects", "hours", "hours-value", "hours-reset", "hours-message",
+                "token-mode", "token-warning"
             })
             {
                 Assert.Contains($"data-role=\"{role}\"", body, StringComparison.Ordinal);
@@ -57,6 +60,13 @@ namespace DiGi.User.WebAPI.UI.xUnit
             Assert.Contains("set a monthly spending limit at the service", text, StringComparison.Ordinal);
 
             Assert.Equal(2, Regex.Count(body, "type=\"password\""));
+
+            // The AI permissions card stands between the models and the tokens, and a node.run token is offered with its mode (19 §6).
+            int index_Permissions = body.IndexOf("id=\"settings-ai-permissions\"", StringComparison.Ordinal);
+            Assert.True(index_Permissions > body.IndexOf("id=\"settings-user-models\"", StringComparison.Ordinal) && index_Permissions < body.IndexOf("id=\"gis-access-tokens\"", StringComparison.Ordinal));
+            Assert.Contains("digiUser.setupAiPermissions('settings-ai-permissions')", body, StringComparison.Ordinal);
+            Assert.Contains("value=\"node.run\"", body, StringComparison.Ordinal);
+            Assert.Contains("The model can start calculations on your machines without asking. Text it reads, for example a web page, could trick it into starting one. It cannot change shared data, run unsigned scripts or manage your machines.", text, StringComparison.Ordinal);
 
             int index_Models = body.IndexOf("id=\"settings-user-models\"", StringComparison.Ordinal);
             int index_Tokens = body.IndexOf("id=\"gis-access-tokens\"", StringComparison.Ordinal);

@@ -1,6 +1,10 @@
 using DiGi.User.WebAPI.UI.Classes;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using DiGi.Node.Classes;
+using DiGi.Node.Enums;
+using Npgsql;
+using System.Net;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -73,6 +77,67 @@ namespace DiGi.Node.WebAPI.xUnit
                     || x.Equals("X-DiGi-Client-IP", StringComparison.OrdinalIgnoreCase)
                     || x.Equals("X-DiGi-Subject", StringComparison.OrdinalIgnoreCase));
             }
+        }
+
+        /// <summary>
+        /// Tests the AI permission routes of the relay against the running service, with the bodies the page sends (DiGi-Organization/DiGi.User.WebAPI.UI#11): a request of a <c>node.run</c> token waits until the relay approves or denies it; the permissions card saves a mode, a table of choices and limits left to their defaults; a session older than an hour cannot loosen them; and the pause switch stops the token.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodesRelay_AiRequestsAndPermissions()
+        {
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync();
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+
+            NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+            (string token, Guid accessTokenId) = NodeRunTokenOf(nodeWebAPIHost, nodeUser);
+            (Guid nodeId, _) = await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+            Guid packageId = await InsertUserRoutePackageAsync(npgsqlConnection, "RelayAiFact", "1.0.0", null, null, null, null);
+
+            NodeServiceForwarder nodeServiceForwarder = new(nodeWebAPIHost);
+            NodesController NodesController_Session(string session) => new(new NodeServiceForwarderFactory(nodeServiceForwarder))
+            {
+                ControllerContext = new ControllerContext { HttpContext = HttpContext_SessionCookie(session) }
+            };
+
+            string session_Fresh = SessionOf(nodeWebAPIHost, nodeUser);
+            string session_Stale = TokenString(nodeWebAPIHost.SecurityKeyManager, nodeUser.Email, null)!;
+
+            async Task<NodeJob> RequestAsync()
+            {
+                using HttpResponseMessage httpResponseMessage = await PostJobAsync(nodeWebAPIHost, token, packageId, NodeJobTarget.Node, nodeId, "{}", Guid.NewGuid());
+                return await ReadAsync<NodeJob>(httpResponseMessage, HttpStatusCode.Accepted);
+            }
+
+            static T Read<T>(IActionResult actionResult) where T : DiGi.Core.Interfaces.ISerializableObject
+            {
+                ContentResult contentResult = Assert.IsType<ContentResult>(actionResult);
+                return Core.Convert.ToDiGi<T>(contentResult.Content!)![0];
+            }
+
+            NodeJob nodeJob_Approved = await RequestAsync();
+            Assert.Equal(NodeJobStatus.AwaitingApproval, nodeJob_Approved.Status);
+            Assert.Equal(NodeJobStatus.Queued, Read<NodeJob>(await NodesController_Session(session_Fresh).ApproveJobAsync(new UserNodeApprovalParameter() { Id = nodeJob_Approved.Id, Always = false })).Status);
+
+            NodeJob nodeJob_Denied = await RequestAsync();
+            NodeJob nodeJob_Answer = Read<NodeJob>(await NodesController_Session(session_Stale).DenyJobAsync(new UserNodeDenialParameter() { Id = nodeJob_Denied.Id }));
+            Assert.Equal((NodeJobStatus.Canceled, NodeJobReason.ApprovalDenied), (nodeJob_Answer.Status, nodeJob_Answer.Reason));
+
+            // The body of the card: the table of "Custom", no rules, and limits left to the server's defaults.
+            string body = """{"Subject":2,"AccessTokenId":"TOKEN","Settings":{"Mode":4,"Choices":[{"Action":1,"Permission":3},{"Action":2,"Permission":3},{"Action":3,"Permission":2},{"Action":4,"Permission":3},{"Action":5,"Permission":2},{"Action":6,"Permission":1},{"Action":7,"Permission":1}],"Rules":null,"Limits":{"MaxActiveJobs":null,"MaxJobsPerHour":10,"MaxRunningWorkflows":null}},"CancelJobs":false}""".Replace("TOKEN", accessTokenId.ToString("D"), StringComparison.Ordinal);
+            Assert.Equal(StatusCodes.Status403Forbidden, Assert.IsType<StatusCodeResult>(await NodesController_Session(session_Stale).SetAiPermissionsAsync(JsonNode.Parse(body)!.AsObject())).StatusCode);
+
+            NodeAiPermissionsResult nodeAiPermissionsResult = Read<NodeAiPermissionsResult>(await NodesController_Session(session_Fresh).SetAiPermissionsAsync(JsonNode.Parse(body)!.AsObject()));
+            NodeAiSubject nodeAiSubject = nodeAiPermissionsResult.Subjects!.Single(x => x.AccessTokenId == accessTokenId);
+            Assert.Equal((NodePermissionMode.Custom, 10), (nodeAiSubject.Settings!.Mode, nodeAiSubject.Settings.Limits!.MaxJobsPerHour!.Value));
+            // Allowed by the table now, so the request of the token is queued without a question.
+            using HttpResponseMessage httpResponseMessage_Automatic = await PostJobAsync(nodeWebAPIHost, token, packageId, NodeJobTarget.Node, nodeId, "{}", Guid.NewGuid());
+            Assert.Equal(NodeJobStatus.Queued, (await ReadAsync<NodeJob>(httpResponseMessage_Automatic)).Status);
+
+            NodeAiPermissionsResult nodeAiPermissionsResult_Paused = Read<NodeAiPermissionsResult>(await NodesController_Session(session_Stale).PauseAiAsync(JsonNode.Parse("""{"Paused":true,"CancelJobs":false}""")!.AsObject()));
+            Assert.True(nodeAiPermissionsResult_Paused.Paused);
+            Assert.True(Read<NodeAiPermissionsResult>(await NodesController_Session(session_Fresh).GetAiPermissionsAsync()).Paused);
         }
 
         /// <summary>
