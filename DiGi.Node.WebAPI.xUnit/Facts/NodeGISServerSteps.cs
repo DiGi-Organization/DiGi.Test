@@ -19,6 +19,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using BuildingModel = DiGi.Analytical.Building.Classes.BuildingModel;
@@ -422,7 +423,44 @@ namespace DiGi.Node.WebAPI.xUnit
                 await nodeServerStepService.StartAsync(CancellationToken.None);
                 await AssertEndAsync(parametersJson, "10,0");
                 await AssertEndAsync("{\"countyIds\":[]}", $"11,{(int)NodeJobReason.ParametersRefused}");
+
+                // The jobs over the two tiles would reserve more than the account may store: the step ends before it stores a tile. What an earlier run finished may be taken over, so it counts for the account.
+                Guid packageId = await InsertUserRoutePackageAsync(npgsqlConnection, "quota.solve", "1.0.0", null, null, null, null);
+                await ExecuteAsync(npgsqlConnection, "INSERT INTO node.setting (key, source, value) VALUES ('artifacts.quotaGB', 1, 1);");
+                await AssertTilesAsync(600, "11,0");
+                await AssertTilesAsync(100, "10,2");
+                await ExecuteAsync(npgsqlConnection, $"INSERT INTO node.job (id, user_id, email, package_id, target, created_by, input, status, memo_key, finished_at) VALUES (gen_random_uuid(), {nodeUser.UserId}, '{nodeUser.Email}', '{packageId}', 2, 1, '{{}}', 10, 'earlier', now());");
+                await AssertTilesAsync(600, "10,2");
                 await nodeServerStepService.StopAsync(CancellationToken.None);
+
+                async Task AssertTilesAsync(int outputMiB, string expected)
+                {
+                    JsonObject jsonObject = new()
+                    {
+                        ["Kind"] = (int)PackageKind.Step,
+                        ["Limits"] = new PackageLimits(null, 256, null, outputMiB).ToJsonObject(),
+                        ["Inputs"] = new JsonArray(new PackagePort("tile", NodeArtifactKind.Object, PackagePortCount.One, [typeof(BuildingSolarRadiationTile).FullName!], null).ToJsonObject()),
+                        ["Outputs"] = new JsonArray(new PackagePort("table", NodeArtifactKind.File, PackagePortCount.One, null, ["text/csv"]).ToJsonObject()),
+                    };
+                    await ExecuteAsync(npgsqlConnection, $"UPDATE node.package SET manifest = manifest || '{jsonObject.ToJsonString()}'::jsonb WHERE id = '{packageId}'");
+                    string packageSha256 = (await ScalarAsync(npgsqlConnection, $"SELECT sha256 FROM node.package WHERE id = '{packageId}'"))!;
+
+                    NodeWorkflowStep[] nodeWorkflowSteps =
+                    [
+                        new NodeWorkflowStep("tiles", ServerStep.GISBuildingTiles, "1.0.0", null, parametersJson, null, false),
+                        new NodeWorkflowStep("solve", "quota.solve", "1.0.0", [new NodeWorkflowInput("tile", "$item")], null, new NodeWorkflowMap("tiles.tiles", 1), false)
+                    ];
+                    NodeWorkflowRun nodeWorkflowRun = new(Guid.NewGuid(), nodeUser, null, new NodeWorkflow("quota", "1.0.0", null, nodeWorkflowSteps, null), "hash", "{}", NodeJobTarget.OwnNodes, null, NodeJobCreator.User, new Dictionary<string, string>() { ["tiles"] = $"{ServerStep.GISBuildingTiles}@1.0.0", ["solve"] = packageSha256 });
+                    Assert.NotNull((await nodeWebAPIHost.Converter.InsertNodeWorkflowAsync(nodeWorkflowRun, 0)).WorkflowId);
+                    Assert.Equal(NodeWorkflowStatus.Running, await nodeWebAPIHost.Converter.RunNodeWorkflowAsync(nodeWebAPIHost.ServiceState, nodeWebAPIHost.HeartbeatSignal, nodeServerStepQueue, TimeProvider.System, nodeWorkflowRun.Id));
+                    await WaitForAsync(npgsqlConnection, $"SELECT concat_ws(',', status, COALESCE(jsonb_array_length(outputs -> 'tiles'), 0)) FROM node.workflow_step WHERE workflow_id = '{nodeWorkflowRun.Id}' AND step_id = 'tiles'", expected);
+                    if (expected.StartsWith("11", StringComparison.Ordinal))
+                    {
+                        await WaitForAsync(npgsqlConnection, $"SELECT concat_ws(',', status, reason) FROM node.workflow WHERE id = '{nodeWorkflowRun.Id}'", $"11,{(int)NodeJobReason.QuotaExceeded}");
+                    }
+
+                    await ExecuteAsync(npgsqlConnection, $"UPDATE node.workflow SET status = 11, finished_at = now(), reserved_bytes = 0 WHERE id = '{nodeWorkflowRun.Id}' AND status < 10;");
+                }
 
                 NodeServerStepQueue nodeServerStepQueue_WithoutGIS = new([TilesStep(nodeWebAPIHost, null)], TimeProvider.System);
                 using NodeServerStepService nodeServerStepService_WithoutGIS = FactServerStepService(nodeWebAPIHost, nodeServerStepQueue_WithoutGIS);

@@ -229,6 +229,12 @@ namespace DiGi.Node.WebAPI.xUnit
                 Assert.Equal((4, 2, null), Summary(await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)));
                 Assert.Equal("4", await ScalarAsync(npgsqlConnection_Storage, text_Count));
 
+                // A surface that is missing and one that faces elsewhere are refused as well, whichever buildings the check draws.
+                (context, _) = await SolvedAsync(x => Changed(x, $"{gISScratch}-R2", y => y, 1));
+                Assert.Equal((4, 2, null), Summary(await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)));
+                (context, _) = await SolvedAsync(x => Changed(x, $"{gISScratch}-R1", y => Surface(y, normal: new Geometry.Spatial.Classes.Vector3D(-y.Normal!.X, -y.Normal.Y, -y.Normal.Z))));
+                Assert.Equal((4, 2, null), Summary(await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)));
+
                 (context, workflowId) = await SolvedAsync();
                 Assert.Equal((6, 0, null), Summary(await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)));
                 Assert.Equal("6", await ScalarAsync(npgsqlConnection_Storage, text_Count));
@@ -255,16 +261,16 @@ namespace DiGi.Node.WebAPI.xUnit
                 await CleanGISScratchAsync(connectionData_Main, connectionData_Storage);
             }
 
-            static SurfaceSolarRadiation Surface(SurfaceSolarRadiation x, double? irradiation = null, double? skyVisibility = null)
+            static SurfaceSolarRadiation Surface(SurfaceSolarRadiation x, double? irradiation = null, double? skyVisibility = null, Geometry.Spatial.Classes.Vector3D? normal = null)
             {
-                return new SurfaceSolarRadiation(x.Reference, x.Area, x.Normal, skyVisibility ?? x.SkyVisibility, x.GroundVisibility, irradiation ?? x.Irradiation, x.Beam, x.Diffuse, x.Ground, x.IrradiationUnshaded, x.Energy, x.ShadingFactors);
+                return new SurfaceSolarRadiation(x.Reference, x.Area, normal ?? x.Normal, skyVisibility ?? x.SkyVisibility, x.GroundVisibility, irradiation ?? x.Irradiation, x.Beam, x.Diffuse, x.Ground, x.IrradiationUnshaded, x.Energy, x.ShadingFactors);
             }
 
-            // The results of a tile with the surfaces of one building changed, at every radius.
-            static BuildingSolarRadiationTileResult Changed(BuildingSolarRadiationTileResult buildingSolarRadiationTileResult, string reference, Func<SurfaceSolarRadiation, SurfaceSolarRadiation> func)
+            // The results of a tile with the surfaces of one building changed, at every radius, and the first ones left out.
+            static BuildingSolarRadiationTileResult Changed(BuildingSolarRadiationTileResult buildingSolarRadiationTileResult, string reference, Func<SurfaceSolarRadiation, SurfaceSolarRadiation> func, int count_Skipped = 0)
             {
                 IEnumerable<BuildingSolarRadiationResult> buildingSolarRadiationResults = buildingSolarRadiationTileResult.BuildingSolarRadiationResults!.Select(x => x.Reference != reference ? x :
-                    new BuildingSolarRadiationResult(x.Reference, x.CountyId, x.BuildingModelId, x.Radius, x.SolverVersion, x.WeatherSourceType, x.WeatherSourceId, x.WeatherPeriodStart, x.WeatherPeriodEnd, x.UserEmail, x.CreatedAt, x.SurfaceSolarRadiations!.Select(func)));
+                    new BuildingSolarRadiationResult(x.Reference, x.CountyId, x.BuildingModelId, x.Radius, x.SolverVersion, x.WeatherSourceType, x.WeatherSourceId, x.WeatherPeriodStart, x.WeatherPeriodEnd, x.UserEmail, x.CreatedAt, x.SurfaceSolarRadiations!.Skip(count_Skipped).Select(func)));
                 return new BuildingSolarRadiationTileResult(buildingSolarRadiationTileResult.CountyId, buildingSolarRadiationResults, buildingSolarRadiationTileResult.ProcessedBuildingCount, 0, 0, 0, 0, null);
             }
         }

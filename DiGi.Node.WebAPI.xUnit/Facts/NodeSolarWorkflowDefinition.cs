@@ -12,6 +12,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Net;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Threading.Tasks;
@@ -98,6 +99,59 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{}", nodeWorkflow.ParametersJson));
             Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{\"countyIds\":[5],\"selection\":0}", nodeWorkflow.ParametersJson));
             Assert.NotEmpty(DiGi.Node.Query.ParameterErrors("{\"countyIds\":[5],\"skipExisting\":true}", nodeWorkflow.ParametersJson));
+        }
+
+        /// <summary>
+        /// Proves the answer Run to a solar run that an access token asked for (19 §4): the run may write shared data when the account may, although the storing step runs on the server and has no stored script, and may not when the account may not or the permissions of the token deny it.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task NodeSolarWorkflow_ApprovedForModel_SharedData()
+        {
+            NodeWorkflow nodeWorkflow = Assert.Single(Core.Convert.ToDiGi<NodeWorkflow>(await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "Definitions", "solar.buildingradiation.json")))!);
+            PackageManifest packageManifest_Solver = SolarSolverPackageManifest();
+            using ECDsa eCDsa = ECDsa.Create(ECCurve.NamedCurves.nistP256);
+            if (Directory.Exists(workflowsDirectory))
+            {
+                Directory.Delete(workflowsDirectory, true);
+            }
+
+            Directory.CreateDirectory(workflowsDirectory);
+            WriteWorkflowDefinition("solar.json", eCDsa, nodeWorkflow);
+
+            await using NodeWebAPIHost nodeWebAPIHost = await NodeWebAPIHost.CreateAsync(new NodeAdminConfiguration(false, null, [new PackageKey("release", System.Convert.ToBase64String(eCDsa.ExportSubjectPublicKeyInfo()))]));
+            Skip.IfNot(nodeWebAPIHost.HasDatabase, "Node_WebAPI_PostgreSQL_Test.conf is needed in DiGi.Test/user files.");
+
+            await using NpgsqlConnection npgsqlConnection = await OpenNodeWebAPIDatabaseAsync();
+            byte[] content = Guid.NewGuid().ToByteArray();
+            await ExecuteAsync(npgsqlConnection, $"DELETE FROM node.package WHERE name = '{packageManifest_Solver.Name}'");
+            Assert.Equal(NodeInsertOutcome.Inserted, await DiGi.Node.PostgreSQL.Modify.InsertNodePackageAsync(npgsqlConnection, Guid.NewGuid(), packageManifest_Solver, System.Convert.ToHexStringLower(SHA256.HashData(content)), [1], NodeSignatureAlgorithm.EcdsaP256Sha256, content, null, null, NodePackageCreator.Pipeline, null));
+
+            // By default a model may not change shared data (19 §2), so the approved run keeps its results private.
+            foreach ((bool isSharedDataWriter, bool isAsk) in new[] { (true, true), (false, true), (true, false) })
+            {
+                NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
+                if (!isSharedDataWriter)
+                {
+                    nodeWebAPIHost.UserDirectory.UserIds_WithoutSharedData.Add(nodeUser.UserId);
+                }
+
+                await PairClaimableMachineAsync(nodeWebAPIHost, nodeUser);
+                (string token, Guid accessTokenId) = NodeRunTokenOf(nodeWebAPIHost, nodeUser);
+                if (isAsk)
+                {
+                    NodePermissionSettings nodePermissionSettings = new(NodePermissionMode.Custom, [new NodePermissionChoice(NodePermissionAction.RunOnOwnMachines, NodePermission.Ask), new NodePermissionChoice(NodePermissionAction.ChangeSharedData, NodePermission.Ask)], null, null);
+                    using HttpResponseMessage httpResponseMessage_Permissions = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, "node/user/ai/permissions", SessionOf(nodeWebAPIHost, nodeUser), new NodeAiPermissionRequest(NodePermissionSubject.AccessToken, accessTokenId, nodePermissionSettings, false));
+                    Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Permissions.StatusCode);
+                }
+
+                using HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, "node/user/workflows", token, new NodeWorkflowCreateRequest(nodeWorkflow.Name, nodeWorkflow.Version, "{\"countyIds\":[5]}", NodeJobTarget.OwnNodes, null, Guid.NewGuid()));
+                NodeWorkflowStateResult nodeWorkflowStateResult = await ReadAsync<NodeWorkflowStateResult>(httpResponseMessage, HttpStatusCode.Accepted);
+                Assert.Equal(NodeWorkflowStatus.AwaitingApproval, nodeWorkflowStateResult.Status);
+
+                using HttpResponseMessage httpResponseMessage_Approve = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, $"node/user/workflows/{nodeWorkflowStateResult.Id}/approve", SessionOf(nodeWebAPIHost, nodeUser));
+                Assert.Equal(HttpStatusCode.OK, httpResponseMessage_Approve.StatusCode);
+                Assert.Equal(isSharedDataWriter && isAsk, await nodeWebAPIHost.Converter.IsNodeWorkflowSharedDataAllowedAsync(nodeWorkflowStateResult.Id));
+            }
         }
 
         // The ports and the parameters of digi.solar.buildingradiation 0.1.0, as in NodePackage.json of DiGi.Node.Packages.Solar.

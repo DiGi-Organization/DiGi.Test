@@ -194,6 +194,23 @@ namespace DiGi.Node.WebAPI.xUnit
             nodeMapResult = await MapAsync(workflowId_Next);
             Assert.Equal([(NodeJobStatus.Succeeded, 1, "a", (double?)10.5), (NodeJobStatus.Succeeded, 1, "b", 20), (NodeJobStatus.Succeeded, 2, "a", 30)], Rows(nodeMapResult).Order());
 
+            // The check of the server rejects that run. It held copies, so the results they came from are not taken over again either.
+            async Task<string?> ReusedCountAsync(Guid id)
+            {
+                await WaitForAsync(npgsqlConnection, $"SELECT count(*) FROM node.job WHERE workflow_id = '{id}'", "4");
+                string? result = await ScalarAsync(npgsqlConnection, $"SELECT count(*) FROM node.job WHERE workflow_id = '{id}' AND reused_at IS NOT NULL");
+                await ExecuteAsync(npgsqlConnection, $"UPDATE node.job SET status = {(int)NodeJobStatus.Canceled}, finished_at = now() WHERE workflow_id = '{id}' AND status = {(int)NodeJobStatus.Queued}; UPDATE node.workflow SET status = {(int)NodeWorkflowStatus.Failed}, finished_at = now() WHERE id = '{id}'");
+                return result;
+            }
+
+            Assert.Equal("2", await ReusedCountAsync(workflowId_Next));
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.workflow SET reason = {(int)NodeJobReason.ResultMismatch} WHERE id = '{workflowId_Next}'");
+            Assert.Equal("0", await ReusedCountAsync(await StartAsync()));
+
+            // What was computed after the rejection is a new result and is taken over.
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.workflow SET finished_at = now() - interval '1 day' WHERE id = '{workflowId_Next}'");
+            Assert.Equal("2", await ReusedCountAsync(await StartAsync()));
+
             await AssertRefusedAsync(HttpStatusCode.BadRequest, NodeErrorCode.InvalidRequest, SendUserAsync(nodeWebAPIHost, HttpMethod.Get, $"node/user/workflows/{workflowId}/map?value=other", token));
             await AssertRefusedAsync(HttpStatusCode.NotFound, NodeErrorCode.NotFound, SendUserAsync(nodeWebAPIHost, HttpMethod.Get, $"node/user/workflows/{workflowId}/map", SessionOf(nodeWebAPIHost, nodeWebAPIHost.UserDirectory.CreateUser())));
             await AssertRefusedAsync(HttpStatusCode.Unauthorized, NodeErrorCode.InvalidRequest, SendUserAsync(nodeWebAPIHost, HttpMethod.Get, $"node/user/workflows/{workflowId}/map", nodeWebAPIHost.AccessTokenValidator.Issue(nodeUser.Email!, DiGi.WebAPI.Constants.AccessTokenScope.NodeRead)));
