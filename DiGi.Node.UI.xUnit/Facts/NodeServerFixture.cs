@@ -58,10 +58,10 @@ namespace DiGi.Node.UI.xUnit
 
             public NodeUser User { get; }
 
-            public static async Task<NodeServerFixture> CreateAsync(NodeTestClock? nodeTestClock = null)
+            public static async Task<NodeServerFixture> CreateAsync(NodeTestClock? nodeTestClock = null, DiGi.Node.WebAPI.Classes.NodeAdminConfiguration? nodeAdminConfiguration = null, Action<IServiceCollection>? action_Services = null)
             {
                 NodeTestClock nodeTestClock_Used = nodeTestClock ?? new();
-                NodeServerFixture result = new(await NodeWebAPIHost.CreateAsync(timeProvider: nodeTestClock_Used), nodeTestClock_Used);
+                NodeServerFixture result = new(await NodeWebAPIHost.CreateAsync(nodeAdminConfiguration, timeProvider: nodeTestClock_Used, action_Services: action_Services), nodeTestClock_Used);
                 if (!result.Host.HasDatabase)
                 {
                     return result;
@@ -146,6 +146,9 @@ namespace DiGi.Node.UI.xUnit
                         await ExecuteAsync($"DELETE FROM node.job WHERE id = '{jobId}'");
                     }
 
+                    // The jobs a workflow made, which no list here holds, and the workflow itself.
+                    await ExecuteAsync($"DELETE FROM node.job WHERE user_id = {User.UserId}; DELETE FROM node.workflow_step WHERE workflow_id IN (SELECT id FROM node.workflow WHERE owner_user_id = {User.UserId}); DELETE FROM node.workflow WHERE owner_user_id = {User.UserId}");
+
                     foreach (Guid packageId in packageIds)
                     {
                         await ExecuteAsync($"DELETE FROM node.package WHERE id = '{packageId}'");
@@ -162,6 +165,35 @@ namespace DiGi.Node.UI.xUnit
 
                 await Host.DisposeAsync();
                 Directory.Delete(DirectoryPath, true);
+            }
+
+            /// <summary>Makes a machine paired long enough ago to take the jobs meant for any machine of its account: a new one takes only those aimed at it.</summary>
+            public async Task AgeMachineAsync(Guid nodeId)
+            {
+                await ExecuteAsync($"UPDATE node.node SET created_at = created_at - interval '2 days' WHERE id = '{nodeId}'; UPDATE node.node_access SET accepted_at = accepted_at - interval '2 days' WHERE node_id = '{nodeId}'");
+            }
+
+            /// <summary>Publishes a signed package as the pipeline does, in place of one of the same name. It is removed with the fixture.</summary>
+            public async Task PublishPackageAsync(PackageManifest packageManifest, byte[] bytes_Manifest, byte[] signature, byte[] package)
+            {
+                Guid packageId = Guid.NewGuid();
+                packageIds.Add(packageId);
+                await ExecuteAsync($"DELETE FROM node.package WHERE name = '{packageManifest.Name}'");
+                Assert.Equal(DiGi.Node.PostgreSQL.Enums.NodeInsertOutcome.Inserted, await DiGi.Node.PostgreSQL.Modify.InsertNodePackageAsync(npgsqlConnection, packageId, packageManifest, PackageHash(package), signature, DiGi.Node.Enums.NodeSignatureAlgorithm.EcdsaP256Sha256, package, null, null, DiGi.Node.Enums.NodePackageCreator.Pipeline, null, bytes_Manifest));
+            }
+
+            /// <summary>Starts a workflow on the own machines, as the run form of the web does.</summary>
+            public async Task<Guid> StartWorkflowAsync(string name, string version, string parametersJson)
+            {
+                using HttpRequestMessage httpRequestMessage = new(HttpMethod.Post, "node/user/workflows")
+                {
+                    Content = new StringContent(Core.Convert.ToSystem_String(new NodeWorkflowCreateRequest(name, version, parametersJson, DiGi.Node.Enums.NodeJobTarget.OwnNodes, null, Guid.NewGuid()))!, Encoding.UTF8, "application/json")
+                };
+                httpRequestMessage.Headers.Authorization = new("Bearer", UserToken());
+                using HttpResponseMessage httpResponseMessage = await Host.HttpClient.SendAsync(httpRequestMessage);
+                string content = await httpResponseMessage.Content.ReadAsStringAsync();
+                Assert.True(httpResponseMessage.IsSuccessStatusCode, $"{(int)httpResponseMessage.StatusCode}: {content}");
+                return Core.Convert.ToDiGi<NodeWorkflowStateResult>(content)![0]!.Id;
             }
 
             /// <summary>Cancels a job as its owner does on the web.</summary>

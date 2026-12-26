@@ -20,7 +20,7 @@ namespace DiGi.Node.WebAPI.xUnit
 {
     public partial class Facts
     {
-        private static readonly string workflowsDirectory = Path.Combine(Path.GetDirectoryName(typeof(DiGi.Node.WebAPI.Modify).Assembly.Location)!, "workflows");
+        internal static readonly string workflowsDirectory = Path.Combine(Path.GetDirectoryName(typeof(DiGi.Node.WebAPI.Modify).Assembly.Location)!, "workflows");
 
         // A workflow of one step that runs over the models it is started with.
         private static NodeWorkflow RouteWorkflow(string name = "study", string packageName = "routes.simulate")
@@ -28,7 +28,7 @@ namespace DiGi.Node.WebAPI.xUnit
             return new NodeWorkflow(name, "1.0.0", """{"type":"object","properties":{"models":{"type":"string"}},"required":["models"]}""", [new NodeWorkflowStep("simulate", packageName, "1.0.0", [new NodeWorkflowInput("model", "$item")], null, new NodeWorkflowMap("$params.models", 1), false)], null);
         }
 
-        private static void WriteWorkflowDefinition(string fileName, ECDsa eCDsa, NodeWorkflow nodeWorkflow, string purpose = SignaturePurpose.Workflow)
+        internal static void WriteWorkflowDefinition(string fileName, ECDsa eCDsa, NodeWorkflow nodeWorkflow, string purpose = SignaturePurpose.Workflow)
         {
             byte[] bytes = Encoding.UTF8.GetBytes(Core.Convert.ToSystem_String(nodeWorkflow)!);
             PackageSignature packageSignature = new(NodeSignatureAlgorithm.EcdsaP256Sha256, "release", System.Convert.ToBase64String(eCDsa.SignData(DiGi.Node.Query.PurposeSignatureBytes(purpose, bytes)!, HashAlgorithmName.SHA256)));

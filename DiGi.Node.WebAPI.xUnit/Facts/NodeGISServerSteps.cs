@@ -29,10 +29,11 @@ namespace DiGi.Node.WebAPI.xUnit
     public partial class Facts
     {
         // The scratch rows of the GIS test databases begin with this.
-        private const string gISScratch = "XUNIT-NODE-TILES";
+        internal const string gISScratch = "XUNIT-NODE-TILES";
 
         // The county parts of the facts: A with four buildings near one weather station, B with one building across the border of A, C with one near another station.
-        private sealed record GISScratch(int CountyId_A, int CountyId_B, int CountyId_C, int EPWFileId, ConnectionData Main, ConnectionData Storage);
+        // The seeding and reading helpers are internal for the start-to-finish fact of DiGi.Node.UI.xUnit.
+        internal sealed record GISScratch(int CountyId_A, int CountyId_B, int CountyId_C, int EPWFileId, ConnectionData Main, ConnectionData Storage);
 
         private static ConnectionData? GISConnectionData(string fileName)
         {
@@ -52,7 +53,7 @@ namespace DiGi.Node.WebAPI.xUnit
         private static string Text(double value) => value.ToString("R", CultureInfo.InvariantCulture);
 
         // Only the throwaway databases of the GIS facts, never the ones a host reads.
-        private static (ConnectionData Main, ConnectionData Storage) GISTestConnectionDatas()
+        internal static (ConnectionData Main, ConnectionData Storage) GISTestConnectionDatas()
         {
             ConnectionData? connectionData_Main = GISConnectionData("GIS_PostgreSQL_Main_Test.conf");
             ConnectionData? connectionData_Storage = GISConnectionData("GIS_PostgreSQL_Storage_Test.conf");
@@ -69,7 +70,7 @@ namespace DiGi.Node.WebAPI.xUnit
             return (connectionData_Main!, connectionData_Storage!);
         }
 
-        private static async Task CleanGISScratchAsync(ConnectionData connectionData_Main, ConnectionData connectionData_Storage)
+        internal static async Task CleanGISScratchAsync(ConnectionData connectionData_Main, ConnectionData connectionData_Storage)
         {
             await using NpgsqlConnection npgsqlConnection_Main = await OpenGISAsync(connectionData_Main);
             await using NpgsqlConnection npgsqlConnection_Storage = await OpenGISAsync(connectionData_Storage);
@@ -100,7 +101,7 @@ namespace DiGi.Node.WebAPI.xUnit
             Assert.Equal(1, postgreSQLUpdateResult?.Ids.Count);
         }
 
-        private static async Task<GISScratch> SeedGISScratchAsync(ConnectionData connectionData_Main, ConnectionData connectionData_Storage)
+        internal static async Task<GISScratch> SeedGISScratchAsync(ConnectionData connectionData_Main, ConnectionData connectionData_Storage)
         {
             await CleanGISScratchAsync(connectionData_Main, connectionData_Storage);
 
@@ -176,7 +177,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 gISScratch_Read is null ? null : new EPWFilePostgreSQLConverter(gISScratch_Read.Main));
         }
 
-        private static T ReadArtifact<T>(string sha256)
+        internal static T ReadArtifact<T>(string sha256)
             where T : class, Core.Interfaces.ISerializableObject
         {
             T? result = Core.Convert.ToDiGi<T>(Encoding.UTF8.GetString(Unzip(File.ReadAllBytes(Path.Combine(artifactsDirectory, sha256[..2], sha256 + ".gz")))))?.Single();
