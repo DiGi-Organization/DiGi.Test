@@ -55,6 +55,11 @@
     <Compile Include="..\DiGi.Node.DevelopmentServer\Query\Is*.cs" LinkBase="DevelopmentServer" />
   </ItemGroup>
 
+  <!-- The measurement of the limits of the solar check (DiGi.Node#15), as files for the same reason: it can be solving for hours. -->
+  <ItemGroup>
+    <Compile Include="..\DiGi.Node.SolarMeasurement\**\*.cs" Exclude="..\DiGi.Node.SolarMeasurement\Program.cs;..\DiGi.Node.SolarMeasurement\obj\**" LinkBase="SolarMeasurement" />
+  </ItemGroup>
+
   <!-- The buildings and the weather of the solar facts, for the facts of the steps server.gis.*. -->
   <ItemGroup>
     <Compile Include="..\DiGi.GIS.PostgreSQL.Solar.xUnit\Facts\Facts.SolarFixture.cs" LinkBase="Solar" />
