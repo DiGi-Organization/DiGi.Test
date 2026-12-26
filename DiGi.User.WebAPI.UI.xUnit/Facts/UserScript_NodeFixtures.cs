@@ -115,6 +115,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             WriteFixture(directory, "machineFits", new NodeMachineFitsResult([new NodeMachineFit(guid_Node_Workstation, "Studio workstation", NodeStatus.Available, nodeFitResult)]), "NodeMachineFits", "NodeId", "Name", "Status", "Fit");
             WriteFixture(directory, "pairing", new NodePairingLookupResult("JAKUB-WS", "Windows 11", "PL"), "MachineName", "OsVersion", "Country");
             WriteWorkflowFixtures(directory, guid_Node_Workstation, dateTimeOffset);
+            WriteMapFixtures(directory, dateTimeOffset);
             WriteFixture(directory, "release", new NodeRelease("0.1.3", dateTimeOffset.AddDays(-5), 59768832, new string('b', 64), "DiGi.Node-win-Setup.exe"), "Version", "ReleasedAt", "Size", "Sha256", "FileName");
         }
 
@@ -201,6 +202,33 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 dateTimeOffset.AddMinutes(-8),
                 nodeJobStatus == NodeJobStatus.Failed ? dateTimeOffset.AddMinutes(-2) : null,
                 false);
+        }
+
+        // What the results map of DiGi.GIS.WebAPI.UI (results-map.js) and "Show on map" of user.js read.
+        private static void WriteMapFixtures(string directory, DateTimeOffset dateTimeOffset)
+        {
+            const string schema = "{\"type\":\"object\",\"required\":[\"countyIds\"],\"properties\":{\"countyIds\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"},\"format\":\"digi-county-id\"},\"radii\":{\"type\":\"array\",\"items\":{\"type\":\"integer\"}},\"selection\":{\"type\":\"integer\",\"enum\":[1,2,3],\"default\":1},\"includeUnknownAge\":{\"type\":\"boolean\"}}}";
+            const string parametersJson = "{\"countyIds\":[1465],\"radii\":[0,50,100],\"selection\":1}";
+
+            Guid guid_Workflow = new("aaaaaaaa-1111-4111-8111-111111111111");
+
+            NodeWorkflow nodeWorkflow = new("Solar radiation", "1.0.0", schema, [new NodeWorkflowStep("tiles", DiGi.Node.Constants.ServerStep.GISBuildingTiles, "1.0.0", null, null, null, false)], null);
+            NodeWorkflowResult nodeWorkflowResult = new(guid_Workflow, "Solar radiation", "1.0.0", NodeWorkflowStatus.Running, NodeJobReason.Undefined, NodeJobTarget.OwnNodes, null, 2, 1, 0, dateTimeOffset.AddMinutes(-30), null);
+
+            NodeMapRow[] nodeMapRows = [new NodeMapRow(1465, "A", 812.5), new NodeMapRow(1465, "<b>B</b>", null)];
+            NodeMapResult nodeMapResult = new(
+                [new PackageMapValue("annual", "Annual radiation <img src=x onerror=alert(1)>", "kWh/m2", PackageMapScale.Sequential), new PackageMapValue("change", "Change", "%", PackageMapScale.Diverging)],
+                "annual",
+                NodeMapCheck.NotChecked,
+                [new NodeMapTile(new Guid("bbbbbbbb-1111-4111-8111-111111111111"), NodeJobStatus.Succeeded, nodeMapRows)],
+                1,
+                false);
+
+            WriteFixture(directory, "mapWorkflowDefinitions", new NodeWorkflowDefinitionsResult([nodeWorkflow]), "NodeWorkflows", "Name", "Version", "ParametersJson", "Steps", "PackageName");
+            WriteFixture(directory, "mapWorkflows", new NodeWorkflowsResult([nodeWorkflowResult]), "NodeWorkflows", "Id", "Name", "Version", "Status", "Target", "CreatedAt");
+            WriteFixture(directory, "mapWorkflowDetails", new NodeWorkflowDetailsResult(nodeWorkflowResult, parametersJson, [], []), "NodeWorkflow", "ParametersJson", "Steps");
+            WriteFixture(directory, "map", nodeMapResult, "Values", "Column", "Label", "Unit", "Scale", "Value", "Check", "Tiles", "JobId", "Status", "Rows", "CountyId", "Reference", "After", "HasMore");
+            WriteFixture(directory, "overview", new NodeResultOverview(1465, 8790, 312, 298, 4, dateTimeOffset, false), "CountyId", "UpToDateCount", "ChangedCount", "MissingCount", "UnknownAgeCount", "ComputedAt", "IsSharedDataWriter");
         }
 
         private static void WriteFixture(string directory, string name, ISerializableObject serializableObject, params string[] memberNames)
