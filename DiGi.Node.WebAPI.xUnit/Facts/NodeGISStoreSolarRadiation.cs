@@ -39,12 +39,17 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Verifies the size of the sample of a machine (07 §6): 2 % of its buildings, at least 5, and all of them when there are fewer.
+        /// Verifies the size of the sample of a machine (07 §6): 2 % of its buildings, at least 5, and all of them when there are fewer, or what the operator set (24 §2).
         /// </summary>
         [Fact]
         public void NodeSolarSampleCount_Bounds()
         {
-            Assert.Equal([0, 3, 5, 5, 5, 6, 20], new[] { 0, 3, 5, 6, 250, 251, 1000 }.Select(Query.NodeSolarSampleCount));
+            Assert.Equal([0, 3, 5, 5, 5, 6, 20], new[] { 0, 3, 5, 6, 250, 251, 1000 }.Select(x => Query.NodeSolarSampleCount(x)));
+
+            static NodeSettingResult Setting(string key, long value) => new(new JsonObject() { [nameof(NodeSettingResult.Key)] = key, [nameof(NodeSettingResult.Value)] = value });
+            List<NodeSettingResult> nodeSettingResults = [Setting("results.spotCheckPercent", 10), Setting("results.spotCheckMinimum", 20)];
+            Assert.Equal([0, 3, 20, 20, 21, 100], new[] { 0, 3, 100, 200, 201, 1000 }.Select(x => Query.NodeSolarSampleCount(x, nodeSettingResults)));
+            Assert.Equal(1000, Query.NodeSolarSampleCount(1000, [Setting("results.spotCheckPercent", 100)]));
         }
 
         /// <summary>

@@ -48,6 +48,31 @@ namespace DiGi.Node.PostgreSQL.xUnit
         }
 
         /// <summary>
+        /// Verifies on the test <c>node_main</c> that a database made before the indexes of the events of a machine and of the open decisions gets them with the next start, and that the heartbeat finds the newest event of its machine through the first.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Tables_OlderDatabase_GetsTheEventIndexes()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            await ExecuteAsync(npgsqlConnection, "DROP INDEX IF EXISTS node.idx_event_node_id_created_at, node.idx_event_open_decision;");
+
+            Assert.True(await DiGi.Node.PostgreSQL.Create.TablesAsync(npgsqlConnection));
+            Assert.Equal("2", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM pg_indexes WHERE schemaname = 'node' AND indexname IN ('idx_event_node_id_created_at', 'idx_event_open_decision')"));
+
+            // An empty table is always read whole, so the plan is asked for with that way made expensive.
+            await ExecuteAsync(npgsqlConnection, "SET enable_seqscan = off;");
+            await using NpgsqlCommand npgsqlCommand = new($"EXPLAIN SELECT max(created_at) FROM {TableName.Event} WHERE node_id = '{Guid.NewGuid()}';", npgsqlConnection);
+            List<string> lines = [];
+            await using NpgsqlDataReader npgsqlDataReader = await npgsqlCommand.ExecuteReaderAsync();
+            while (await npgsqlDataReader.ReadAsync())
+            {
+                lines.Add(npgsqlDataReader.GetString(0));
+            }
+
+            Assert.Contains(lines, x => x.Contains("idx_event_node_id_created_at", StringComparison.Ordinal));
+        }
+
+        /// <summary>
         /// Verifies on the test <c>node_main</c> that every account column of the schema is an <c>integer</c>: accounts are keyed by id, never by email.
         /// </summary>
         [MediumSkippableFact]

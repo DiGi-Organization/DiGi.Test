@@ -148,6 +148,73 @@ namespace DiGi.Node.PostgreSQL.xUnit
         }
 
         /// <summary>
+        /// Verifies that the decision about a request closes with the request: at once with the answer of the user, and by the sweep when it ended another way. An open one stays, is mailed and is kept, a closed one is not mailed and goes with the other events (05 §5, 17 §2).
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Ai_Decision_ClosesWithItsRequest()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
+            (NodeUser nodeUser, Guid nodeId, Guid packageId, PackageManifest packageManifest, Guid accessTokenId) = await AiSetupAsync(npgsqlConnection, testUserDirectory);
+            NodeAiRun nodeAiRun = AiRun(accessTokenId, packageManifest, nodeId);
+
+            async Task<string?> OpenAsync() => await CountAsync(npgsqlConnection, TableName.Event, $"severity = {(int)NodeEventSeverity.Decision} AND resolved_at IS NULL");
+
+            (_, Guid jobId_Approved) = await InsertAiJobAsync(npgsqlConnection, nodeUser, packageId, nodeId, nodeAiRun);
+            (_, Guid jobId_Denied) = await InsertAiJobAsync(npgsqlConnection, nodeUser, packageId, nodeId, nodeAiRun);
+            (_, Guid jobId_Expired) = await InsertAiJobAsync(npgsqlConnection, nodeUser, packageId, nodeId, nodeAiRun);
+            (_, Guid jobId_Waiting) = await InsertAiJobAsync(npgsqlConnection, nodeUser, packageId, nodeId, nodeAiRun);
+            Assert.Equal("4", await OpenAsync());
+
+            await npgsqlConnection.ApproveNodeJobAsync(jobId_Approved, nodeUser, NodeJobTarget.Node, nodeId, packageManifest, [nodeId], null, false, minimumWindowsBuild);
+            Assert.Equal("3", await OpenAsync());
+            Assert.Equal(NodeAiOutcome.Done, await npgsqlConnection.DenyNodeJobAsync(jobId_Denied, nodeUser.UserId));
+            Assert.Equal("2", await OpenAsync());
+
+            await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET created_at = now() - interval '25 hours' WHERE id = '{jobId_Expired}';");
+            await npgsqlConnection.SweepNodeJobsAsync(null, null);
+            await npgsqlConnection.SweepNodeAiAsync(null, null);
+            Assert.Equal(jobId_Waiting.ToString(), await ScalarAsync(npgsqlConnection, $"SELECT job_id::text FROM {TableName.Event} WHERE severity = {(int)NodeEventSeverity.Decision} AND resolved_at IS NULL"));
+
+            Assert.Equal([jobId_Waiting], (await npgsqlConnection.NodePendingMailEventsAsync())!.SelectMany(x => x.NodeEvents).Where(x => x.Severity == NodeEventSeverity.Decision).Select(x => x.JobId!.Value));
+
+            await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Event} SET created_at = now() - interval '100 days';");
+            await npgsqlConnection.DeleteExpiredNodeDataAsync();
+            Assert.Equal("1", await CountAsync(npgsqlConnection, TableName.Event, $"severity = {(int)NodeEventSeverity.Decision}"));
+            Assert.Equal("1", await OpenAsync());
+        }
+
+        /// <summary>
+        /// Verifies that a rule about one script counts for shared data as well (19 §4): Deny lets the run go ahead with private results and without a question, Ask asks although the choice for all scripts is Deny.
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Ai_SharedData_RuleOfOneScript()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
+            (NodeUser nodeUser, Guid nodeId, Guid _, PackageManifest packageManifest, Guid accessTokenId) = await AiSetupAsync(npgsqlConnection, testUserDirectory);
+            NodeAiRun nodeAiRun = new(NodeJobCreator.AccessToken, accessTokenId, "Desktop", null, NodePermissionAction.RunOnOwnMachines, [packageManifest], [nodeId], true);
+
+            foreach ((NodePermission nodePermission_All, NodePermission? nodePermission_Script, NodePermission nodePermission_Expected, bool sharedData) in new (NodePermission, NodePermission?, NodePermission, bool)[]
+            {
+                (NodePermission.Ask, null, NodePermission.Ask, true),
+                (NodePermission.Ask, NodePermission.Deny, NodePermission.Allow, false),
+                (NodePermission.Deny, NodePermission.Ask, NodePermission.Ask, true),
+                (NodePermission.Deny, null, NodePermission.Allow, false),
+            })
+            {
+                List<NodePermissionRule> nodePermissionRules = nodePermission_Script is NodePermission nodePermission
+                    ? [new NodePermissionRule(NodePermissionAction.ChangeSharedData, packageManifest.Name, packageManifest.Trust, null, nodePermission, DateTimeOffset.UtcNow, null, null)]
+                    : [];
+                NodePermissionSettings nodePermissionSettings = new(NodePermissionMode.Custom, [new NodePermissionChoice(NodePermissionAction.RunOnOwnMachines, NodePermission.Allow), new NodePermissionChoice(NodePermissionAction.ChangeSharedData, nodePermission_All)], nodePermissionRules, null);
+                Assert.Equal(NodeAiOutcome.Done, (await npgsqlConnection.SetNodeAiPermissionAsync(nodeUser, NodePermissionSubject.AccessToken, accessTokenId, "Desktop", nodePermissionSettings, true, false)).Outcome);
+
+                NodeAiDecision nodeAiDecision = await npgsqlConnection.NodeAiDecisionAsync(nodeUser.UserId, nodeAiRun);
+                Assert.Equal((nodePermission_Expected, sharedData), (nodeAiDecision.Permission, nodeAiDecision.SharedData));
+            }
+        }
+
+        /// <summary>
         /// Verifies that a machine paired after the answer does not get a job for "any of my machines": the allowed machines are fixed with the answer (19 §4).
         /// </summary>
         [MediumSkippableFact]
@@ -221,6 +288,7 @@ namespace DiGi.Node.PostgreSQL.xUnit
             Assert.Equal(NodeAiOutcome.Done, await npgsqlConnection.ApproveNodeWorkflowAsync(workflowId, nodeUser, NodeJobTarget.OwnNodes, null, packageManifests, [nodeId], false, false));
             await npgsqlConnection.AdvanceNodeWorkflowAsync(workflowId, TestWorkflowFiles());
             Assert.NotEqual("0", await CountAsync(npgsqlConnection, TableName.Job));
+            Assert.Equal("0", await CountAsync(npgsqlConnection, TableName.Event, $"severity = {(int)NodeEventSeverity.Decision} AND resolved_at IS NULL"));
 
             Assert.Equal(NodeAiOutcome.Done, await SetTokenModeAsync(npgsqlConnection, nodeUser, accessTokenId, NodePermissionMode.AutomaticOwnMachines));
             Assert.Equal(NodeInsertOutcome.Inserted, (await StartAsync()).Outcome);

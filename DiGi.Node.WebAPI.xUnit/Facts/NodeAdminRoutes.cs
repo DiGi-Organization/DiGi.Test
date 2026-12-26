@@ -65,6 +65,15 @@ namespace DiGi.Node.WebAPI.xUnit
             NodeUser nodeUser = nodeWebAPIHost.UserDirectory.CreateUser();
             using ECDsa eCDsa = NewNodeKey();
 
+            // Without the key a body is not even read: one that is broken answers 401 and not 400. With it the body counts.
+            foreach ((string name, string route, _) in routes.Where(x => x.Body is not null).Append(("settings", "node/admin/settings", body_Reason)))
+            {
+                using HttpResponseMessage httpResponseMessage = await SendOperatorAsync(nodeWebAPIHost, route, "wrong", "{");
+                Assert.True(httpResponseMessage.StatusCode == HttpStatusCode.Unauthorized, $"{name} with a broken body and a wrong key: {(int)httpResponseMessage.StatusCode}");
+                using HttpResponseMessage httpResponseMessage_Key = await SendOperatorAsync(nodeWebAPIHost, route, key, "{");
+                Assert.True(httpResponseMessage_Key.StatusCode == HttpStatusCode.BadRequest, $"{name} with a broken body and the key: {(int)httpResponseMessage_Key.StatusCode}");
+            }
+
             // The machine, the package and the job that the denied requests must leave alone.
             NpgsqlConnection? npgsqlConnection = null;
             Guid jobId = Guid.Empty;
