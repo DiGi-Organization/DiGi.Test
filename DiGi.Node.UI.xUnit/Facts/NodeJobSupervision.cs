@@ -191,6 +191,32 @@ namespace DiGi.Node.UI.xUnit
         }
 
         /// <summary>
+        /// After an outage longer than the lease nothing is claimed before the job with the live worker is taken back, because the server may count its part of the machine as free (DiGi.Node#43).
+        /// </summary>
+        [MediumFact]
+        public async Task NodeJobSupervision_NothingIsClaimedBeforeTheResumeAfterAnOutage()
+        {
+            await using NodeJobHarness nodeJobHarness = new();
+            (FakeNodeJob fakeNodeJob, _) = await nodeJobHarness.RunJobAsync();
+            int claimCount = nodeJobHarness.Server.Of("claim").Count;
+
+            nodeJobHarness.Server.Offline = true;
+            await nodeJobHarness.AdvanceAsync(150);
+            nodeJobHarness.Server.Offer();
+            nodeJobHarness.Server.Fault("resume", FakeNodeFault.Refuse, 3, 503);
+            nodeJobHarness.Server.Offline = false;
+            nodeJobHarness.Offer();
+            nodeJobHarness.Manager.Wake();
+            await nodeJobHarness.UntilAsync(() => nodeJobHarness.Host.Workers.Count == 2, seconds: 60);
+
+            Assert.Equal(1, fakeNodeJob.AppliedCount("resume"));
+            Assert.Equal(4, nodeJobHarness.Server.Of("resume").Count);
+            // The order of arrival, because the clock of the harness can stand still between two requests.
+            List<string> verbs = nodeJobHarness.Server.Verbs();
+            Assert.Equal(claimCount, verbs.Take(verbs.LastIndexOf("resume")).Count(x => x == "claim"));
+        }
+
+        /// <summary>
         /// A worker is kept without the server only until the server can no longer take the job back (lease and resume limit after the last renewal); then it is killed and the job forgotten.
         /// </summary>
         [MediumFact]

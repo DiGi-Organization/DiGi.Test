@@ -309,6 +309,74 @@ namespace DiGi.Node.PostgreSQL.xUnit
         }
 
         /// <summary>
+        /// Verifies that a late result without its output leaves the job alone while it waits in the queue and while another machine runs it, and that the run of that machine still counts (DiGi.Node#44).
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Complete_LateWithoutOutput_LeavesTheJob()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
+            NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
+            Guid nodeId = await InsertReadyNodeAsync(npgsqlConnection, nodeUser);
+            await MapTestWorkflowAsync(npgsqlConnection, nodeUser);
+            NodeJob nodeJob = (await ClaimAsync(npgsqlConnection, nodeId, testUserDirectory)).NodeJob!;
+            Guid claimId = nodeJob.ClaimId!.Value;
+            await npgsqlConnection.StartNodeJobAsync(nodeId, nodeJob.Id, claimId);
+            await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET status = 12 WHERE status = 1;");
+
+            await SilentAsync(npgsqlConnection, "3 minutes");
+            await SilentAsync(npgsqlConnection, "11 minutes");
+            Assert.Equal(NodeTransitionOutcome.Conflict, (await CompleteAsync(npgsqlConnection, nodeId, nodeJob.Id, claimId)).Outcome);
+            Assert.Equal("1", await JobAsync(npgsqlConnection, nodeJob.Id, "status"));
+
+            Guid nodeId_New = await InsertReadyNodeAsync(npgsqlConnection, nodeUser);
+            NodeJob nodeJob_New = (await ClaimAsync(npgsqlConnection, nodeId_New, testUserDirectory)).NodeJob!;
+            Assert.Equal(nodeJob.Id, nodeJob_New.Id);
+            await npgsqlConnection.StartNodeJobAsync(nodeId_New, nodeJob.Id, nodeJob_New.ClaimId!.Value);
+            Assert.Equal(NodeTransitionOutcome.Conflict, (await CompleteAsync(npgsqlConnection, nodeId, nodeJob.Id, claimId)).Outcome);
+            Assert.Equal("3,0,t", await JobAsync(npgsqlConnection, nodeJob.Id, $"status, reason, claim_id = '{nodeJob_New.ClaimId}'"));
+
+            // The claim that holds the job answers for its outputs, as before.
+            Assert.Equal(NodeTransitionOutcome.Done, (await CompleteAsync(npgsqlConnection, nodeId_New, nodeJob.Id, nodeJob_New.ClaimId.Value)).Outcome);
+            Assert.Equal($"11,{(int)NodeJobReason.OutputMismatch}", await JobAsync(npgsqlConnection, nodeJob.Id, "status, reason"));
+        }
+
+        /// <summary>
+        /// Verifies that a job the machine may still take back keeps its part of the budget, so an outage never leads to more than the budget, and that the machine is free again when the window has ended (DiGi.Node#43).
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Claim_InterruptedJob_KeepsItsReservation()
+        {
+            await using NpgsqlConnection npgsqlConnection = await OpenEmptyNodeDatabaseAsync();
+            await using TestUserDirectory testUserDirectory = await TestUserDirectoryAsync();
+            NodeUser nodeUser = await testUserDirectory.CreateUserAsync();
+            Guid nodeId = await InsertReadyNodeAsync(npgsqlConnection, nodeUser);
+            Guid packageId = await InsertTestPackageAsync(npgsqlConnection, TestPackageManifest("digi.fact.large", memoryMiB: 20480));
+            Guid jobId = await InsertTestNodeJobAsync(npgsqlConnection, nodeUser, packageId);
+            Guid claimId = (await ClaimAsync(npgsqlConnection, nodeId, testUserDirectory)).NodeJob!.ClaimId!.Value;
+            await npgsqlConnection.StartNodeJobAsync(nodeId, jobId, claimId);
+            await ExecuteAsync(npgsqlConnection, $"UPDATE {TableName.Job} SET reserved_threads = 4;");
+            await InsertTestNodeJobAsync(npgsqlConnection, nodeUser, packageId);
+
+            await SilentAsync(npgsqlConnection, "3 minutes");
+            Assert.Equal("5", await JobAsync(npgsqlConnection, jobId, "status"));
+            Assert.False(await npgsqlConnection.HasClaimableNodeJobAsync(nodeId, minimumWindowsBuild));
+            Assert.Null((await ClaimAsync(npgsqlConnection, nodeId, testUserDirectory)).NodeJob);
+
+            // What fits beside it is still given out.
+            Guid jobId_Small = await InsertTestNodeJobAsync(npgsqlConnection, nodeUser, await InsertTestPackageAsync(npgsqlConnection));
+            Assert.True(await npgsqlConnection.HasClaimableNodeJobAsync(nodeId, minimumWindowsBuild));
+            Assert.Equal(jobId_Small, (await ClaimAsync(npgsqlConnection, nodeId, testUserDirectory)).NodeJob!.Id);
+
+            Assert.Equal(NodeTransitionOutcome.Done, (await npgsqlConnection.ResumeNodeJobAsync(nodeId, jobId, claimId, true, "resumed")).Outcome);
+            Assert.Equal("24576,16", await ScalarAsync(npgsqlConnection, $"SELECT concat_ws(',', sum(reserved_memory_mib), sum(reserved_threads)) FROM {TableName.Job} WHERE claimed_node_id = '{nodeId}' AND status IN (2, 3, 4)"));
+
+            await SilentAsync(npgsqlConnection, "3 minutes");
+            await SilentAsync(npgsqlConnection, "11 minutes");
+            Assert.True(await npgsqlConnection.HasClaimableNodeJobAsync(nodeId, minimumWindowsBuild));
+        }
+
+        /// <summary>
         /// Verifies that the result of a canceled job is refused.
         /// </summary>
         [MediumSkippableFact]
