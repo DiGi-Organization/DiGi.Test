@@ -1,4 +1,5 @@
 using DiGi.EPW.Classes;
+using DiGi.Geometry.Planar.Classes;
 using DiGi.GIS.PostgreSQL;
 using DiGi.GIS.PostgreSQL.Classes;
 using DiGi.GIS.PostgreSQL.Solar;
@@ -122,12 +123,19 @@ namespace DiGi.Node.WebAPI.xUnit
                 ePWFileIds.Add((int)(await npgsqlCommand.ExecuteScalarAsync())!);
             }
 
-            // The search for neighbours reads only the county parts whose box it reaches.
+            // The search for neighbours reads only the county parts whose box it reaches. The tray tasks read the stored object of
+            // every county part in the database, so each part carries a real one: a row left by a run that was cut off, or seen by
+            // a project running at the same time, then does not fail their facts.
+            List<Point2D> point2Ds = [new(x - 100, y - 100), new(x + 60000, y - 100), new(x + 60000, y + 1000), new(x - 100, y + 1000)];
+            PolygonalFace2D? polygonalFace2D = Geometry.Planar.Create.PolygonalFace2D(new Polygon2D(point2Ds));
+            Assert.NotNull(polygonalFace2D);
             List<int> countyIds = [];
             foreach (string name in new[] { "A", "B", "C" })
             {
-                await using NpgsqlCommand npgsqlCommand = new($"INSERT INTO administrative_areal_2d (reference, code, name, type_id, min_x, min_y, max_x, max_y, object) VALUES ('{gISScratch}-{name}', '{gISScratch}-{name}', '{gISScratch}', @type_id, {Text(x - 100)}, {Text(y - 100)}, {Text(x + 60000)}, {Text(y + 1000)}, '{{}}'::jsonb) RETURNING id;", npgsqlConnection);
+                GIS.Classes.AdministrativeDivision administrativeDivision = new(Guid.NewGuid(), $"{gISScratch}-{name}", $"{gISScratch}-{name}", polygonalFace2D, GIS.Enums.AdministrativeDivisionType.county, gISScratch);
+                await using NpgsqlCommand npgsqlCommand = new($"INSERT INTO administrative_areal_2d (reference, code, name, type_id, min_x, min_y, max_x, max_y, object) VALUES ('{gISScratch}-{name}', '{gISScratch}-{name}', '{gISScratch}', @type_id, {Text(x - 100)}, {Text(y - 100)}, {Text(x + 60000)}, {Text(y + 1000)}, @object::jsonb) RETURNING id;", npgsqlConnection);
                 npgsqlCommand.Parameters.AddWithValue("type_id", (int)GIS.PostgreSQL.Enums.AdministrativeArealType.County);
+                npgsqlCommand.Parameters.AddWithValue("object", administrativeDivision.ToJsonObject()!.ToJsonString());
                 countyIds.Add((int)(await npgsqlCommand.ExecuteScalarAsync())!);
             }
 
