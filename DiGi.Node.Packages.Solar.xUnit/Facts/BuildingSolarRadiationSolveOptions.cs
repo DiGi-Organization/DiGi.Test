@@ -74,7 +74,7 @@ namespace DiGi.Node.Packages.Solar.xUnit
         {
             BuildingSolarRadiationSolveOptions options = Solar.Create.BuildingSolarRadiationSolveOptions("{\"countyIds\":[1]}")!;
             Assert.Equal([0, 50, 100], options.Radii!);
-            Assert.Equal((100, null, 400, 32000, 0), (options.BuildingBatchSize, options.BuildingCountMax, options.ReceiverCountMax, options.CasterTriangleCountMax, options.MaxDegreeOfParallelism));
+            Assert.Equal((100, null, 400, 32000, Environment.ProcessorCount), (options.BuildingBatchSize, options.BuildingCountMax, options.ReceiverCountMax, options.CasterTriangleCountMax, options.MaxDegreeOfParallelism));
 
             JsonObject jsonObject_Properties = PackageJson()["Parameters"]!["properties"]!.AsObject();
             Assert.Equal(9, jsonObject_Properties.Count);
@@ -94,6 +94,9 @@ namespace DiGi.Node.Packages.Solar.xUnit
             Assert.Equal([25], options.Radii!);
             Assert.Equal((20, 3, 5, 6, 1), (options.BuildingBatchSize, options.BuildingCountMax, options.ReceiverCountMax, options.CasterTriangleCountMax, options.MaxDegreeOfParallelism));
             Assert.Equal(Environment.ProcessorCount, Solar.Create.BuildingSolarRadiationSolveOptions("{\"countyIds\":[1],\"maxDegreeOfParallelism\":100000}")!.MaxDegreeOfParallelism);
+
+            // The worker sees only the processors the job was granted, so 0 means all of them and not half, as in the solve task of the GIS tray (DiGi.Node.Packages.Solar#1).
+            Assert.Equal(Environment.ProcessorCount, Solar.Create.BuildingSolarRadiationSolveOptions("{\"countyIds\":[1],\"maxDegreeOfParallelism\":0}")!.MaxDegreeOfParallelism);
         }
 
         private static void AssertValid(string json, bool isValid)
