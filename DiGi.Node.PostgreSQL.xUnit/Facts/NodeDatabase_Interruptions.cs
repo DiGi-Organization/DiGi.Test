@@ -229,6 +229,29 @@ namespace DiGi.Node.PostgreSQL.xUnit
         }
 
         /// <summary>
+        /// Verifies that a hand-back sent while the machine was offline returns the job to the queue after the lease has ended, without counting the attempt, and that the machine does not take it again at once (DiGi.Node#42).
+        /// </summary>
+        [MediumSkippableFact]
+        public async Task Abandon_LateHandBack_ReturnsToQueue()
+        {
+            (NpgsqlConnection npgsqlConnection, TestUserDirectory testUserDirectory, NodeUser nodeUser, Guid nodeId, Guid jobId, Guid claimId) = await RunningNodeJobAsync();
+            await using NpgsqlConnection npgsqlConnection_Used = npgsqlConnection;
+            await using TestUserDirectory testUserDirectory_Used = testUserDirectory;
+            await SilentAsync(npgsqlConnection, "3 minutes");
+
+            // The outbox of the tray sends it with workerAlive false.
+            Assert.Equal(NodeTransitionOutcome.Done, (await npgsqlConnection.AbandonNodeJobAsync(nodeId, jobId, claimId, NodeJobReason.HandedBack, false, null)).Outcome);
+            Assert.Equal($"1,{(int)NodeJobReason.HandedBack},0,t", await JobAsync(npgsqlConnection, jobId, $"status, reason, attempts, handed_back_node_id = '{nodeId}' AND handed_back_at IS NOT NULL AND interrupted_at IS NULL"));
+            Assert.Null((await ClaimAsync(npgsqlConnection, nodeId, testUserDirectory)).NodeJob);
+            Assert.Equal(NodeTransitionOutcome.Repeated, (await npgsqlConnection.AbandonNodeJobAsync(nodeId, jobId, claimId, NodeJobReason.HandedBack, false, null)).Outcome);
+
+            // Another machine takes it at once, and the old message no longer applies.
+            Guid nodeId_Other = await InsertReadyNodeAsync(npgsqlConnection, nodeUser);
+            Assert.Equal(jobId, (await ClaimAsync(npgsqlConnection, nodeId_Other, testUserDirectory)).NodeJob!.Id);
+            Assert.Equal(NodeTransitionOutcome.Conflict, (await npgsqlConnection.AbandonNodeJobAsync(nodeId, jobId, claimId, NodeJobReason.HandedBack, false, null)).Outcome);
+        }
+
+        /// <summary>
         /// Verifies that the result of an interrupted job is kept.
         /// </summary>
         [MediumSkippableFact]
