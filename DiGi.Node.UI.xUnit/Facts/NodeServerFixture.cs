@@ -135,10 +135,14 @@ namespace DiGi.Node.UI.xUnit
                         }
                     }
 
+                    // An artifact is addressed by its content, so another account may hold the same one (the weather of a
+                    // workflow): then both its row and its file stay.
                     foreach (string sha256 in sha256s)
                     {
-                        await ExecuteAsync($"DELETE FROM node.artifact WHERE sha256 = '{sha256}'");
-                        File.Delete(ArtifactPath(sha256));
+                        if (await ScalarAsync($"DELETE FROM node.artifact WHERE sha256 = '{sha256}' AND NOT EXISTS (SELECT 1 FROM node.artifact_ref WHERE sha256 = '{sha256}') RETURNING sha256") is not null)
+                        {
+                            File.Delete(ArtifactPath(sha256));
+                        }
                     }
 
                     foreach (Guid jobId in jobIds)
