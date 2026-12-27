@@ -459,6 +459,8 @@ namespace DiGi.Node.WebAPI.xUnit
             (Guid jobId_Interrupted, Guid claimId_Interrupted) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
             using HttpResponseMessage httpResponseMessage_Abandon = await PostJsonAsync(nodeWebAPIHost, $"node/jobs/{jobId_Interrupted}/abandon", sessionToken, new NodeJobAbandonRequest(claimId_Interrupted, NodeJobReason.Shutdown, true, null));
             Assert.Equal(NodeJobStatus.Interrupted, (await ReadAsync<NodeJobStateResult>(httpResponseMessage_Abandon)).Status);
+            // The interrupted job keeps its part of the budget (DiGi.Node#43), so it is made small enough for a second job beside it.
+            await ExecuteAsync(npgsqlConnection, $"UPDATE node.job SET reserved_threads = 1 WHERE id = '{jobId_Interrupted}'");
             (Guid jobId_Running, _) = await StartedJobAsync(nodeWebAPIHost, npgsqlConnection, nodeUser, nodeId, sessionToken, packageId);
 
             using HttpResponseMessage httpResponseMessage_Running = await SendUserAsync(nodeWebAPIHost, HttpMethod.Post, $"node/user/jobs/{jobId_Running}/cancel", token);
