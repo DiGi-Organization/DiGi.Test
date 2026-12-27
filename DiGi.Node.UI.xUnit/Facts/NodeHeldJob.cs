@@ -4,6 +4,7 @@ using DiGi.Node.UI.Constants;
 using DiGi.Node.UI.Enums;
 using DiGi.Node.UI.Windows;
 using System;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace DiGi.Node.UI.xUnit
@@ -108,6 +109,27 @@ namespace DiGi.Node.UI.xUnit
 
             nodeJobHarness.Manager.Dispose();
             Assert.False(nodeJobHarness.Session.IsJobHeld);
+        }
+
+        /// <summary>
+        /// A finished result that waits in the outbox keeps the job held, also after a start of the tray, so that a machine that lost its network during a job asks again within 60 s and not after 5 minutes.
+        /// </summary>
+        [MediumFact]
+        public async Task NodeHeldJob_AWaitingResultKeepsTheJobHeld()
+        {
+            await using NodeJobHarness nodeJobHarness = new();
+            nodeJobHarness.Server.Fault("complete", FakeNodeFault.Refuse, 1000, 503);
+
+            (FakeNodeJob fakeNodeJob, FakeNodeWorker fakeNodeWorker) = await nodeJobHarness.RunJobAsync();
+            fakeNodeWorker.Complete();
+            await nodeJobHarness.UntilAsync(() => nodeJobHarness.Server.Of("complete").Count > 1);
+            await nodeJobHarness.TickAsync();
+            Assert.True(File.Exists(nodeJobHarness.OutboxPath(fakeNodeJob.Id)));
+            Assert.True(nodeJobHarness.Session.IsJobHeld);
+
+            nodeJobHarness.Restart();
+            await nodeJobHarness.TickAsync();
+            Assert.True(nodeJobHarness.Session.IsJobHeld);
         }
 
         /// <summary>
