@@ -34,15 +34,18 @@ namespace DiGi.GIS.PostgreSQL.UI.xUnit
         }
 
         /// <summary>
-        /// Verifies the statement <see cref="Query.SharedDataWriterMessage"/> builds before a solar solve starts for an account that may not store: it names the account, says the run still computes and that the results are kept as a private workflow output for 90 days, and says the spot check applies to every stored result - so it never reads as if a trusted writer were checked less. A blank email is spoken of as this account rather than shown as an address.
+        /// Verifies the statement <see cref="Query.SharedDataWriterMessage"/> shows in place of a solar solve for an account that may not store (DiGi.GIS.PostgreSQL.UI#87): it names the account, says the solve was not started, names both reasons the fail-closed answer can have, promises no private copy of any result, and says the spot check applies to every stored result - so it never reads as if a trusted writer were checked less. A blank email is spoken of as this account rather than shown as an address.
         /// </summary>
         [Fact]
         public void Query_SharedDataWriterMessage()
         {
             string message = Query.SharedDataWriterMessage("xunit@example.com");
             Assert.StartsWith("xunit@example.com may not store results in the shared table", message);
-            Assert.Contains("still computes and still shows its results", message);
-            Assert.Contains("private workflow output for 90 days", message);
+            Assert.Contains("so the solve was not started", message);
+            Assert.Contains("is off for the account, or it could not be read", message);
+            Assert.DoesNotContain("90 days", message);
+            Assert.DoesNotContain("private workflow output", message);
+            Assert.DoesNotContain("still computes", message);
             Assert.Contains("The switch says who may store, not that a result is right", message);
             Assert.Contains("the same spot check, whoever stored it", message);
             Assert.DoesNotContain("skip", message);
