@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -14,7 +15,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests that the shipped Nodes and download views hold what <c>wwwroot/js/user.js</c> reads and calls: every <c>data-role</c> hook, one element around the run form and the job list (<c>setupNodeJobs</c> reads both), and the wiring calls. The pairing block is rendered on both addresses, shown only by <c>/settings/nodes/pair</c>. The download page shows the warning before the button and types no version, checksum or number of days.
+        /// Tests that the shipped Nodes and download views hold what <c>wwwroot/js/user.js</c> reads and calls: every <c>data-role</c> hook, one element around the run form and the job list (<c>setupNodeJobs</c> reads both), and the wiring calls. Every tab of the page links to a panel, and all panels but the first start hidden. The pairing block is rendered on both addresses, shown only by <c>/settings/nodes/pair</c>. The download page shows the warning before the button and types no version, checksum or number of days.
         /// </summary>
         [Fact]
         public async Task UserController_NodesView()
@@ -43,6 +44,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
 
             foreach (string role in new[]
             {
+                "node-tabs", "jobs-tab-count",
                 "banners", "list", "empty", "status",
                 "pairing", "pairing-open", "pairing-code", "pairing-code-field", "pairing-machine", "pairing-error", "pairing-confirm", "pairing-name", "pairing-replace", "pairing-connect", "pairing-cancel",
                 "run-script", "run-input", "run-machine", "run-submit", "run-form", "run-empty", "run-requirements", "run-parameters", "run-json", "run-fit", "run-reason", "run-message",
@@ -59,7 +61,19 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 Assert.Contains($"id=\"{id}\"", body, StringComparison.Ordinal);
             }
 
-            Assert.Matches(new Regex("id=\"settings-nodes-work\">\\s*<section id=\"settings-nodes-run\"[\\s\\S]*?<section id=\"settings-nodes-jobs\""), body);
+            Assert.Matches(new Regex("id=\"settings-nodes-work\"[^>]*>\\s*<div id=\"settings-nodes-calculate\"[^>]*>\\s*<section id=\"settings-nodes-run\"[\\s\\S]*?<section id=\"settings-nodes-setups\"[\\s\\S]*?<section id=\"settings-nodes-jobs\""), body);
+
+            // Every tab links to a panel of the page, and only the first panel is there before the script runs.
+            string[] ids_Panel = [.. new Regex("role=\"tab\" href=\"#([^\"]+)\"").Matches(body).Select(match => match.Groups[1].Value)];
+            Assert.Equal(["settings-nodes-machines-tab", "settings-nodes-calculate", "settings-nodes-jobs", "settings-nodes-activity", "settings-nodes-limits"], ids_Panel);
+            Assert.Matches(new Regex("<div id=\"settings-nodes-machines-tab\">"), body);
+            foreach (string id_Panel in ids_Panel.Skip(1))
+            {
+                Assert.Matches(new Regex($"id=\"{id_Panel}\"[^>]* hidden>"), body);
+            }
+
+            // The tabs are wired first: the other calls find their panels in place.
+            Assert.InRange(body.IndexOf("digiUser.setupNodeTabs();", StringComparison.Ordinal), 0, body.IndexOf("digiUser.setupNodes(", StringComparison.Ordinal));
 
             foreach (string call in new[] { "setupNodes('settings-nodes-machines')", "setupNodePairing()", "setupNodeJobs('settings-nodes-work')", "setupNodeActivity('settings-nodes-activity')", "setupNodeSettings('settings-nodes-limits')" })
             {
