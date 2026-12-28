@@ -403,6 +403,17 @@ namespace DiGi.Node.WebAPI.xUnit
                     Assert.Equal(NodeJobReason.ParametersRefused, (await nodeEPWServerStep.ExecuteAsync(Context(parametersJson_Refused), CancellationToken.None)).Reason);
                 }
 
+                // A weather file whose licence does not allow passing it on never becomes an artifact.
+                await using (NpgsqlConnection npgsqlConnection_Main = await OpenGISAsync(connectionData_Main))
+                {
+                    const string update = "UPDATE epw_file SET object = jsonb_set(object, '{Location,Source}', to_jsonb('";
+                    string where = $"'::text)) WHERE name LIKE '{gISScratch}-%' AND object->'Location' ? 'Source';";
+                    await ExecuteAsync(npgsqlConnection_Main, $"{update}IWEC Data{where}");
+                    Assert.Equal(NodeJobReason.WeatherNotShareable, (await nodeEPWServerStep.ExecuteAsync(Context(parametersJson), CancellationToken.None)).Reason);
+                    Assert.Equal("0", await ScalarAsync(npgsqlConnection, "SELECT count(*) FROM node.artifact_ref"));
+                    await ExecuteAsync(npgsqlConnection_Main, $"{update}IMGW{where}");
+                }
+
                 // Eleven buildings 300 m apart are eleven tiles.
                 await ExecuteAsync(npgsqlConnection, "INSERT INTO node.setting (key, source, value) VALUES ('workflows.maxJobsPerStep', 1, 10);");
                 await using (NpgsqlConnection npgsqlConnection_Main = await OpenGISAsync(connectionData_Main))

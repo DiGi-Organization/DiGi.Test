@@ -138,6 +138,7 @@ namespace DiGi.Node.xUnit
 
             Assert.Contains("a step cannot run with the values it was given", Query.NodeEventText(NodeEventType.WorkflowFailed, "{\"workflowName\":\"A\",\"reason\":36}"));
             Assert.Contains("the server's check got other results", Query.NodeEventText(NodeEventType.WorkflowFailed, "{\"workflowName\":\"A\",\"reason\":37}"));
+            Assert.Contains("the weather file of this area may not be passed on. Start it for another area.", Query.NodeEventText(NodeEventType.WorkflowFailed, "{\"workflowName\":\"A\",\"reason\":38}"));
             Assert.Equal("Machine 'M' is marked as disputed: the server solved a sample of its results again and got other values.", Query.NodeEventText(NodeEventType.NodeResultsDisputed, "{\"machineName\":\"M\"}"));
             Assert.Equal("Workflow 'A' kept its results as your own output and wrote nothing to the shared table: your account may not write shared data.", Query.NodeEventText(NodeEventType.ResultsKeptPrivate, "{\"workflowName\":\"A\",\"why\":\"SharedDataWriter\"}"));
             Assert.Contains("another solver version", Query.NodeEventText(NodeEventType.ResultsKeptPrivate, "{\"workflowName\":\"A\",\"why\":\"SolverVersion\"}"));

@@ -65,6 +65,11 @@
     <Compile Include="..\DiGi.GIS.PostgreSQL.Solar.xUnit\Facts\Facts.SolarFixture.cs" LinkBase="Solar" />
   </ItemGroup>
 
+  <!-- The seeded account of the user database, for the facts of UserDirectory. -->
+  <ItemGroup>
+    <Compile Include="..\DiGi.User.WebAPI.xUnit\Facts\UserWebAPITestUser.cs" LinkBase="User" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="..\DiGi.Core.xUnit\DiGi.Core.xUnit.csproj" />
   </ItemGroup>
@@ -130,6 +135,12 @@
       <HintPath>..\..\DiGi.GIS.PostgreSQL\bin\DiGi.GIS.PostgreSQL.Solar.dll</HintPath>
     </Reference>
     <!-- The relay under test (DiGi-Organization/DiGi.User.WebAPI.UI#20): NodesController end to end against this host. -->
+    <Reference Include="DiGi.User">
+      <HintPath>..\..\DiGi.User\bin\DiGi.User.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.User.PostgreSQL">
+      <HintPath>..\..\DiGi.User.PostgreSQL\bin\DiGi.User.PostgreSQL.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.User.WebAPI.UI">
       <HintPath>..\..\DiGi.User.WebAPI.UI\bin\DiGi.User.WebAPI.UI.dll</HintPath>
     </Reference>

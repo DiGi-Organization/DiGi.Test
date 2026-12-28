@@ -48,10 +48,11 @@ namespace DiGi.User.WebAPI.xUnit
         /// TableAsync_User, and only a write path calls it.</para>
         /// </summary>
         /// <param name="email">The email to seed; a fact that needs a second account passes its own.</param>
+        /// <param name="directory">The folder of User_PostgreSQL_Main.conf, or null for the one of the library.</param>
         /// <returns>The seeded user scope, or null when no database is available.</returns>
-        public static async Task<UserWebAPITestUser?> CreateAsync(string email = Email)
+        public static async Task<UserWebAPITestUser?> CreateAsync(string email = Email, string? directory = null)
         {
-            UserPostgreSQLConverterManager? userPostgreSQLConverterManager = PostgreSQL.Create.UserPostgreSQLConverterManager();
+            UserPostgreSQLConverterManager? userPostgreSQLConverterManager = PostgreSQL.Create.UserPostgreSQLConverterManager(directory);
 
             List<UserPostgreSQLConverter>? userPostgreSQLConverters = userPostgreSQLConverterManager?.GetPostgreSQLConverters<UserPostgreSQLConverter>();
             if (userPostgreSQLConverters is null || userPostgreSQLConverters.Count == 0)
