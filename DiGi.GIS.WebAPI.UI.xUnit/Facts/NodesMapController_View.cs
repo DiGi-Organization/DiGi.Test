@@ -43,7 +43,7 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
                 Assert.Contains($"id=\"{id}\"", body, StringComparison.Ordinal);
             }
 
-            Assert.Contains("href=\"/settings/nodes#settings-nodes-jobs\"", body, StringComparison.Ordinal);
+            Assert.Contains("href=\"/settings/nodes#jobs\"", body, StringComparison.Ordinal);
             Assert.Matches("<label id=\"results-calculated\"[^>]* hidden", body);
             Assert.Matches("<button [^>]*id=\"results-adjust\"[^>]* hidden", body);
             Assert.InRange(body.IndexOf("/js/dot-map.js", StringComparison.Ordinal), 0, body.IndexOf("/js/results-map.js", StringComparison.Ordinal));

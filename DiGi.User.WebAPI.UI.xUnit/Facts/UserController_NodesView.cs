@@ -56,17 +56,18 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 Assert.Contains($"data-role=\"{role}\"", body, StringComparison.Ordinal);
             }
 
-            foreach (string id in new[] { "settings-nodes-machines", "settings-nodes-work", "settings-nodes-activity", "settings-nodes-limits" })
+            foreach (string id in new[] { "settings-nodes-machines", "settings-nodes-work", "activity", "limits" })
             {
                 Assert.Contains($"id=\"{id}\"", body, StringComparison.Ordinal);
             }
 
-            Assert.Matches(new Regex("id=\"settings-nodes-work\"[^>]*>\\s*<div id=\"settings-nodes-calculate\"[^>]*>\\s*<section id=\"settings-nodes-run\"[\\s\\S]*?<section id=\"settings-nodes-setups\"[\\s\\S]*?<section id=\"settings-nodes-jobs\""), body);
+            Assert.Matches(new Regex("id=\"settings-nodes-work\"[^>]*>\\s*<div id=\"run\"[^>]*>\\s*<section id=\"settings-nodes-run\"[\\s\\S]*?<section id=\"settings-nodes-setups\"[\\s\\S]*?<section id=\"jobs\""), body);
 
-            // Every tab links to a panel of the page, and only the first panel is there before the script runs.
+            // Every tab links to a panel of the page - the hash is the tab's label in lower case - and only the first
+            // panel is there before the script runs.
             string[] ids_Panel = [.. new Regex("role=\"tab\" href=\"#([^\"]+)\"").Matches(body).Select(match => match.Groups[1].Value)];
-            Assert.Equal(["settings-nodes-machines-tab", "settings-nodes-calculate", "settings-nodes-jobs", "settings-nodes-activity", "settings-nodes-limits"], ids_Panel);
-            Assert.Matches(new Regex("<div id=\"settings-nodes-machines-tab\">"), body);
+            Assert.Equal(["machines", "run", "jobs", "activity", "limits"], ids_Panel);
+            Assert.Matches(new Regex("<div id=\"machines\">"), body);
             foreach (string id_Panel in ids_Panel.Skip(1))
             {
                 Assert.Matches(new Regex($"id=\"{id_Panel}\"[^>]* hidden>"), body);
@@ -75,7 +76,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             // The tabs are wired first: the other calls find their panels in place.
             Assert.InRange(body.IndexOf("digiUser.setupNodeTabs();", StringComparison.Ordinal), 0, body.IndexOf("digiUser.setupNodes(", StringComparison.Ordinal));
 
-            foreach (string call in new[] { "setupNodes('settings-nodes-machines')", "setupNodePairing()", "setupNodeJobs('settings-nodes-work')", "setupNodeActivity('settings-nodes-activity')", "setupNodeSettings('settings-nodes-limits')" })
+            foreach (string call in new[] { "setupNodes('settings-nodes-machines')", "setupNodePairing()", "setupNodeJobs('settings-nodes-work')", "setupNodeActivity('activity')", "setupNodeSettings('limits')" })
             {
                 Assert.Contains($"digiUser.{call};", body, StringComparison.Ordinal);
             }

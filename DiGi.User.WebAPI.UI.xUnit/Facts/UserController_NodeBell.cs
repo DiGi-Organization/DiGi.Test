@@ -55,7 +55,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
 
                     Assert.Contains("id=\"digi-node-bell\"", body, StringComparison.Ordinal);
                     Assert.Contains("href=\"/css/node-bell.css", body, StringComparison.Ordinal);
-                    Assert.Contains("href=\"/settings/nodes#settings-nodes-activity\"", body, StringComparison.Ordinal);
+                    Assert.Contains("href=\"/settings/nodes#activity\"", body, StringComparison.Ordinal);
                     Assert.Contains("digiUser.setupNodeBell('digi-node-bell');", body, StringComparison.Ordinal);
                 }
                 else

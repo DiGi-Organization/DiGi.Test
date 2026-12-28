@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
@@ -14,7 +15,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests that the Integrations tab holds the card "AI models" above the access tokens: every <c>data-role</c> hook <c>wwwroot/js/user-models.js</c> reads, the text confirmed before the first key (D120) word for word, a key field that is never echoed, and the script loaded before it is wired.
+        /// Tests that the Integrations tab holds the card "AI models" above the access tokens: every <c>data-role</c> hook <c>wwwroot/js/user-models.js</c> reads, the text confirmed before the first key (D120) word for word, a key field that is never echoed, and the script loaded before it is wired. The page is split into tabs like the Nodes page: every tab links to a panel of the page, all panels but the first start hidden, and the tabs are wired before the cards.
         /// </summary>
         [Fact]
         public async Task UserController_IntegrationsView()
@@ -75,6 +76,63 @@ namespace DiGi.User.WebAPI.UI.xUnit
             int index_Script = body.IndexOf("/js/user-models.js", StringComparison.Ordinal);
             int index_Call = body.IndexOf("digiUser.setupUserModels('settings-user-models')", StringComparison.Ordinal);
             Assert.True(index_Script >= 0 && index_Script < index_Call);
+
+            // The tab strip of the page, the same bar as the Nodes page: every tab links to a panel of the page - the
+            // hash is the tab's label in lower case - all panels but the first start hidden, and the tabs are wired
+            // before the cards.
+            string[] ids_Panel = [.. new Regex("role=\"tab\" href=\"#([^\"]+)\"").Matches(body).Select(match => match.Groups[1].Value)];
+            Assert.Equal(["ai-models", "ai-permissions", "access-tokens"], ids_Panel);
+            Assert.Matches(new Regex("<div id=\"ai-models\">"), body);
+            foreach (string id_Panel in ids_Panel.Skip(1))
+            {
+                Assert.Matches(new Regex($"id=\"{id_Panel}\"[^>]* hidden>"), body);
+            }
+            Assert.InRange(body.IndexOf("digiUser.setupNodeTabs();", StringComparison.Ordinal), 0, body.IndexOf("digiUser.setupAccessTokens(", StringComparison.Ordinal));
+
+            Assert.Empty(userServiceStub.Requests);
+
+            await webApplication.StopAsync();
+        }
+
+        /// <summary>
+        /// Tests the Integrations tab of a host that lists no Nodes tab in <see cref="UserWebAPIUIOptions.SettingsTabs"/>: the AI permissions card and the node.run scope belong to DiGi Node, so the page offers only the tabs "AI models" and "Access tokens", and again only the first panel starts shown.
+        /// </summary>
+        [Fact]
+        public async Task UserController_IntegrationsViewNoNodes()
+        {
+            UserServiceStub userServiceStub = new((httpRequestMessage, body) => new HttpResponseMessage(HttpStatusCode.OK));
+
+            WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();
+            webApplicationBuilder.WebHost.UseTestServer();
+            await Modify.InitializeAsync(webApplicationBuilder.Services);
+            webApplicationBuilder.Services.AddSingleton<IHttpClientFactory>(new UserServiceStubHttpClientFactory(userServiceStub));
+
+            // This host offers Account and Integrations, but not Nodes.
+            webApplicationBuilder.Services.Configure<UserWebAPIUIOptions>(userWebAPIUIOptions => userWebAPIUIOptions.SettingsTabs = [Constants.SettingsTab.Account, Constants.SettingsTab.Integrations]);
+            webApplicationBuilder.Services.AddControllersWithViews()
+                .AddApplicationPart(Assembly.GetExecutingAssembly())
+                .AddApplicationPart(typeof(UserController).Assembly);
+
+            await using WebApplication webApplication = webApplicationBuilder.Build();
+            webApplication.MapControllers();
+            await webApplication.StartAsync();
+
+            using HttpClient httpClient = webApplication.GetTestClient();
+            httpClient.DefaultRequestHeaders.Add("Cookie", $"{Constants.Default.UserTokenCookieName}=good-token");
+
+            using HttpResponseMessage httpResponseMessage = await httpClient.GetAsync("settings/integrations");
+            Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
+            string body = await httpResponseMessage.Content.ReadAsStringAsync();
+
+            string[] ids_Panel = [.. new Regex("role=\"tab\" href=\"#([^\"]+)\"").Matches(body).Select(match => match.Groups[1].Value)];
+            Assert.Equal(["ai-models", "access-tokens"], ids_Panel);
+            Assert.Matches(new Regex("<div id=\"ai-models\">"), body);
+            Assert.Matches(new Regex("id=\"access-tokens\"[^>]* hidden>"), body);
+
+            // No AI permissions card and no node.run scope without DiGi Node.
+            Assert.DoesNotContain("id=\"settings-ai-permissions\"", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("value=\"node.run\"", body, StringComparison.Ordinal);
+            Assert.DoesNotContain("#ai-permissions", body, StringComparison.Ordinal);
 
             Assert.Empty(userServiceStub.Requests);
 
