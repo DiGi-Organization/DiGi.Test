@@ -112,7 +112,7 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Proves the storing step on the test databases (DiGi.Node#15, D38, D99, D102, D128): the results of a machine over tiles of the server are solved again and stored with the account and the input hashes; an account without the switch stores nothing and is told; another solver version is kept private without a mark; a tile that no server step made and impossible values are refused; a wrong value stores nothing, marks the machine once and collects the evidence.
+        /// Proves the storing step on the test databases (DiGi.Node#15, D38, D99, D102, D128): the results of a machine over tiles of the server are solved again and stored with the account and the input hashes; an account without the switch stores nothing and is told; another solver version is kept private without a mark; a tile that no server step made and impossible values are refused; a wrong value stores nothing, marks the machine once and collects the evidence. Only what is stored ends the kept comparisons of the overview, and only those of its county part (25 §4.3).
         /// <para>Long test (80 s): runs when DIGI_TEST_MAX_DURATION is Long.</para>
         /// </summary>
         [LongSkippableFact]
@@ -147,7 +147,14 @@ namespace DiGi.Node.WebAPI.xUnit
 
                 await using NpgsqlConnection npgsqlConnection_Storage = await OpenGISAsync(connectionData_Storage);
                 Assert.True(await npgsqlConnection_Storage.TableAsync_BuildingSolarRadiation());
-                NodeStoreSolarRadiationServerStep nodeStoreSolarRadiationServerStep = new(nodeWebAPIHost.Converter, nodeWebAPIHost.ServiceState, new BuildingSolarRadiationPostgreSQLConverter(connectionData_Storage), nodeWebAPIHost.UserDirectory);
+                NodeStoreSolarRadiationServerStep nodeStoreSolarRadiationServerStep = new(nodeWebAPIHost.Converter, nodeWebAPIHost.ServiceState, new BuildingSolarRadiationPostgreSQLConverter(connectionData_Storage), nodeWebAPIHost.UserDirectory, nodeWebAPIHost.Services.GetRequiredService<NodeResultOverviewCache>());
+
+                // The comparisons an overview kept before, of the county part the step writes and of another one.
+                NodeResultOverviewCache nodeResultOverviewCache = nodeWebAPIHost.Services.GetRequiredService<NodeResultOverviewCache>();
+                void Keep(int countyId) => Assert.True(nodeResultOverviewCache.Set(countyId, $"{countyId}", [], nodeResultOverviewCache.StoreCount(countyId)));
+                bool IsKept(int countyId) => nodeResultOverviewCache.TryGet($"{countyId}", out _, out _);
+                Keep(gISScratch_Stored.CountyId_A);
+                Keep(gISScratch_Stored.CountyId_B);
 
                 // A workflow whose solve jobs a machine finished with the given results.
                 async Task<(NodeServerStepContext Context, Guid WorkflowId)> SolvedAsync(Func<BuildingSolarRadiationTileResult, BuildingSolarRadiationTileResult>? func = null, Guid? packageId_Job = null, bool isServerTile = true)
@@ -187,6 +194,7 @@ namespace DiGi.Node.WebAPI.xUnit
                 Assert.Equal((0L, 0L, "Trial"), Summary(nodeServerStepResult_Trial));
                 Assert.Equal(context.Inputs["results"], nodeServerStepResult_Trial.Outputs!["results"]);
                 Assert.Equal("0", await ScalarAsync(npgsqlConnection_Storage, text_Count));
+                Assert.True(IsKept(gISScratch_Stored.CountyId_A));
 
                 // An account without the switch: the results stay its own output.
                 (context, workflowId) = await SolvedAsync();
@@ -230,9 +238,12 @@ namespace DiGi.Node.WebAPI.xUnit
                 await WaitForAsync(npgsqlConnection, $"SELECT count(*) FROM node.alarm WHERE key = '{AlarmKey.MachineDisputed}.{nodeId:N}' AND over_at IS NULL", "1");
 
                 // Impossible values are refused one by one, and the rest is stored under the account with the hashes of the tiles.
+                Assert.True(IsKept(gISScratch_Stored.CountyId_A));
                 (context, workflowId) = await SolvedAsync(x => Changed(x, $"{gISScratch}-R2", y => Surface(y, skyVisibility: 2)));
                 Assert.Equal((4, 2, null), Summary(await nodeStoreSolarRadiationServerStep.ExecuteAsync(context, CancellationToken.None)));
                 Assert.Equal("4", await ScalarAsync(npgsqlConnection_Storage, text_Count));
+                Assert.False(IsKept(gISScratch_Stored.CountyId_A));
+                Assert.True(IsKept(gISScratch_Stored.CountyId_B));
 
                 // A surface that is missing and one that faces elsewhere are refused as well, whichever buildings the check draws.
                 (context, _) = await SolvedAsync(x => Changed(x, $"{gISScratch}-R2", y => y, 1));

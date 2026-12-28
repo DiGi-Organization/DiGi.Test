@@ -7,6 +7,7 @@ using DiGi.Node.Classes;
 using DiGi.Node.Constants;
 using DiGi.Node.WebAPI.Classes;
 using DiGi.PostgreSQL.Classes;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 using System;
@@ -33,7 +34,7 @@ namespace DiGi.Node.WebAPI.xUnit
             TestTimeProvider testTimeProvider = new(new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero));
             NodeResultOverviewCache nodeResultOverviewCache = new(testTimeProvider);
             DateTimeOffset dateTimeOffset = testTimeProvider.UtcNow;
-            nodeResultOverviewCache.Set("a", []);
+            Assert.True(nodeResultOverviewCache.Set(1, "a", [], 0));
 
             testTimeProvider.UtcNow = dateTimeOffset.AddMinutes(59);
             Assert.True(nodeResultOverviewCache.TryGet("a", out _, out DateTimeOffset computedAt));
@@ -42,6 +43,33 @@ namespace DiGi.Node.WebAPI.xUnit
 
             testTimeProvider.UtcNow = dateTimeOffset.AddHours(1);
             Assert.False(nodeResultOverviewCache.TryGet("a", out _, out _));
+        }
+
+        /// <summary>
+        /// Verifies that stored results end every comparison of their county part and of no other, also of one whose id starts with the same digits, and that a comparison that ran meanwhile is not kept while the next one is (25 §4.3).
+        /// </summary>
+        [Fact]
+        public void NodeResultOverviewCache_ForgottenByStore()
+        {
+            NodeResultOverviewCache nodeResultOverviewCache = new(new TestTimeProvider(new DateTimeOffset(2026, 12, 25, 10, 0, 0, TimeSpan.Zero)));
+            Assert.True(nodeResultOverviewCache.Set(1, "1/0/400", [], nodeResultOverviewCache.StoreCount(1)));
+            Assert.True(nodeResultOverviewCache.Set(1, "1/0,50/400", [], nodeResultOverviewCache.StoreCount(1)));
+            Assert.True(nodeResultOverviewCache.Set(12, "12/0/400", [], nodeResultOverviewCache.StoreCount(12)));
+            long storeCount_Running = nodeResultOverviewCache.StoreCount(1);
+            long storeCount_Running_Other = nodeResultOverviewCache.StoreCount(12);
+
+            nodeResultOverviewCache.Forget(1);
+
+            Assert.False(nodeResultOverviewCache.TryGet("1/0/400", out _, out _));
+            Assert.False(nodeResultOverviewCache.TryGet("1/0,50/400", out _, out _));
+            Assert.True(nodeResultOverviewCache.TryGet("12/0/400", out _, out _));
+
+            Assert.False(nodeResultOverviewCache.Set(1, "1/0/400", [], storeCount_Running));
+            Assert.False(nodeResultOverviewCache.TryGet("1/0/400", out _, out _));
+            Assert.True(nodeResultOverviewCache.Set(12, "12/0,50/400", [], storeCount_Running_Other));
+
+            Assert.True(nodeResultOverviewCache.Set(1, "1/0/400", [], nodeResultOverviewCache.StoreCount(1)));
+            Assert.True(nodeResultOverviewCache.TryGet("1/0/400", out _, out _));
         }
 
         /// <summary>
@@ -70,7 +98,7 @@ namespace DiGi.Node.WebAPI.xUnit
         }
 
         /// <summary>
-        /// Proves what is told as out of date on the test databases (DiGi.Node#23), with the results the solve of the tray stores: a building imported again with the same data marks nothing; a changed or removed neighbour marks only the buildings in whose radius it stands, and only at that radius; a changed building marks itself and those; a result without a hash has unknown age and is not changed. The tile step takes by the selection what the comparison says, and the route answers 202 until the comparison is made, then keeps it for every account.
+        /// Proves what is told as out of date on the test databases (DiGi.Node#23), with the results the solve of the tray stores: a building imported again with the same data marks nothing; a changed or removed neighbour marks only the buildings in whose radius it stands, and only at that radius; a changed building marks itself and those; a result without a hash has unknown age and is not changed. The tile step takes by the selection what the comparison says, and the route answers 202 until the comparison is made, then keeps it for every account, until results of the county part are stored; one that runs meanwhile is made again.
         /// <para>Medium test: runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
         /// </summary>
         [MediumSkippableFact]
@@ -188,6 +216,39 @@ namespace DiGi.Node.WebAPI.xUnit
 
                 // Other radii are another comparison, made now.
                 Assert.Equal((countyId, 0, 2, 1, 1, true), Numbers(await OverviewAsync(token, "{\"radii\":[50]}")));
+
+                // Results of another county part change nothing here; those of this one end the comparison before its hour.
+                NodeResultOverviewCache nodeResultOverviewCache = nodeWebAPIHost.Services.GetRequiredService<NodeResultOverviewCache>();
+                nodeResultOverviewCache.Forget(gISScratch_Stored.CountyId_B);
+                Assert.Equal(nodeResultOverview.ComputedAt, (await OverviewAsync(token, radii)).ComputedAt);
+                nodeResultOverviewCache.Forget(countyId);
+                Assert.Equal((countyId, 0, 2, 1, 1, true), Numbers(await OverviewAsync(token, radii)));
+
+                // Results stored while a comparison runs: it is held at its first read, ends well and is not kept, and the next request makes another.
+                nodeResultOverviewCache.Forget(countyId);
+                string key = Create.NodeBuildingTilesParameters(ParametersJson("\"selection\":1"))!.NodeResultOverviewKey(countyId);
+                NodeServerStepItem? nodeServerStepItem;
+                await using (NpgsqlConnection npgsqlConnection_Main = await OpenGISAsync(connectionData_Main))
+                await using (NpgsqlConnection npgsqlConnection_Watch = await OpenGISAsync(connectionData_Main))
+                {
+                    await using NpgsqlTransaction npgsqlTransaction = await npgsqlConnection_Main.BeginTransactionAsync();
+                    await ExecuteAsync(npgsqlConnection_Main, "LOCK TABLE building_2d IN ACCESS EXCLUSIVE MODE;");
+                    using (HttpResponseMessage httpResponseMessage = await SendUserAsync(nodeWebAPIHost, HttpMethod.Get, $"{route}?workflow=overview&countyId={countyId}&parameters={Uri.EscapeDataString(radii)}", token))
+                    {
+                        Assert.Equal(HttpStatusCode.Accepted, httpResponseMessage.StatusCode);
+                    }
+
+                    nodeServerStepItem = nodeWebAPIHost.Services.GetRequiredService<NodeServerStepQueue>().Find($"{ServerStep.ResultOverview}/{nodeUser.UserId}/{key}", nodeUser.UserId);
+                    Assert.NotNull(nodeServerStepItem);
+                    await WaitForAsync(npgsqlConnection_Watch, $"SELECT count(*) > 0 FROM pg_stat_activity WHERE {npgsqlConnection_Main.ProcessID} = ANY(pg_blocking_pids(pid))", "True");
+                    nodeResultOverviewCache.Forget(countyId);
+                    await npgsqlTransaction.RollbackAsync();
+                }
+
+                Assert.IsType<OkResult>(await nodeServerStepItem!.Completion.Task.WaitAsync(TimeSpan.FromSeconds(60)));
+                Assert.False(nodeResultOverviewCache.TryGet(key, out _, out _));
+                Assert.Equal((countyId, 0, 2, 1, 1, true), Numbers(await OverviewAsync(token, radii)));
+                Assert.True(nodeResultOverviewCache.TryGet(key, out _, out _));
 
                 async Task<string> StatesAsync(double tileSize = 500)
                 {
