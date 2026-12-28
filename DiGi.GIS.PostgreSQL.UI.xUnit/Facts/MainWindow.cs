@@ -1,60 +1,38 @@
 using DiGi.GIS.PostgreSQL.UI.Enums;
 using DiGi.GIS.PostgreSQL.UI.Windows;
 using System;
-using System.IO;
+using System.Linq;
 using System.Windows;
+using System.Windows.Controls;
 
 namespace DiGi.GIS.PostgreSQL.UI.xUnit
 {
     public partial class Facts
     {
         /// <summary>
-        /// The tray window shows the "DiGi Node" page only with an operator key, in client mode too: it needs no database.
-        /// In client mode the "Server" tab takes no space.
+        /// The main window opens with its pages Client and Server, and shows Server only on a machine that serves; the application loads no assembly of another product that a clone of the public repositories does not have.
         /// </summary>
         [Fact]
-        public void MainWindow_NodePage()
+        public void MainWindow_Pages()
         {
-            string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, DiGi.GIS.PostgreSQL.UI.Constants.FileName.NodeWebAPIClientConfigurationFile);
-            byte[]? bytes = File.Exists(path) ? File.ReadAllBytes(path) : null;
-
-            try
+            Exception? exception = RunSTA(() =>
             {
-                Exception? exception = RunSTA(() =>
-                {
-                    File.Delete(path);
+                MainWindow mainWindow = new(null, null, null, Mode.ServerAndClient);
+                Assert.Equal(["Client", "Server"], Headers(mainWindow));
+                mainWindow.Close();
 
-                    MainWindow mainWindow = new(null, null, null, Mode.Client);
+                MainWindow mainWindow_Client = new(null, null, null, Mode.Client);
+                Assert.Equal(["Client"], Headers(mainWindow_Client));
+                mainWindow_Client.Close();
+            });
 
-                    Assert.Equal(Visibility.Collapsed, mainWindow.TabItem_Server.Visibility);
-                    Assert.Equal(Visibility.Collapsed, mainWindow.TabItem_Node.Visibility);
+            Assert.Null(exception);
+            Assert.DoesNotContain(typeof(MainWindow).Assembly.GetReferencedAssemblies(), x => x.Name!.StartsWith("DiGi.Node", StringComparison.Ordinal));
 
-                    mainWindow.Close();
-
-                    File.WriteAllLines(path, ["Url=https://localhost:1/", "Key=test"]);
-
-                    mainWindow = new(null, null, null, Mode.Client);
-
-                    Assert.Equal("DiGi Node", mainWindow.TabItem_Node.Header);
-                    Assert.Equal(Visibility.Visible, mainWindow.TabItem_Node.Visibility);
-                    Assert.False(string.IsNullOrWhiteSpace(mainWindow.NodeAdminControl_Node.TextBlock_Server.Text));
-                    Assert.False(mainWindow.NodeAdminControl_Node.IsBusy);
-
-                    mainWindow.Close();
-                });
-
-                Assert.Null(exception);
-            }
-            finally
+            static string[] Headers(MainWindow mainWindow)
             {
-                if (bytes is null)
-                {
-                    File.Delete(path);
-                }
-                else
-                {
-                    File.WriteAllBytes(path, bytes);
-                }
+                TabControl tabControl = Assert.IsType<TabControl>(mainWindow.TabItem_Client.Parent);
+                return [.. tabControl.Items.OfType<TabItem>().Where(x => x.Visibility == Visibility.Visible).Select(x => (string)x.Header)];
             }
         }
     }
