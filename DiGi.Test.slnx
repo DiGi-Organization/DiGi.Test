@@ -391,7 +391,6 @@
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
       <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
       <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
@@ -533,116 +532,6 @@
     <Project Path="DiGi.Math.xUnit/DiGi.Math.xUnit.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="../DiGi.Math/DiGi.Math/DiGi.Math.csproj" />
-      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
-    </Project>
-  </Folder>
-  <Folder Name="/Node/">
-    <Project Path="../DiGi.Node/DiGi.Node.Runtime.Testing/DiGi.Node.Runtime.Testing.csproj">
-      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
-    </Project>
-    <Project Path="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
-    <Project Path="../DiGi.Node/DiGi.Node/DiGi.Node.csproj">
-      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
-    </Project>
-    <Project Path="DiGi.Node.xUnit/DiGi.Node.xUnit.csproj">
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime.Testing/DiGi.Node.Runtime.Testing.csproj" />
-      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
-      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
-    </Project>
-    <Project Path="../DiGi.Node.UI/DiGi.Node.UI/DiGi.Node.UI.csproj">
-      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
-      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
-      <BuildDependency Project="../DiGi.UI.Windows/DiGi.UI.Windows/DiGi.UI.Windows.csproj" />
-    </Project>
-    <Project Path="../DiGi.Node.Packages.Solar/DiGi.Node.Packages.Solar/DiGi.Node.Packages.Solar.csproj">
-      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime/DiGi.Node.Runtime.csproj" />
-    </Project>
-    <Project Path="DiGi.Node.Packages.Solar.xUnit/DiGi.Node.Packages.Solar.xUnit.csproj">
-      <BuildDependency Project="../DiGi.Node.Packages.Solar/DiGi.Node.Packages.Solar/DiGi.Node.Packages.Solar.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime.Testing/DiGi.Node.Runtime.Testing.csproj" />
-      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
-    </Project>
-    <Project Path="../DiGi.Node.UI/DiGi.Node.Admin/DiGi.Node.Admin.csproj">
-      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
-      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
-    </Project>
-    <Project Path="DiGi.Node.Admin.xUnit/DiGi.Node.Admin.xUnit.csproj">
-      <BuildDependency Project="../DiGi.Node.UI/DiGi.Node.Admin/DiGi.Node.Admin.csproj" />
-      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
-    </Project>
-    <Project Path="DiGi.Node.UI.xUnit/DiGi.Node.UI.xUnit.csproj">
-      <BuildDependency Project="DiGi.Node.Packages.Solar.xUnit/DiGi.Node.Packages.Solar.xUnit.csproj" />
-      <BuildDependency Project="DiGi.Node.WebAPI.xUnit/DiGi.Node.WebAPI.xUnit.csproj" />
-      <BuildDependency Project="../DiGi.Node.UI/DiGi.Node.UI/DiGi.Node.UI.csproj" />
-      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
-    </Project>
-    <Project Path="../DiGi.Node/DiGi.Node.PostgreSQL/DiGi.Node.PostgreSQL.csproj">
-      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
-      <BuildDependency Project="../DiGi.PostgreSQL/DiGi.PostgreSQL/DiGi.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
-    </Project>
-    <Project Path="DiGi.Node.PostgreSQL.xUnit/DiGi.Node.PostgreSQL.xUnit.csproj">
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.PostgreSQL/DiGi.Node.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
-      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
-      <BuildDependency Project="../DiGi.PostgreSQL/DiGi.PostgreSQL/DiGi.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.User.PostgreSQL/DiGi.User.PostgreSQL/DiGi.User.PostgreSQL.csproj" />
-      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
-    </Project>
-    <Project Path="../DiGi.Node/DiGi.Node.WebAPI/DiGi.Node.WebAPI.csproj">
-      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.PostgreSQL/DiGi.Node.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.PostgreSQL/DiGi.PostgreSQL/DiGi.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
-      <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
-    </Project>
-    <Project Path="DiGi.Node.DevelopmentServer/DiGi.Node.DevelopmentServer.csproj">
-      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.PostgreSQL/DiGi.Node.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.PostgreSQL/DiGi.PostgreSQL/DiGi.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
-      <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.WebAPI/DiGi.Node.WebAPI.csproj" />
-    </Project>
-    <Project Path="DiGi.Node.SolarMeasurement/DiGi.Node.SolarMeasurement.csproj">
-      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
-      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
-      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
-      <BuildDependency Project="../DiGi.Core/DiGi.Core.Parameter/DiGi.Core.Parameter.csproj" />
-      <BuildDependency Project="../DiGi.Core/DiGi.Core.Relation/DiGi.Core.Relation.csproj" />
-      <BuildDependency Project="../DiGi.EPW/DiGi.EPW/DiGi.EPW.csproj" />
-      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
-      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
-      <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
-      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical/DiGi.GIS.Analytical.csproj" />
-      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj" />
-      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.WebAPI/DiGi.Node.WebAPI.csproj" />
-      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj" />
-      <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
-      <BuildDependency Project="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj" />
-    </Project>
-    <Project Path="DiGi.Node.WebAPI.xUnit/DiGi.Node.WebAPI.xUnit.csproj">
-      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.PostgreSQL/DiGi.Node.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.PostgreSQL/DiGi.PostgreSQL/DiGi.PostgreSQL.csproj" />
-      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
-      <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.WebAPI/DiGi.Node.WebAPI.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
   </Folder>
@@ -803,7 +692,6 @@
       <BuildDependency Project="../DiGi.GIS.IO/DiGi.GIS.IO/DiGi.GIS.IO.csproj" />
     </Project>
     <Project Path="DiGi.GIS.PostgreSQL.Solar.xUnit/DiGi.GIS.PostgreSQL.Solar.xUnit.csproj">
-      <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime.Testing/DiGi.Node.Runtime.Testing.csproj" />
       <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>

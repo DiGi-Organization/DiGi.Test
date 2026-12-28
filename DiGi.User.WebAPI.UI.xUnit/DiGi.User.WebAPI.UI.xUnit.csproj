@@ -42,10 +42,6 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- The wire types the Nodes tab script reads: the browser checks' bodies are serialized from them. -->
-    <Reference Include="DiGi.Node">
-      <HintPath>..\..\DiGi.Node\bin\DiGi.Node.dll</HintPath>
-    </Reference>
     <!-- DiGi.Harness opens the keys the model relay seals; DiGi.Serilog writes its log lines, read back to prove that
          none holds a key. -->
     <Reference Include="DiGi.Core">
