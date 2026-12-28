@@ -569,6 +569,15 @@
       <BuildDependency Project="../DiGi.Node/DiGi.Node.Runtime.Testing/DiGi.Node.Runtime.Testing.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
+    <Project Path="../DiGi.Node.UI/DiGi.Node.Admin/DiGi.Node.Admin.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Node/DiGi.Node/DiGi.Node.csproj" />
+      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
+    </Project>
+    <Project Path="DiGi.Node.Admin.xUnit/DiGi.Node.Admin.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Node.UI/DiGi.Node.Admin/DiGi.Node.Admin.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
     <Project Path="DiGi.Node.UI.xUnit/DiGi.Node.UI.xUnit.csproj">
       <BuildDependency Project="DiGi.Node.Packages.Solar.xUnit/DiGi.Node.Packages.Solar.xUnit.csproj" />
       <BuildDependency Project="DiGi.Node.WebAPI.xUnit/DiGi.Node.WebAPI.xUnit.csproj" />

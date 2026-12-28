@@ -1,7 +1,9 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Linq;
 using System.Reflection;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 
 namespace DiGi.Node.xUnit
@@ -9,13 +11,14 @@ namespace DiGi.Node.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Proves that <c>AddLegalFiles.ps1</c>, which both pack scripts call, refuses a missing agreement or notice, a draft, open text in square brackets and a file that is not committed, takes final ones, and lets a trial pass (DiGi.Node#52).
+        /// Proves that <c>AddLegalFiles.ps1</c>, which both pack scripts call, refuses a missing agreement or notice, a draft, open text in square brackets, a file that is not committed, an agreement without a version and a library the notices do not name with its version, takes final ones, and lets a trial pass (DiGi.Node#52).
         /// </summary>
         [MediumFact]
         public async Task AddLegalFiles_RefusesWhatIsNotFinal()
         {
-            const string eula = "# Agreement\n\nSee [the notices](NOTICE.md).\n";
-            const string notice = "# Notices\n\n```\nCopyright [yyyy] [name of copyright owner]\n```\n";
+            const string eula = "# Agreement\n\nVersion 1.0, 1 January 2027\n\nSee [the notices](NOTICE.md).\n";
+            const string notice = "# Notices\n\n| Component | Version |\n|---|---|\n| Runtime (`Sample.Runtime`) | 10.0 |\n| Sample | 4.2.0 |\n\n`DiGi.Sample` is ours.\n\n```\nCopyright [yyyy] [name of copyright owner]\n```\n";
+            const string dependencies = "DiGi.Program/1.0.0:project runtimepack.Sample.Runtime/10.0.16:runtimepack Sample/4.2.0:package DiGi.Sample/0.8.8.0:reference";
 
             string directory = Path.Combine(Path.GetTempPath(), $"digi-legal-{Guid.NewGuid():N}");
             try
@@ -29,7 +32,12 @@ namespace DiGi.Node.xUnit
                     AssertAsync("brackets", eula + "The law of [Poland] applies.\n", notice, true, false, 2),
                     AssertAsync("noticebrackets", eula, notice + "Version [open]\n", true, false, 2),
                     AssertAsync("uncommitted", eula, notice, false, false, 2),
-                    AssertAsync("trial", "> DRAFT of today\n" + eula, null, false, true, 0));
+                    AssertAsync("trial", "> DRAFT of today\n" + eula, null, false, true, 0),
+                    AssertAsync("noversion", "# Agreement\n", notice, true, false, 2),
+                    AssertAsync("named", eula, notice, true, false, 0, dependencies),
+                    AssertAsync("otherversion", eula, notice, true, false, 2, dependencies.Replace("4.2.0", "4.3.0", StringComparison.Ordinal), "Sample 4.3.0"),
+                    AssertAsync("unnamed", eula, notice, true, false, 2, dependencies + " Sample.Sinks.File/7.0.0:package", "Sample.Sinks.File 7.0.0"),
+                    AssertAsync("unnamedours", eula, notice, true, false, 2, dependencies + " DiGi.Sample.More/0.8.8.0:reference", "DiGi.Sample.More"));
             }
             finally
             {
@@ -45,7 +53,7 @@ namespace DiGi.Node.xUnit
                 }
             }
 
-            async Task AssertAsync(string name, string? text_Eula, string? text_Notice, bool isCommitted, bool isTrial, int exitCode)
+            async Task AssertAsync(string name, string? text_Eula, string? text_Notice, bool isCommitted, bool isTrial, int exitCode, string? text_Dependencies = null, string? message = null)
             {
                 string directory_Repository = Path.Combine(directory, name);
                 string directory_Destination = Path.Combine(directory, $"{name}-out");
@@ -62,6 +70,18 @@ namespace DiGi.Node.xUnit
                     await File.WriteAllTextAsync(path_Notice, text_Notice);
                 }
 
+                if (text_Dependencies is not null)
+                {
+                    Directory.CreateDirectory(directory_Destination);
+                    JsonObject jsonObject = new();
+                    foreach (string[] parts in text_Dependencies.Split(' ').Select(x => x.Split(':')))
+                    {
+                        jsonObject[parts[0]] = new JsonObject() { ["type"] = parts[1] };
+                    }
+
+                    await File.WriteAllTextAsync(Path.Combine(directory_Destination, "DiGi.Program.deps.json"), new JsonObject() { ["libraries"] = jsonObject }.ToJsonString());
+                }
+
                 if (isCommitted)
                 {
                     Assert.Equal(0, (await RunAsync("git", "-C", directory_Repository, "init", "-q")).ExitCode);
@@ -72,6 +92,7 @@ namespace DiGi.Node.xUnit
                 string[] arguments = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", AddLegalFilesScript(), "-Repository", directory_Repository, "-EulaPath", path_Eula, "-Destination", directory_Destination];
                 (int exitCode_Script, string output) = await RunAsync("powershell", isTrial ? [.. arguments, "-Trial"] : arguments);
                 Assert.True(exitCode == exitCode_Script, $"{name}: exit code {exitCode_Script}{Environment.NewLine}{output}");
+                Assert.Contains(message ?? string.Empty, output, StringComparison.Ordinal);
                 Assert.Equal(exitCode == 0 && text_Eula is not null, File.Exists(Path.Combine(directory_Destination, "EULA.md")));
                 Assert.Equal(exitCode == 0 && text_Notice is not null, File.Exists(Path.Combine(directory_Destination, "NOTICE.md")));
             }

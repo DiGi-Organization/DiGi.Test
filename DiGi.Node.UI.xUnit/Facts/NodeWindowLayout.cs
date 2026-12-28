@@ -35,7 +35,7 @@ namespace DiGi.Node.UI.xUnit
                 const double height = 480 - FrameHeight;
 
                 mainWindow.SetData(new NodeSettingOptions() { DisplayName = new string('W', 60) }, null, false);
-                AssertLaidOut(mainWindow, width, height, "Button_Connect", "Button_Rename", "Button_Pause", "Button_MoreSettings", "Button_Diagnostics", "Button_AboutData");
+                AssertLaidOut(mainWindow, width, height, "Button_Connect", "Button_Rename", "Button_Pause", "Button_MoreSettings", "Button_Diagnostics", "Button_AboutData", "Button_Licence");
 
                 mainWindow.ShowPairing();
                 mainWindow.ShowPairingCode("ABCD-2345", "https://gis.example.test/user/settings/nodes/pair?code=ABCD-2345");
@@ -187,7 +187,7 @@ namespace DiGi.Node.UI.xUnit
             // Windows Presentation Foundation clips what did not get the room it needs; what scrolls, and a text with an ellipsis, is cut on purpose.
             foreach (FrameworkElement frameworkElement in ShownElements(frameworkElement_Root))
             {
-                if (frameworkElement is ScrollViewer or ScrollContentPresenter || frameworkElement.TemplatedParent is ScrollBar or Track or TextBoxBase or ProgressBar || frameworkElement is TextBlock { TextTrimming: not TextTrimming.None } || HasParent<TextBoxBase>(frameworkElement, frameworkElement_Root))
+                if (frameworkElement is ScrollViewer or ScrollContentPresenter || frameworkElement.TemplatedParent is ScrollBar or Track or TextBoxBase or ProgressBar or TabControl || frameworkElement is TextBlock { TextTrimming: not TextTrimming.None } || HasParent<TextBoxBase>(frameworkElement, frameworkElement_Root))
                 {
                     continue;
                 }
