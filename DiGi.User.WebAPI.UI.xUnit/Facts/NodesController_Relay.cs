@@ -29,6 +29,17 @@ namespace DiGi.User.WebAPI.UI.xUnit
             }
 
             // A 200 without a usable body has nothing to pass through and is mirrored as it stands.
+            // The one failure whose body is passed on: a plan refusal, with its code and sentence only.
+            ContentResult contentResult_Plan = Assert.IsType<ContentResult>(new UserServiceResponse(StatusCodes.Status403Forbidden, """{"_type":"x","Code":"PackageNotInPlan","Message":"Ask the operator.","TraceId":"diagnostics"}""", null).ToActionResult());
+            Assert.Equal((StatusCodes.Status403Forbidden, """{"Code":"PackageNotInPlan","Message":"Ask the operator."}"""), (contentResult_Plan.StatusCode, contentResult_Plan.Content));
+
+            foreach (string json in new string[] { """{"Code":"NotForModels","Message":"diagnostics"}""", """{"Code":"PackageNotInPlan"}""", """[{"Code":"PackageNotInPlan","Message":"x"}]""" })
+            {
+                Assert.IsType<StatusCodeResult>(new UserServiceResponse(StatusCodes.Status403Forbidden, json, null).ToActionResult());
+            }
+
+            Assert.IsType<StatusCodeResult>(new UserServiceResponse(StatusCodes.Status500InternalServerError, """{"Code":"PackageNotInPlan","Message":"x"}""", null).ToActionResult());
+
             Assert.Equal(StatusCodes.Status200OK, Assert.IsType<StatusCodeResult>(new UserServiceResponse(StatusCodes.Status200OK, null, null).ToActionResult()).StatusCode);
 
             Assert.Equal(StatusCodes.Status503ServiceUnavailable, Assert.IsType<StatusCodeResult>(((UserServiceResponse?)null).ToActionResult()).StatusCode);
