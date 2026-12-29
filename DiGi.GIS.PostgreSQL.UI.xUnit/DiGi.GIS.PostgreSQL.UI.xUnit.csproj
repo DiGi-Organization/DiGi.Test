@@ -3,7 +3,6 @@
   <PropertyGroup>
     <TargetFramework>net10.0-windows7.0</TargetFramework>
 
-    <LangVersion>latest</LangVersion>
     <OutputPath>..\bin\$(MSBuildProjectName)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
@@ -17,6 +16,11 @@
     <UseWindowsForms>true</UseWindowsForms>
   </PropertyGroup>
 
+  <!-- WPF facts: Label, ListBox, ProgressBar mean the WPF controls; a file using Windows Forms imports it itself -->
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
+
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="10.0.0">
       <PrivateAssets>all</PrivateAssets>
@@ -29,6 +33,16 @@
     <PackageReference Include="ProjNET4GeoAPI" Version="1.4.1" />
     <PackageReference Include="QuikGraph" Version="2.5.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="Xunit.SkippableFact" Version="1.5.61" />
+    <!-- IAsyncEnumerable is what every DiGi.GIS.IO reader returns, and both DiGi.GIS.IO and
+         DiGi.GIS.PostgreSQL are referenced here by HintPath, so the package DiGi.GIS.PostgreSQL declares
+         never reaches this output from NuGet. Without it the copy probed beside DiGi.GIS.IO.dll is the
+         netstandard2.0 asset, which defines the interface instead of forwarding it to the framework, and
+         every reader call fails with MissingMethodException. -->
+    <PackageReference Include="Microsoft.Bcl.AsyncInterfaces" Version="10.0.16" />
+    <!-- SolarCalculator is a NuGet dependency of DiGi.Solar, reached through the DiGi.GIS.PostgreSQL.Solar HintPath
+         below; the tray registers the batch solar radiation solve (DiGi.GIS.PostgreSQL#136). -->
+    <PackageReference Include="SolarCalculator" Version="3.6.0" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -77,6 +91,10 @@
     <Reference Include="DiGi.GIS">
       <HintPath>..\..\DiGi.GIS\bin\DiGi.GIS.dll</HintPath>
     </Reference>
+    <!-- The BDL variables of UIStatisticalDataCollectionsWriteTask (DiGi-Organization/DiGi.GIS.PostgreSQL#149): its Variables property is typed by DiGi.BDL (CS0012). -->
+    <Reference Include="DiGi.BDL">
+      <HintPath>..\..\DiGi.BDL\bin\DiGi.BDL.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.GIS.Analytical">
       <HintPath>..\..\DiGi.GIS.Analytical\bin\DiGi.GIS.Analytical.dll</HintPath>
     </Reference>
@@ -88,6 +106,42 @@
     </Reference>
     <Reference Include="DiGi.GIS.PostgreSQL.UI">
       <HintPath>..\..\DiGi.GIS.PostgreSQL.UI\bin\DiGi.GIS.PostgreSQL.UI.dll</HintPath>
+    </Reference>
+    <!-- The batch solar radiation solve and its closure (DiGi.GIS.PostgreSQL#136); a HintPath does not carry the
+         assembly references of DiGi.GIS.PostgreSQL.UI onward. -->
+    <Reference Include="DiGi.Analytical.Building.Solar">
+      <HintPath>..\..\DiGi.Analytical\bin\DiGi.Analytical.Building.Solar.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.GIS.Analytical.Solar">
+      <HintPath>..\..\DiGi.GIS.Analytical\bin\DiGi.GIS.Analytical.Solar.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.GIS.PostgreSQL.Solar">
+      <HintPath>..\..\DiGi.GIS.PostgreSQL\bin\DiGi.GIS.PostgreSQL.Solar.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.GIS.PostgreSQL.Solar.Compute">
+      <HintPath>..\..\DiGi.GIS.PostgreSQL\bin\DiGi.GIS.PostgreSQL.Solar.Compute.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Solar">
+      <HintPath>..\..\DiGi.Solar\bin\DiGi.Solar.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Weather">
+      <HintPath>..\..\DiGi.Weather\bin\DiGi.Weather.dll</HintPath>
+    </Reference>
+    <!-- The batch heat demand run and its closure (DiGi.GIS.PostgreSQL.UI#49). -->
+    <Reference Include="DiGi.Analytical.Building.Energy">
+      <HintPath>..\..\DiGi.Analytical\bin\DiGi.Analytical.Building.Energy.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Analytical.Building.Regulation">
+      <HintPath>..\..\DiGi.Analytical\bin\DiGi.Analytical.Building.Regulation.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.GIS.Analytical.Energy">
+      <HintPath>..\..\DiGi.GIS.Analytical\bin\DiGi.GIS.Analytical.Energy.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.GIS.PostgreSQL.Energy">
+      <HintPath>..\..\DiGi.GIS.PostgreSQL\bin\DiGi.GIS.PostgreSQL.Energy.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.Unit.IO">
+      <HintPath>..\..\DiGi.Unit\bin\DiGi.Unit.IO.dll</HintPath>
     </Reference>
     <!-- Needed by ExportPredictionImages_ByteParity for DiGi.GIS.UI.Modify.WriteImages, the file-based export pipeline it compares against. -->
     <Reference Include="DiGi.GIS.UI">
@@ -102,17 +156,28 @@
     <Reference Include="DiGi.GIS.YOLO.UI">
       <HintPath>..\..\DiGi.GIS.YOLO.UI\bin\DiGi.GIS.YOLO.UI.dll</HintPath>
     </Reference>
+    <Reference Include="DiGi.Python">
+      <HintPath>..\..\DiGi.Python\bin\DiGi.Python.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.YOLO">
       <HintPath>..\..\DiGi.YOLO\bin\DiGi.YOLO.dll</HintPath>
     </Reference>
+    <!-- The contracts the "DiGi Node" page reads and sends (DiGi.GIS.PostgreSQL.UI#81). -->
     <Reference Include="DiGi.PostgreSQL">
       <HintPath>..\..\DiGi.PostgreSQL\bin\DiGi.PostgreSQL.dll</HintPath>
     </Reference>
     <Reference Include="DiGi.PostgreSQL.Table">
       <HintPath>..\..\DiGi.GIS.PostgreSQL\bin\DiGi.PostgreSQL.Table.dll</HintPath>
     </Reference>
+    <!-- DiGi.Serilog and Serilog are reached by HintPath through DiGi.User.PostgreSQL, which does not
+         carry either onward; the assistant facts redirect Settings.LoggerManager.Directory to a temp
+         folder and dispose the cached logger to read the log lines of a change, so both have to be on
+         this project's compile path (Coding - Host Dependencies.md §2). -->
     <Reference Include="DiGi.Serilog">
       <HintPath>..\..\DiGi.Serilog\bin\DiGi.Serilog.dll</HintPath>
+    </Reference>
+    <Reference Include="Serilog">
+      <HintPath>..\..\DiGi.Serilog\bin\Serilog.dll</HintPath>
     </Reference>
     <Reference Include="DiGi.UI.Windows">
       <HintPath>..\..\DiGi.UI.Windows\bin\DiGi.UI.Windows.dll</HintPath>
@@ -130,6 +195,17 @@
       <HintPath>..\..\DiGi.WebAPI\bin\DiGi.WebAPI.dll</HintPath>
     </Reference>
   </ItemGroup>
+
+  <!-- Puts User_PostgreSQL_Main.conf beside the test assembly, which is where
+       DiGi.User.PostgreSQL.Create.UserPostgreSQLConverterManager probes for it. Without it the
+       database-backed facts find no converter and return without asserting. -->
+  <Target Name="CopyUserFiles" AfterTargets="Build">
+    <ItemGroup>
+      <_UserFiles Include="$(ProjectDir)..\user files\**\*.*" />
+    </ItemGroup>
+    <Message Text="Copying all user files from directory..." Importance="high" />
+    <Copy SourceFiles="@(_UserFiles)" DestinationFiles="@(_UserFiles->'$(OutputPath)%(RecursiveDir)%(Filename)%(Extension)')" SkipUnchangedFiles="true" />
+  </Target>
 
   <ItemGroup>
     <Using Include="Xunit" />

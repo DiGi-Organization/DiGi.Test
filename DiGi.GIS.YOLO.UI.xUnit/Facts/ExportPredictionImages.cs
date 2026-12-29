@@ -18,25 +18,25 @@ namespace DiGi.GIS.YOLO.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Verifies that <see cref="Modify.ExportPredictionImagesAsync"/> properly validates input parameters and returns false when handed invalid arguments.
+        /// Verifies that <see cref="Modify.ExportPredictionImagesAsync(DiGi.GIS.WebAPI.Classes.GISWebAPIManager?, int, string?, int, bool, System.Collections.Generic.IEnumerable{string}?, System.Threading.CancellationToken)"/> properly validates input parameters and returns false when handed invalid arguments.
         /// </summary>
         [Fact]
         public async Task ExportPredictionImages_Validation()
         {
-            GISWebAPIManager gisWebAPIManager = new(null);
+            GISWebAPIManager gISWebAPIManager = new(null);
 
             bool result_NullManager = await Modify.ExportPredictionImagesAsync(null, 1, "test");
             Assert.False(result_NullManager);
 
-            bool result_InvalidCounty = await gisWebAPIManager.ExportPredictionImagesAsync(0, "test");
+            bool result_InvalidCounty = await gISWebAPIManager.ExportPredictionImagesAsync(0, "test");
             Assert.False(result_InvalidCounty);
 
-            bool result_InvalidDir = await gisWebAPIManager.ExportPredictionImagesAsync(1, "   ");
+            bool result_InvalidDir = await gISWebAPIManager.ExportPredictionImagesAsync(1, "   ");
             Assert.False(result_InvalidDir);
         }
 
         /// <summary>
-        /// Verifies that database-sourced prediction image export (<see cref="Modify.ExportPredictionImagesAsync"/>) and file-based prediction image export (<see cref="GIS.UI.Modify.WriteImages(DiGi.GIS.Classes.OrtoDatas?, string?, bool, List{DiGi.Geometry.Planar.Classes.Point2D}?, List{DiGi.Geometry.Planar.Classes.Point2D}?)"/>) produce byte-identical JPEG outputs when processing real orthophoto payloads loaded from test fixtures.
+        /// Verifies that database-sourced prediction image export (<see cref="Modify.ExportPredictionImagesAsync(DiGi.GIS.WebAPI.Classes.GISWebAPIManager?, int, string?, int, bool, System.Collections.Generic.IEnumerable{string}?, System.Threading.CancellationToken)"/>) and file-based prediction image export (<see cref="GIS.UI.Modify.WriteImages(DiGi.GIS.Classes.OrtoDatas?, string?, bool, List{DiGi.Geometry.Planar.Classes.Point2D}?, List{DiGi.Geometry.Planar.Classes.Point2D}?)"/>) produce byte-identical JPEG outputs when processing real orthophoto payloads loaded from test fixtures.
         /// </summary>
         [Fact]
         [SupportedOSPlatform("windows")]
@@ -74,7 +74,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
 
             // 2. Export prediction images via DiGi.GIS.YOLO database export pipeline using stubbed WebAPI response
             string json_References = Core.Convert.ToSystem_String(
-                new List<OrtoDatasReference> { new OrtoDatasReference { Reference = ortoDatas.Reference, CountyId = 1 } }) ?? string.Empty;
+                new List<OrtoDatasReference> { new() { Reference = ortoDatas.Reference, CountyId = 1 } }) ?? string.Empty;
 
             string json_Item = Core.Convert.ToSystem_String((Core.Interfaces.ISerializableObject)ortoDatas) ?? string.Empty;
             StubHttpClientFactory stubHttpClientFactory = new((request) =>
@@ -90,8 +90,8 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 };
             });
 
-            GISWebAPIManager gisWebAPIManager = new(stubHttpClientFactory);
-            bool result_YOLO = await gisWebAPIManager.ExportPredictionImagesAsync(1, directory_YoloExport, resume: false);
+            GISWebAPIManager gISWebAPIManager = new(stubHttpClientFactory);
+            bool result_YOLO = await gISWebAPIManager.ExportPredictionImagesAsync(1, directory_YoloExport, resume: false);
             Assert.True(result_YOLO);
 
             // 3. Compare exported JPEG files byte-for-byte across both pipelines
@@ -116,7 +116,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             }
         }
 
-        private class StubHttpClientFactory : IHttpClientFactory
+        private sealed class StubHttpClientFactory : IHttpClientFactory
         {
             private readonly Func<HttpRequestMessage, HttpResponseMessage> handler;
 
@@ -134,7 +134,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             }
         }
 
-        private class StubHttpMessageHandler : HttpMessageHandler
+        private sealed class StubHttpMessageHandler : HttpMessageHandler
         {
             private readonly Func<HttpRequestMessage, HttpResponseMessage> handler;
 

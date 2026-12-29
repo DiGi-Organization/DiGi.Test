@@ -1,6 +1,7 @@
 using DiGi.GIS.IO.Interfaces;
 using DiGi.GIS.YOLO.UI.Classes;
 using DiGi.GIS.WebAPI.Classes;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Threading.Tasks;
@@ -16,7 +17,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
         [Fact]
         public async Task RunYearBuiltPredictions_Validation()
         {
-            GISWebAPIManager gisWebAPIManager = new(null);
+            GISWebAPIManager gISWebAPIManager = new(null);
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions = new()
             {
@@ -33,20 +34,20 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             YearBuiltPredictionResult? result_NullManager = await Modify.RunYearBuiltPredictionsAsync(null, null, yearBuiltPredictionPipelineOptions);
             Assert.Null(result_NullManager);
 
-            YearBuiltPredictionResult? result_NullOptions = await gisWebAPIManager.RunYearBuiltPredictionsAsync(null, null);
+            YearBuiltPredictionResult? result_NullOptions = await gISWebAPIManager.RunYearBuiltPredictionsAsync(null, null);
             Assert.Null(result_NullOptions);
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions_NoCounty = new(yearBuiltPredictionPipelineOptions) { CountyIds = [] };
-            YearBuiltPredictionResult? result_NoCounty = await gisWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_NoCounty);
+            YearBuiltPredictionResult? result_NoCounty = await gISWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_NoCounty);
             Assert.Null(result_NoCounty);
 
             //A county identifier is a database row identifier, so a non-positive one names nothing
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions_BadCounty = new(yearBuiltPredictionPipelineOptions) { CountyIds = [0, -1] };
-            YearBuiltPredictionResult? result_BadCounty = await gisWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_BadCounty);
+            YearBuiltPredictionResult? result_BadCounty = await gISWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_BadCounty);
             Assert.Null(result_BadCounty);
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions_NoScratch = new(yearBuiltPredictionPipelineOptions) { ScratchDirectory = null };
-            YearBuiltPredictionResult? result_NoScratch = await gisWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_NoScratch);
+            YearBuiltPredictionResult? result_NoScratch = await gISWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_NoScratch);
             Assert.Null(result_NoScratch);
         }
 
@@ -67,11 +68,11 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             Assert.False(string.IsNullOrWhiteSpace(directory_Reports));
 
             string directory_Scratch = Path.Combine(directory_Reports!, nameof(RunYearBuiltPredictions_Detections));
-            string directory_County = Path.Combine(directory_Scratch, countyId.ToString());
+            string directory_County = Path.Combine(directory_Scratch, countyId.ToString(CultureInfo.CurrentCulture));
             Directory.CreateDirectory(Path.Combine(directory_County, Constants.DirectoryName.PredictionImages));
             File.Copy(path_Fixture!, Path.Combine(directory_County, Constants.FileName.PredictionResults), true);
 
-            GISWebAPIManager gisWebAPIManager = new(null);
+            GISWebAPIManager gISWebAPIManager = new(null);
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions = new()
             {
@@ -85,7 +86,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 UpdateYearBuiltData = false
             };
 
-            YearBuiltPredictionResult? yearBuiltPredictionResult = await gisWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions);
+            YearBuiltPredictionResult? yearBuiltPredictionResult = await gISWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions);
 
             Assert.NotNull(yearBuiltPredictionResult);
             Assert.Equal([countyId], yearBuiltPredictionResult!.CountyIds);
@@ -117,11 +118,11 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             string? directory_Reports = Core.xUnit.Query.ReportsDirectory(Assembly.GetExecutingAssembly());
 
             string directory_Scratch = Path.Combine(directory_Reports!, nameof(RunYearBuiltPredictions_MissingPredictor));
-            string directory_County = Path.Combine(directory_Scratch, countyId.ToString());
+            string directory_County = Path.Combine(directory_Scratch, countyId.ToString(CultureInfo.CurrentCulture));
             Directory.CreateDirectory(Path.Combine(directory_County, Constants.DirectoryName.PredictionImages));
             File.Copy(path_Fixture!, Path.Combine(directory_County, Constants.FileName.PredictionResults), true);
 
-            GISWebAPIManager gisWebAPIManager = new(null);
+            GISWebAPIManager gISWebAPIManager = new(null);
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions = new()
             {
@@ -135,7 +136,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 UpdateYearBuiltData = false
             };
 
-            YearBuiltPredictionResult? yearBuiltPredictionResult = await gisWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions);
+            YearBuiltPredictionResult? yearBuiltPredictionResult = await gISWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions);
 
             Assert.NotNull(yearBuiltPredictionResult);
             Assert.Equal(2, yearBuiltPredictionResult!.BuildingCount);
@@ -146,6 +147,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
         /// <summary>
         /// Verifies that a predictor is accepted and the run then reaches the feature read, which is the first step that cannot be satisfied without a server.
         /// <para>What this pins is that the predictor guard passes and the failure moves on to the read, so a stub predictor is enough to exercise the sequence up to the point a database is genuinely needed.</para>
+        /// <para>The model identity the predictor's readiness states is reported in the result before any county is read - the value every prediction of the run is stamped with (DiGi-Organization/DiGi.GIS.YOLO.UI#26).</para>
         /// </summary>
         [Fact]
         public async Task RunYearBuiltPredictions_StubPredictor()
@@ -156,12 +158,12 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             string? directory_Reports = Core.xUnit.Query.ReportsDirectory(Assembly.GetExecutingAssembly());
 
             string directory_Scratch = Path.Combine(directory_Reports!, nameof(RunYearBuiltPredictions_StubPredictor));
-            string directory_County = Path.Combine(directory_Scratch, countyId.ToString());
+            string directory_County = Path.Combine(directory_Scratch, countyId.ToString(CultureInfo.CurrentCulture));
             Directory.CreateDirectory(Path.Combine(directory_County, Constants.DirectoryName.PredictionImages));
             File.Copy(path_Fixture!, Path.Combine(directory_County, Constants.FileName.PredictionResults), true);
 
-            GISWebAPIManager gisWebAPIManager = new(null);
-            YearBuiltPredictorStub yearBuiltPredictorStub = new(1965);
+            GISWebAPIManager gISWebAPIManager = new(null);
+            YearBuiltPredictorStub yearBuiltPredictorStub = new(1965, modelId: "2e120f495e830f0917cace33ad21c5c4c7bb0c4e8f1711a363682932b7c0b7fa");
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions = new()
             {
@@ -175,7 +177,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 UpdateYearBuiltData = false
             };
 
-            YearBuiltPredictionResult? yearBuiltPredictionResult = await gisWebAPIManager.RunYearBuiltPredictionsAsync(yearBuiltPredictorStub, yearBuiltPredictionPipelineOptions);
+            YearBuiltPredictionResult? yearBuiltPredictionResult = await gISWebAPIManager.RunYearBuiltPredictionsAsync(yearBuiltPredictorStub, yearBuiltPredictionPipelineOptions);
 
             Assert.NotNull(yearBuiltPredictionResult);
             Assert.Equal(2, yearBuiltPredictionResult!.BuildingCount);
@@ -185,6 +187,8 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             Assert.Contains(nameof(Query.BuildingDataTableAsync), yearBuiltPredictionResult.FailedStepNames);
             Assert.Equal(0, yearBuiltPredictorStub.CallCount);
             Assert.Equal(0, yearBuiltPredictionResult.FeatureRowCount);
+
+            Assert.Contains("Year built predictor: 2e120f495e830f0917cace33ad21c5c4c7bb0c4e8f1711a363682932b7c0b7fa", yearBuiltPredictionResult.Messages);
         }
 
         /// <summary>
@@ -200,11 +204,11 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             string? directory_Reports = Core.xUnit.Query.ReportsDirectory(Assembly.GetExecutingAssembly());
 
             string directory_Scratch = Path.Combine(directory_Reports!, nameof(RunYearBuiltPredictions_UnrunnablePredictor));
-            string directory_County = Path.Combine(directory_Scratch, countyId.ToString());
+            string directory_County = Path.Combine(directory_Scratch, countyId.ToString(CultureInfo.CurrentCulture));
             Directory.CreateDirectory(Path.Combine(directory_County, Constants.DirectoryName.PredictionImages));
             File.Copy(path_Fixture!, Path.Combine(directory_County, Constants.FileName.PredictionResults), true);
 
-            GISWebAPIManager gisWebAPIManager = new(null);
+            GISWebAPIManager gISWebAPIManager = new(null);
             YearBuiltPredictorStub yearBuiltPredictorStub = new(1965, runnable: false);
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions = new()
@@ -219,7 +223,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 UpdateYearBuiltData = false
             };
 
-            YearBuiltPredictionResult? yearBuiltPredictionResult = await gisWebAPIManager.RunYearBuiltPredictionsAsync(yearBuiltPredictorStub, yearBuiltPredictionPipelineOptions);
+            YearBuiltPredictionResult? yearBuiltPredictionResult = await gISWebAPIManager.RunYearBuiltPredictionsAsync(yearBuiltPredictorStub, yearBuiltPredictionPipelineOptions);
 
             Assert.NotNull(yearBuiltPredictionResult);
 
@@ -246,7 +250,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             Assert.False(string.IsNullOrWhiteSpace(directory_Reports));
 
             string directory_Scratch = Path.Combine(directory_Reports!, nameof(RunYearBuiltPredictions_MissingResults));
-            string directory_County = Path.Combine(directory_Scratch, countyId.ToString());
+            string directory_County = Path.Combine(directory_Scratch, countyId.ToString(CultureInfo.CurrentCulture));
 
             if (Directory.Exists(directory_County))
             {
@@ -256,7 +260,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             //Laid out exactly as a run leaves a county, minus the results file
             Directory.CreateDirectory(Path.Combine(directory_County, Constants.DirectoryName.PredictionImages));
 
-            GISWebAPIManager gisWebAPIManager = new(null);
+            GISWebAPIManager gISWebAPIManager = new(null);
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions = new()
             {
@@ -271,7 +275,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 UpdateYearBuiltData = false
             };
 
-            YearBuiltPredictionResult? yearBuiltPredictionResult = await gisWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions);
+            YearBuiltPredictionResult? yearBuiltPredictionResult = await gISWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions);
 
             Assert.NotNull(yearBuiltPredictionResult);
             Assert.Equal(0, yearBuiltPredictionResult!.BuildingCount);
@@ -299,7 +303,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             Assert.False(string.IsNullOrWhiteSpace(directory_Reports));
 
             string directory_Scratch = Path.Combine(directory_Reports!, nameof(RunYearBuiltPredictions_CleanScratchDirectory));
-            string directory_County = Path.Combine(directory_Scratch, countyId.ToString());
+            string directory_County = Path.Combine(directory_Scratch, countyId.ToString(CultureInfo.CurrentCulture));
 
             void LayOutCounty()
             {
@@ -307,7 +311,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 File.Copy(path_Fixture!, Path.Combine(directory_County, Constants.FileName.PredictionResults), true);
             }
 
-            GISWebAPIManager gisWebAPIManager = new(null);
+            GISWebAPIManager gISWebAPIManager = new(null);
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions = new()
             {
@@ -325,7 +329,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             LayOutCounty();
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions_Kept = new(yearBuiltPredictionPipelineOptions) { CleanScratchDirectory = false };
-            YearBuiltPredictionResult? yearBuiltPredictionResult_Kept = await gisWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_Kept);
+            YearBuiltPredictionResult? yearBuiltPredictionResult_Kept = await gISWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_Kept);
 
             Assert.NotNull(yearBuiltPredictionResult_Kept);
             Assert.Equal(2, yearBuiltPredictionResult_Kept!.BuildingCount);
@@ -336,7 +340,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             LayOutCounty();
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions_Cleaned = new(yearBuiltPredictionPipelineOptions) { CleanScratchDirectory = true };
-            YearBuiltPredictionResult? yearBuiltPredictionResult_Cleaned = await gisWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_Cleaned);
+            YearBuiltPredictionResult? yearBuiltPredictionResult_Cleaned = await gISWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_Cleaned);
 
             Assert.NotNull(yearBuiltPredictionResult_Cleaned);
             Assert.Equal(2, yearBuiltPredictionResult_Cleaned!.BuildingCount);
@@ -350,7 +354,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             LayOutCounty();
 
             YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions_Failed = new(yearBuiltPredictionPipelineOptions) { CleanScratchDirectory = true, Score = true };
-            YearBuiltPredictionResult? yearBuiltPredictionResult_Failed = await gisWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_Failed);
+            YearBuiltPredictionResult? yearBuiltPredictionResult_Failed = await gISWebAPIManager.RunYearBuiltPredictionsAsync(null, yearBuiltPredictionPipelineOptions_Failed);
 
             Assert.NotNull(yearBuiltPredictionResult_Failed);
             Assert.Contains(nameof(IYearBuiltPredictor), yearBuiltPredictionResult_Failed!.FailedStepNames);

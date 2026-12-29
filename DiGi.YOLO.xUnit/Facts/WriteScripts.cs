@@ -1,4 +1,4 @@
-﻿using DiGi.YOLO;
+using DiGi.YOLO;
 using System.IO;
 
 namespace DiGi.YOLO.xUnit
@@ -20,17 +20,21 @@ namespace DiGi.YOLO.xUnit
 
                 string exportPath = Path.Combine(tempDirectory, "export.py");
                 string trainPath = Path.Combine(tempDirectory, "train.py");
+                string validatePath = Path.Combine(tempDirectory, "val.py");
                 string predictPath = Path.Combine(tempDirectory, "predict.py");
                 string utilsPath = Path.Combine(tempDirectory, "utils.py");
                 string checkPath = Path.Combine(tempDirectory, "check.py");
+                string checkpointPath = Path.Combine(tempDirectory, "checkpoint.py");
                 string requirementsPath = Path.Combine(tempDirectory, "requirements.txt");
                 string confPath = Path.Combine(tempDirectory, "conf.yaml");
 
                 Assert.True(File.Exists(exportPath));
                 Assert.True(File.Exists(trainPath));
+                Assert.True(File.Exists(validatePath));
                 Assert.True(File.Exists(predictPath));
                 Assert.True(File.Exists(utilsPath));
                 Assert.True(File.Exists(checkPath));
+                Assert.True(File.Exists(checkpointPath));
                 Assert.True(File.Exists(requirementsPath));
                 Assert.True(File.Exists(confPath));
 
@@ -40,6 +44,9 @@ namespace DiGi.YOLO.xUnit
                 Assert.Contains("--source", predictContent);
                 Assert.Contains("--conf", predictContent);
                 Assert.Contains("--output", predictContent);
+                Assert.Contains("--workers", predictContent);
+                Assert.Contains("--half", predictContent);
+                Assert.Contains("--imgsz", predictContent);
 
                 //export.py is the only reason the frozen checkpoint can become the ONNX graph the in-process detector scores with, and it has to be laid down by the same call that lays the rest down
                 string exportContent = File.ReadAllText(exportPath);
@@ -47,8 +54,30 @@ namespace DiGi.YOLO.xUnit
                 Assert.Contains("--opset", exportContent);
                 Assert.Contains("SHA256", exportContent);
 
+                //train.py and val.py are argument driven, and print the lines Modify.Train and Modify.Validate parse
                 string trainContent = File.ReadAllText(trainPath);
-                Assert.Contains("epochs=150", trainContent);
+                Assert.Contains("argparse", trainContent);
+                Assert.Contains("--patience", trainContent);
+                Assert.Contains("\"--epochs\", type=int, default=150", trainContent);
+                Assert.Contains("--resume", trainContent);
+                Assert.Contains("resume=True", trainContent);
+                Assert.Contains(Constants.OutputPrefix.Weights, trainContent);
+                Assert.Contains(Constants.OutputPrefix.SHA256, trainContent);
+                Assert.Contains(Constants.OutputPrefix.AMP, trainContent);
+                Assert.Contains(Constants.OutputPrefix.ResumeEpoch, trainContent);
+                Assert.Contains(Constants.OutputPrefix.ResumeEpochs, trainContent);
+
+                //checkpoint.py reads a .pt without ultralytics and states its own torch.load intent, exactly as check.py does
+                string checkpointContent = File.ReadAllText(checkpointPath);
+                Assert.Contains("weights_only=False", checkpointContent);
+                Assert.Contains(Constants.Marker.CheckpointJsonBegin, checkpointContent);
+                Assert.Contains(Constants.Marker.CheckpointJsonEnd, checkpointContent);
+                Assert.Contains("\"finished\"", checkpointContent);
+
+                string validateContent = File.ReadAllText(validatePath);
+                Assert.Contains("--split", validateContent);
+                Assert.Contains(Constants.OutputPrefix.MAP50, validateContent);
+                Assert.Contains(Constants.OutputPrefix.MAP50_95, validateContent);
 
                 string utilsContent = File.ReadAllText(utilsPath);
                 Assert.Contains("isdigit()", utilsContent);
@@ -57,20 +86,29 @@ namespace DiGi.YOLO.xUnit
                 //check.py must state its own intent rather than inheriting torch.load's weights_only default from the ultralytics
                 //monkeypatch: torch 2.6 flipped the default to weights_only=True, which refuses the ultralytics classes a checkpoint
                 //carries. A model whose header cannot be parsed is a warning, not a refusal, so it must surface in the warnings array
-                //and leave runnable true - see ZiolkowskiJakub/DiGi.YOLO#15
+                //and leave runnable true - see DiGi-Organization/DiGi.YOLO#15
                 string checkContent = File.ReadAllText(checkPath);
                 Assert.Contains("weights_only=False", checkContent);
                 Assert.Contains("warnings.append", checkContent);
                 Assert.Contains("\"warnings\": warnings", checkContent);
 
-                //The detector is frozen, so ultralytics is pinned to the version the checkpoint records as having written it
+                //The detector is frozen, so ultralytics is pinned exactly: 8.4.165 was adopted in DiGi-Organization/DiGi.YOLO#17
+                //only after reproducing the 8.3.130 checkpoint's detections on 1000 held images, and a different ultralytics
+                //can be a different detector
                 string requirementsContent = File.ReadAllText(requirementsPath);
-                Assert.Contains("ultralytics==8.3.130", requirementsContent);
+                Assert.Contains("ultralytics==8.4.165", requirementsContent);
                 Assert.Contains("torch", requirementsContent);
                 Assert.Contains("onnx", requirementsContent);
 
                 string confContent = File.ReadAllText(confPath);
                 Assert.Contains("path: training", confContent);
+
+                //The template is written only into a directory without a conf.yaml; the scripts are rewritten every time
+                File.WriteAllText(confPath, "path: dataset");
+                File.WriteAllText(trainPath, "stale");
+                Assert.True(Modify.WriteScripts(tempDirectory));
+                Assert.Equal("path: dataset", File.ReadAllText(confPath));
+                Assert.Contains("argparse", File.ReadAllText(trainPath));
             }
             finally
             {

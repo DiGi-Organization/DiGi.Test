@@ -1,0 +1,392 @@
+{
+  "name": "JSON 3D View mixed fixture",
+  "items": [
+    {
+      "_type": "DiGi.Geometry.Visual.Spatial.Classes.VisualPolygonal3D,DiGi.Geometry.Visual",
+      "Guid": "1eebaf3c-988b-41be-995f-f50a42d46296",
+      "Appearance": {
+        "_type": "DiGi.Geometry.Visual.Core.Classes.CurveAppearance,DiGi.Geometry.Visual",
+        "Color": {
+          "_type": "DiGi.Core.Classes.Color,DiGi.Core",
+          "Alpha": 255,
+          "Blue": 0,
+          "Green": 0,
+          "Red": 255
+        },
+        "Opacity": 1,
+        "Visible": true,
+        "Thickness": 3,
+        "PointAppearance": null
+      },
+      "Geometry": {
+        "_type": "DiGi.Geometry.Spatial.Classes.Polygon3D,DiGi.Geometry",
+        "Geometry2D": {
+          "_type": "DiGi.Geometry.Planar.Classes.Polygon2D,DiGi.Geometry",
+          "Points": [
+            {
+              "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+              "X": -5,
+              "Y": -5
+            },
+            {
+              "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+              "X": 5,
+              "Y": -5
+            },
+            {
+              "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+              "X": 5,
+              "Y": 5
+            },
+            {
+              "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+              "X": -5,
+              "Y": 5
+            }
+          ]
+        },
+        "Plane": {
+          "_type": "DiGi.Geometry.Spatial.Classes.Plane,DiGi.Geometry",
+          "AxisY": {
+            "_type": "DiGi.Geometry.Spatial.Classes.Vector3D,DiGi.Geometry",
+            "X": 0,
+            "Y": 1,
+            "Z": 0
+          },
+          "Normal": {
+            "_type": "DiGi.Geometry.Spatial.Classes.Vector3D,DiGi.Geometry",
+            "X": 0,
+            "Y": 0,
+            "Z": 1
+          },
+          "Origin": {
+            "_type": "DiGi.Geometry.Spatial.Classes.Point3D,DiGi.Geometry",
+            "X": 5,
+            "Y": 5,
+            "Z": 5
+          }
+        }
+      }
+    },
+    {
+      "_type": "DiGi.Geometry.Visual.Spatial.Classes.VisualPoint3D,DiGi.Geometry.Visual",
+      "Guid": "5a75d959-a8e5-4825-91be-e810273a1fc6",
+      "Appearance": {
+        "_type": "DiGi.Geometry.Visual.Core.Classes.PointAppearance,DiGi.Geometry.Visual",
+        "Color": {
+          "_type": "DiGi.Core.Classes.Color,DiGi.Core",
+          "Alpha": 255,
+          "Blue": 255,
+          "Green": 0,
+          "Red": 0
+        },
+        "Opacity": 1,
+        "Visible": true,
+        "Thickness": 8
+      },
+      "Geometry": {
+        "_type": "DiGi.Geometry.Spatial.Classes.Point3D,DiGi.Geometry",
+        "X": 5,
+        "Y": 5,
+        "Z": 8
+      }
+    },
+    {
+      "_type": "DiGi.Geometry.Visual.Spatial.Classes.VisualPolygonalFace3D,DiGi.Geometry.Visual",
+      "Guid": "09f7b920-532f-46b5-b246-0267719625fc",
+      "Appearance": {
+        "_type": "DiGi.Geometry.Visual.Core.Classes.FaceAppearance,DiGi.Geometry.Visual",
+        "Color": {
+          "_type": "DiGi.Core.Classes.Color,DiGi.Core",
+          "Alpha": 255,
+          "Blue": 200,
+          "Green": 200,
+          "Red": 200
+        },
+        "Opacity": 0.5,
+        "Visible": true,
+        "ExternalEdgeAppearance": {
+          "_type": "DiGi.Geometry.Visual.Core.Classes.CurveAppearance,DiGi.Geometry.Visual",
+          "Color": {
+            "_type": "DiGi.Core.Classes.Color,DiGi.Core",
+            "Alpha": 255,
+            "Blue": 255,
+            "Green": 0,
+            "Red": 0
+          },
+          "Opacity": 1,
+          "Visible": true,
+          "Thickness": 2,
+          "PointAppearance": null
+        },
+        "InternalEdgeAppearance": {
+          "_type": "DiGi.Geometry.Visual.Core.Classes.CurveAppearance,DiGi.Geometry.Visual",
+          "Color": {
+            "_type": "DiGi.Core.Classes.Color,DiGi.Core",
+            "Alpha": 255,
+            "Blue": 255,
+            "Green": 0,
+            "Red": 0
+          },
+          "Opacity": 1,
+          "Visible": true,
+          "Thickness": 2,
+          "PointAppearance": null
+        }
+      },
+      "Geometry": {
+        "_type": "DiGi.Geometry.Spatial.Classes.PolygonalFace3D,DiGi.Geometry",
+        "Geometry2D": {
+          "_type": "DiGi.Geometry.Planar.Classes.PolygonalFace2D,DiGi.Geometry",
+          "ExternalEdge": {
+            "_type": "DiGi.Geometry.Planar.Classes.Polygon2D,DiGi.Geometry",
+            "Points": [
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": -5,
+                "Y": -5
+              },
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": 5,
+                "Y": -5
+              },
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": 5,
+                "Y": 5
+              },
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": -5,
+                "Y": 5
+              }
+            ]
+          },
+          "InternalEdges": null
+        },
+        "Plane": {
+          "_type": "DiGi.Geometry.Spatial.Classes.Plane,DiGi.Geometry",
+          "AxisY": {
+            "_type": "DiGi.Geometry.Spatial.Classes.Vector3D,DiGi.Geometry",
+            "X": 0,
+            "Y": 1,
+            "Z": 0
+          },
+          "Normal": {
+            "_type": "DiGi.Geometry.Spatial.Classes.Vector3D,DiGi.Geometry",
+            "X": 0,
+            "Y": 0,
+            "Z": 1
+          },
+          "Origin": {
+            "_type": "DiGi.Geometry.Spatial.Classes.Point3D,DiGi.Geometry",
+            "X": 5,
+            "Y": 5,
+            "Z": 0
+          }
+        }
+      }
+    },
+    {
+      "_type": "DiGi.Geometry.Visual.Spatial.Classes.VisualPoint3D,DiGi.Geometry.Visual",
+      "Guid": "d17083b1-e421-4a18-9422-cc15d36eb6f1",
+      "Appearance": {
+        "_type": "DiGi.Geometry.Visual.Core.Classes.PointAppearance,DiGi.Geometry.Visual",
+        "Color": {
+          "_type": "DiGi.Core.Classes.Color,DiGi.Core",
+          "Alpha": 255,
+          "Blue": 255,
+          "Green": 0,
+          "Red": 0
+        },
+        "Opacity": 1,
+        "Visible": false,
+        "Thickness": 8
+      },
+      "Geometry": {
+        "_type": "DiGi.Geometry.Spatial.Classes.Point3D,DiGi.Geometry",
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      }
+    },
+    {
+      "_type": "DiGi.Core.Classes.Category,DiGi.Core",
+      "SubCategories": null,
+      "Name": "Not geometry"
+    },
+    {
+      "_type": "DiGi.Geometry.Spatial.Classes.Line3D,DiGi.Geometry",
+      "Direction": {
+        "_type": "DiGi.Geometry.Spatial.Classes.Vector3D,DiGi.Geometry",
+        "X": 1,
+        "Y": 0,
+        "Z": 0
+      },
+      "Origin": {
+        "_type": "DiGi.Geometry.Spatial.Classes.Point3D,DiGi.Geometry",
+        "X": 0,
+        "Y": 0,
+        "Z": 0
+      }
+    },
+    {
+      "_type": "DiGi.Geometry.Visual.Planar.Classes.VisualCollection2D,DiGi.Geometry.Visual",
+      "Guid": "fe6d8b47-9c78-4e47-983c-e5e44a0a650a",
+      "Values": [
+        {
+          "_type": "DiGi.Geometry.Visual.Planar.Classes.VisualPolygon2D,DiGi.Geometry.Visual",
+          "Guid": "d4a06eaf-f7f1-4810-984e-b550067a4d0b",
+          "Appearance": {
+            "_type": "DiGi.Geometry.Visual.Core.Classes.CurveAppearance,DiGi.Geometry.Visual",
+            "Color": {
+              "_type": "DiGi.Core.Classes.Color,DiGi.Core",
+              "Alpha": 255,
+              "Blue": 0,
+              "Green": 0,
+              "Red": 255
+            },
+            "Opacity": 1,
+            "Visible": true,
+            "Thickness": 1,
+            "PointAppearance": null
+          },
+          "Geometry": {
+            "_type": "DiGi.Geometry.Planar.Classes.Polygon2D,DiGi.Geometry",
+            "Points": [
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": 20,
+                "Y": 0
+              },
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": 25,
+                "Y": 0
+              },
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": 25,
+                "Y": 5
+              }
+            ]
+          }
+        },
+        {
+          "_type": "DiGi.Geometry.Visual.Planar.Classes.VisualPolygon2D,DiGi.Geometry.Visual",
+          "Guid": "91fa4960-0f79-4186-93c0-517c2f9fa379",
+          "Appearance": {
+            "_type": "DiGi.Geometry.Visual.Core.Classes.CurveAppearance,DiGi.Geometry.Visual",
+            "Color": {
+              "_type": "DiGi.Core.Classes.Color,DiGi.Core",
+              "Alpha": 255,
+              "Blue": 255,
+              "Green": 0,
+              "Red": 0
+            },
+            "Opacity": 1,
+            "Visible": true,
+            "Thickness": 1,
+            "PointAppearance": null
+          },
+          "Geometry": {
+            "_type": "DiGi.Geometry.Planar.Classes.Polygon2D,DiGi.Geometry",
+            "Points": [
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": 30,
+                "Y": 0
+              },
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": 35,
+                "Y": 0
+              },
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": 35,
+                "Y": 5
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "nested": {
+    "deep": [
+      [
+        {
+          "_type": "DiGi.Geometry.Spatial.Classes.Polygon3D,DiGi.Geometry",
+          "Geometry2D": {
+            "_type": "DiGi.Geometry.Planar.Classes.Polygon2D,DiGi.Geometry",
+            "Points": [
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": -5,
+                "Y": -5
+              },
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": 5,
+                "Y": -5
+              },
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": 5,
+                "Y": 5
+              },
+              {
+                "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+                "X": -5,
+                "Y": 5
+              }
+            ]
+          },
+          "Plane": {
+            "_type": "DiGi.Geometry.Spatial.Classes.Plane,DiGi.Geometry",
+            "AxisY": {
+              "_type": "DiGi.Geometry.Spatial.Classes.Vector3D,DiGi.Geometry",
+              "X": 0,
+              "Y": 1,
+              "Z": 0
+            },
+            "Normal": {
+              "_type": "DiGi.Geometry.Spatial.Classes.Vector3D,DiGi.Geometry",
+              "X": 0,
+              "Y": 0,
+              "Z": 1
+            },
+            "Origin": {
+              "_type": "DiGi.Geometry.Spatial.Classes.Point3D,DiGi.Geometry",
+              "X": 5,
+              "Y": 5,
+              "Z": 5
+            }
+          }
+        },
+        {
+          "_type": "DiGi.Geometry.Planar.Classes.Polygon2D,DiGi.Geometry",
+          "Points": [
+            {
+              "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+              "X": 40,
+              "Y": 0
+            },
+            {
+              "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+              "X": 45,
+              "Y": 0
+            },
+            {
+              "_type": "DiGi.Geometry.Planar.Classes.Point2D,DiGi.Geometry",
+              "X": 45,
+              "Y": 5
+            }
+          ]
+        }
+      ]
+    ]
+  }
+}

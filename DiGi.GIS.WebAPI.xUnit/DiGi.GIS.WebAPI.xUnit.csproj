@@ -3,7 +3,6 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
 
-    <LangVersion>latest</LangVersion>
     <OutputPath>..\bin\$(MSBuildProjectName)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
@@ -24,11 +23,18 @@
          declared here at the same version the libraries were built against - a HintPath reference does
          not carry its own NuGet dependencies. -->
     <PackageReference Include="Npgsql" Version="10.0.2" />
+    <!-- The geometry query the sampled-area fact calls is overloaded on NetTopologySuite types (CS0012), so the
+         package has to be declared here at the same version DiGi.Geometry was built against - a HintPath
+         reference does not carry its own NuGet dependencies. -->
+    <PackageReference Include="NetTopologySuite" Version="2.6.0" />
     <!-- Same package and version DiGi.User.WebAPI signs with, so the tokens these facts mint match the format
          the GIS in-action validator must accept. -->
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.5" />
     <PackageReference Include="Microsoft.AspNetCore.TestHost" Version="10.0.11" />
     <PackageReference Include="xunit" Version="2.9.3" />
+    <!-- Lets the test-database facts skip visibly (MediumSkippableFact) rather than return green when the test
+         database is absent; same version as DiGi.GIS.PostgreSQL.xUnit. -->
+    <PackageReference Include="Xunit.SkippableFact" Version="1.5.61" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -75,6 +81,12 @@
     <Reference Include="DiGi.GIS">
       <HintPath>..\..\DiGi.GIS\bin\DiGi.GIS.dll</HintPath>
     </Reference>
+    <!-- Named only for the columnvalues facts, which assert every answer key against the unique id of the real
+         DiGi.GIS.IO.Constants.Column member: DiGi.GIS.WebAPI reaches DiGi.GIS.IO by HintPath, so the constants
+         are not visible here without this entry. -->
+    <Reference Include="DiGi.GIS.IO">
+      <HintPath>..\..\DiGi.GIS.IO\bin\DiGi.GIS.IO.dll</HintPath>
+    </Reference>
     <!-- Required only to name the BuildingModelParameter the BuildingModel facts set: DiGi.GIS.WebAPI
          reaches DiGi.GIS.Analytical by HintPath, so the enum is not visible here without this entry. -->
     <Reference Include="DiGi.GIS.Analytical">
@@ -95,6 +107,15 @@
     <Reference Include="DiGi.Serilog">
       <HintPath>..\..\DiGi.Serilog\bin\DiGi.Serilog.dll</HintPath>
     </Reference>
+    <!-- DiGi.GIS.WebAPI reaches DiGi.User.PostgreSQL by HintPath for the account check of the solar
+         radiation write routes (DiGi.GIS.WebAPI#114), and UserPostgreSQLConverter is typed from DiGi.User:
+         neither reaches this project on its own (Coding - Host Dependencies.md 2). -->
+    <Reference Include="DiGi.User.PostgreSQL">
+      <HintPath>..\..\DiGi.User.PostgreSQL\bin\DiGi.User.PostgreSQL.dll</HintPath>
+    </Reference>
+    <Reference Include="DiGi.User">
+      <HintPath>..\..\DiGi.User\bin\DiGi.User.dll</HintPath>
+    </Reference>
     <!-- Required only to bind the EPWFile constructor: its optional parameters are typed from this
          assembly, so overload resolution needs it even though no argument here is a Weather type. -->
     <Reference Include="DiGi.Weather">
@@ -108,5 +129,10 @@
   <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
+
+  <!-- No CopyUserFiles target: the invalid-filter facts read their local test database conf through
+       Core.xUnit.Query.UserFilesDirectory(Assembly.GetExecutingAssembly()), which resolves from
+       DiGi.Test\bin\<project>\ to DiGi.Test\user files - the folder itself, not a copy. The target that used to
+       be here wrote the whole folder (database confs and reports) into the workspace root's bin\user files. -->
 
 </Project>

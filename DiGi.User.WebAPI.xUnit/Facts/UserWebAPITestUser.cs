@@ -27,9 +27,12 @@ namespace DiGi.User.WebAPI.xUnit
         /// </summary>
         public const string Password = "xunit-user-webapi-password";
 
-        private UserWebAPITestUser(UserPostgreSQLConverter userPostgreSQLConverter)
+        private readonly string email;
+
+        private UserWebAPITestUser(UserPostgreSQLConverter userPostgreSQLConverter, string email)
         {
             UserPostgreSQLConverter = userPostgreSQLConverter;
+            this.email = email;
         }
 
         /// <summary>
@@ -44,10 +47,12 @@ namespace DiGi.User.WebAPI.xUnit
         /// <para>Seeding writes, which is also what migrates the users table - the credential columns are added by
         /// TableAsync_User, and only a write path calls it.</para>
         /// </summary>
+        /// <param name="email">The email to seed; a fact that needs a second account passes its own.</param>
+        /// <param name="directory">The folder of User_PostgreSQL_Main.conf, or null for the one of the library.</param>
         /// <returns>The seeded user scope, or null when no database is available.</returns>
-        public static async Task<UserWebAPITestUser?> CreateAsync()
+        public static async Task<UserWebAPITestUser?> CreateAsync(string email = Email, string? directory = null)
         {
-            UserPostgreSQLConverterManager? userPostgreSQLConverterManager = PostgreSQL.Create.UserPostgreSQLConverterManager();
+            UserPostgreSQLConverterManager? userPostgreSQLConverterManager = PostgreSQL.Create.UserPostgreSQLConverterManager(directory);
 
             List<UserPostgreSQLConverter>? userPostgreSQLConverters = userPostgreSQLConverterManager?.GetPostgreSQLConverters<UserPostgreSQLConverter>();
             if (userPostgreSQLConverters is null || userPostgreSQLConverters.Count == 0)
@@ -61,7 +66,7 @@ namespace DiGi.User.WebAPI.xUnit
                 return null;
             }
 
-            UserCredential? userCredential = PostgreSQL.Create.UserCredential(Email, Password);
+            UserCredential? userCredential = PostgreSQL.Create.UserCredential(email, Password);
             if (userCredential is null)
             {
                 return null;
@@ -69,7 +74,7 @@ namespace DiGi.User.WebAPI.xUnit
 
             try
             {
-                List<string> insertedIds = await userPostgreSQLConverter.InsertAsync([new User.Classes.User(Email) { FirstName = "xUnit", LastName = "UserWebAPI" }]);
+                List<string> insertedIds = await userPostgreSQLConverter.InsertAsync([new User.Classes.User(email) { FirstName = "xUnit", LastName = "UserWebAPI" }]);
                 if (insertedIds.Count == 0)
                 {
                     return null;
@@ -91,7 +96,7 @@ namespace DiGi.User.WebAPI.xUnit
                 return null;
             }
 
-            return new UserWebAPITestUser(userPostgreSQLConverter);
+            return new UserWebAPITestUser(userPostgreSQLConverter, email);
         }
 
         /// <summary>
@@ -102,7 +107,7 @@ namespace DiGi.User.WebAPI.xUnit
         {
             try
             {
-                await UserPostgreSQLConverter.DeleteUserByEmailAsync(Email);
+                await UserPostgreSQLConverter.DeleteUserByEmailAsync(email);
             }
             catch (NpgsqlException)
             {

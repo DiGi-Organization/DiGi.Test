@@ -61,6 +61,7 @@ namespace DiGi.GIS.PostgreSQL.xUnit
         /// The name of the closing tolerance column - the open-envelope signal the method writes beside the 35 area columns.
         /// </summary>
         private const string ColumnName_ClosingTolerance = "Closing tolerance";
+        private const string ColumnName_CalculatedHeight = "Calculated height";
 
         /// <summary>
         /// Builds a polygonal face from a plane and the face's local 2D points.
@@ -553,11 +554,11 @@ namespace DiGi.GIS.PostgreSQL.xUnit
         }
 
         /// <summary>
-        /// Verifies that a component that bounds no space is refused with an exception naming the building, rather than silently skipped or mis-classified.
-        /// <para>A closed box plus an unassigned wall: the wall bounds no space, so the external envelope leaves it out and it cannot be classified - the method throws and names the reference. The presence of the box's own (assigned) components does not save the model.</para>
+        /// Verifies that a component that bounds no space fails its model - recorded with a reason naming the building, and no row - rather than being silently skipped or mis-classified, and that the failure costs that model alone.
+        /// <para>A closed box plus an unassigned wall: the wall bounds no space, so the external envelope leaves it out and it cannot be classified. The presence of the box's own (assigned) components does not save the model. A valid box classified in the same call still gets its row, which is what keeps one defective building from dropping the rest of its batch.</para>
         /// </summary>
         [Fact]
-        public void Update_ExternalComponentsArea_UncoveredComponentThrows()
+        public void Update_ExternalComponentsArea_UncoveredComponentFailsModel()
         {
             IComponent[] boxComponents = Box();
             DiGi.Analytical.Building.Classes.SurfaceWall orphanWall = Wall(new Point3D(50, 0, 0), new Vector3D(1, 0, 0), 10);
@@ -577,11 +578,27 @@ namespace DiGi.GIS.PostgreSQL.xUnit
             BuildingModel? envelope = buildingModel.ToPostgreSQL(5);
             Assert.NotNull(envelope);
 
-            Table table = new();
-            InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(() => Modify.Update_ExternalComponentsArea(table, [envelope!]));
+            BuildingModel model_Valid = Model("ref_valid", 5, [.. Box()]);
 
-            Assert.Contains("ref_orphan", exception!.Message);
-            Assert.Contains("wall", exception.Message);
+            Table table = new();
+            ExternalComponentsAreaResult result = Modify.Update_ExternalComponentsArea(table, [envelope!, model_Valid]);
+
+            Assert.Equal(1, result.FailedModelCount);
+            Assert.Equal(0, result.DegenerateModelCount);
+            Assert.Equal(0, result.SkippedComponentCount);
+
+            List<string>? references_Failed = result.FailedReferences;
+            Assert.NotNull(references_Failed);
+            string failure = Assert.Single(references_Failed);
+            Assert.StartsWith("ref_orphan: ", failure);
+            Assert.Contains("wall", failure);
+
+            // Only the valid box is written; the failed model leaves no partial row.
+            Assert.Equal(1, table.RowCount);
+            Row? row = table.GetRow(0);
+            Assert.NotNull(row);
+            Assert.Equal("ref_valid", row.GetValue<string>(table.GetColumnIndex("Reference"), string.Empty));
+            Assert.Equal(600.0, Value(table, row, ColumnNames_External[34]), 1e-3);
         }
 
         /// <summary>
@@ -754,22 +771,92 @@ namespace DiGi.GIS.PostgreSQL.xUnit
         }
 
         /// <summary>
-        /// Verifies that a model whose external components are too few to close an envelope is refused with an exception naming the building, rather than classified from an open face set.
-        /// <para>One space with three assigned components - a floor and two walls - yields no external envelope, since a closed solid needs at least four faces. Every component then bounds one space and is carried by no envelope face, so the method throws and names the reference and the space count. The pre-switch per-space path threw too, but for a shell that came back with no face at all - the polyhedron silently keeps nothing below four faces - so the message on the space count is what this fact tells apart.</para>
+        /// Verifies that the calculated height of a row is the Z extent of the stored model's bounding box, in meters, and that no component geometry leaves it null rather than 0 (DiGi-Organization/DiGi.GIS.IO#20).
+        /// <para>The fixture box spans z from 0 to 10, so its height is 10 whether or not its envelope closes: the open box without its roof still reaches z = 10 through its walls. A model with a space but no components still gets its row and has no bounding box, so its height cell stays unset - a null, distinct from a height of 0. A degenerate model gets no row, so no height. A second call over the same table overwrites the cell and adds no row.</para>
         /// </summary>
         [Fact]
-        public void Update_ExternalComponentsArea_EnvelopeBelowFourFacesThrows()
+        public void Update_ExternalComponentsArea_CalculatedHeight()
+        {
+            BuildingModel model_Box = Model("ref_height", 5, [.. Box()]);
+
+            Table table = new();
+            Modify.Update_ExternalComponentsArea(table, [model_Box]);
+
+            Assert.Equal(1, table.RowCount);
+
+            Row? row = table.GetRow(0);
+            Assert.NotNull(row);
+
+            Assert.Equal(10.0f, ClosingToleranceValue(table, row!, ColumnName_CalculatedHeight)!.Value, 1e-3f);
+
+            // The open envelope (no roof) is still classified and still reaches the full wall height.
+            IComponent[] boxComponents = Box();
+            BuildingModel model_Open = Model("ref_height_open", 5, boxComponents[0], boxComponents[1], boxComponents[2], boxComponents[3], boxComponents[4]);
+
+            Table table_Open = new();
+            Modify.Update_ExternalComponentsArea(table_Open, [model_Open]);
+
+            Row? row_Open = table_Open.GetRow(0);
+            Assert.NotNull(row_Open);
+            Assert.Equal(10.0f, ClosingToleranceValue(table_Open, row_Open!, ColumnName_CalculatedHeight)!.Value, 1e-3f);
+
+            // No component geometry: the row exists and the height is null, never 0.
+            BuildingModel model_NoComponents = Model("ref_height_none", 5);
+
+            Table table_NoComponents = new();
+            Modify.Update_ExternalComponentsArea(table_NoComponents, [model_NoComponents]);
+
+            Assert.Equal(1, table_NoComponents.RowCount);
+
+            Row? row_NoComponents = table_NoComponents.GetRow(0);
+            Assert.NotNull(row_NoComponents);
+            Assert.Null(ClosingToleranceValue(table_NoComponents, row_NoComponents!, ColumnName_CalculatedHeight));
+
+            // A degenerate model (three faces) gets no row, so no height.
+            BuildingModel model_Degenerate = Model("ref_height_degenerate", 5, boxComponents[0], boxComponents[1], boxComponents[4]);
+
+            Table table_Degenerate = new();
+            Modify.Update_ExternalComponentsArea(table_Degenerate, [model_Degenerate]);
+
+            Assert.Equal(0, table_Degenerate.RowCount);
+
+            // A second call over the same table overwrites the cell and adds no row.
+            Modify.Update_ExternalComponentsArea(table, [model_Box]);
+
+            Assert.Equal(1, table.RowCount);
+            Assert.Equal(10.0f, ClosingToleranceValue(table, table.GetRow(0)!, ColumnName_CalculatedHeight)!.Value, 1e-3f);
+        }
+
+        /// <summary>
+        /// Verifies that a model whose external components are too few to close an envelope is degenerate - listed in the result and given no row - rather than classified from an open face set or failed, and that it does not stop the other models of the call.
+        /// <para>One space with three assigned components - a floor and two walls - yields no external envelope, since a closed solid needs at least four faces, so no component has an outward normal to be classified by. This is the shape of the sliver buildings of the 2026-09-24 production run (one space, three walls, no roof or floor), each of which failed a whole batch and the rest of its county while the method still threw for it.</para>
+        /// </summary>
+        [Fact]
+        public void Update_ExternalComponentsArea_EnvelopeBelowFourFacesIsDegenerate()
         {
             IComponent[] boxComponents = Box();
 
             // The west and east walls and the floor of the box; the south and north walls and the roof are left out.
             BuildingModel model = Model("ref_three_faces", 5, boxComponents[0], boxComponents[1], boxComponents[4]);
+            BuildingModel model_Valid = Model("ref_valid", 5, [.. Box()]);
 
             Table table = new();
-            InvalidOperationException? exception = Assert.Throws<InvalidOperationException>(() => Modify.Update_ExternalComponentsArea(table, [model]));
+            ExternalComponentsAreaResult result = Modify.Update_ExternalComponentsArea(table, [model, model_Valid]);
 
-            Assert.Contains("ref_three_faces", exception!.Message);
-            Assert.Contains("bounds 1 space", exception.Message);
+            Assert.Equal(1, result.DegenerateModelCount);
+            Assert.Equal(0, result.FailedModelCount);
+            Assert.Equal(0, result.SkippedComponentCount);
+            Assert.Equal(0, result.OpenEnvelopeCount);
+
+            List<string>? references_Degenerate = result.DegenerateReferences;
+            Assert.NotNull(references_Degenerate);
+            Assert.Equal("ref_three_faces", Assert.Single(references_Degenerate));
+
+            // Only the valid box is written.
+            Assert.Equal(1, table.RowCount);
+            Row? row = table.GetRow(0);
+            Assert.NotNull(row);
+            Assert.Equal("ref_valid", row.GetValue<string>(table.GetColumnIndex("Reference"), string.Empty));
         }
 
         /// <summary>
@@ -899,6 +986,9 @@ namespace DiGi.GIS.PostgreSQL.xUnit
 
             // A non-zero skip count on deployed data is a finding to report before deciding whether the decision table needs a case for it.
             Assert.Equal(0, result.SkippedComponentCount);
+
+            // A refused model no longer throws, so the failure list is where a defect on deployed data surfaces now.
+            Assert.Equal(0, result.FailedModelCount);
 
             List<string> reportLines = [$"Update_ExternalComponentsArea_DeployedBuildingModels: {models_Latest.Count} models classified in {stopwatch.ElapsedMilliseconds} ms"];
             reportLines.Add($"open envelopes (null closing tolerance on a row carrying areas): {openCount} of {table.RowCount}");

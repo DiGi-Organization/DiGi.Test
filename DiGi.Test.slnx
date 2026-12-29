@@ -1,5 +1,17 @@
-﻿<Solution>
+<Solution>
   <Folder Name="/Analytical/">
+    <Project Path="../DiGi.Analytical/DiGi.Analytical.Building.Energy/DiGi.Analytical.Building.Energy.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.HVAC/DiGi.Analytical.Building.HVAC.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Regulation/DiGi.Analytical.Building.Regulation.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.IO/DiGi.Core.IO.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Parameter/DiGi.Core.Parameter.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Relation/DiGi.Core.Relation.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+    </Project>
     <Project Path="../DiGi.Analytical/DiGi.Analytical.Building.HVAC/DiGi.Analytical.Building.HVAC.csproj">
       <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
       <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
@@ -9,6 +21,26 @@
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
       <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+    </Project>
+    <Project Path="../DiGi.Analytical/DiGi.Analytical.Building.Regulation/DiGi.Analytical.Building.Regulation.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.HVAC/DiGi.Analytical.Building.HVAC.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.IO/DiGi.Core.IO.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Parameter/DiGi.Core.Parameter.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Relation/DiGi.Core.Relation.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+    </Project>
+    <Project Path="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Parameter/DiGi.Core.Parameter.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
     </Project>
     <Project Path="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj">
       <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
@@ -144,6 +176,26 @@
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
   </Folder>
+  <Folder Name="/EnergyPlus/">
+    <Project Path="../DiGi.EnergyPlus/DiGi.EnergyPlus/DiGi.EnergyPlus.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.EPW/DiGi.EPW/DiGi.EPW.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.Python/DiGi.Python/DiGi.Python.csproj" />
+      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
+    </Project>
+    <Project Path="DiGi.EnergyPlus.xUnit/DiGi.EnergyPlus.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.HVAC/DiGi.Analytical.Building.HVAC.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.EPW/DiGi.EPW/DiGi.EPW.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+  </Folder>
   <Folder Name="/EPW/">
     <Project Path="../DiGi.EPW/DiGi.EPW/DiGi.EPW.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
@@ -156,6 +208,10 @@
     </Project>
     <Project Path="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+    </Project>
+    <Project Path="DiGi.Weather.xUnit/DiGi.Weather.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
   </Folder>
   <Folder Name="/GIS/">
@@ -190,6 +246,25 @@
       <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
+    <Project Path="../DiGi.GIS.Emgu.CV/DiGi.GIS.Emgu.CV/DiGi.GIS.Emgu.CV.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
+    </Project>
+    <Project Path="DiGi.GIS.Emgu.CV.xUnit/DiGi.GIS.Emgu.CV.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Emgu.CV/DiGi.GIS.Emgu.CV/DiGi.GIS.Emgu.CV.csproj" />
+      <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+    <Project Path="DiGi.GIS.IO.xUnit/DiGi.GIS.IO.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.IO/DiGi.Core.IO.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
+      <BuildDependency Project="../DiGi.GIS.IO/DiGi.GIS.IO/DiGi.GIS.IO.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
     <Project Path="DiGi.GIS.ML.xUnit/DiGi.GIS.ML.xUnit.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core.IO/DiGi.Core.IO.csproj" />
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
@@ -209,6 +284,69 @@
       <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
       <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical/DiGi.GIS.Analytical.csproj" />
       <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+    <Project Path="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Energy/DiGi.GIS.Analytical.Energy.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Energy/DiGi.Analytical.Building.Energy.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.HVAC/DiGi.Analytical.Building.HVAC.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Regulation/DiGi.Analytical.Building.Regulation.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Parameter/DiGi.Core.Parameter.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Relation/DiGi.Core.Relation.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj" />
+      <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
+      <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj" />
+    </Project>
+    <Project Path="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Parameter/DiGi.Core.Parameter.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Relation/DiGi.Core.Relation.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical/DiGi.GIS.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
+      <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj" />
+    </Project>
+    <Project Path="DiGi.GIS.Analytical.Energy.xUnit/DiGi.GIS.Analytical.Energy.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.EPW/DiGi.EPW/DiGi.EPW.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical/DiGi.GIS.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
+      <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Energy/DiGi.Analytical.Building.Energy.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.HVAC/DiGi.Analytical.Building.HVAC.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Regulation/DiGi.Analytical.Building.Regulation.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Energy/DiGi.GIS.Analytical.Energy.csproj" />
+    </Project>
+    <Project Path="DiGi.GIS.Analytical.Solar.xUnit/DiGi.GIS.Analytical.Solar.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.EPW/DiGi.EPW/DiGi.EPW.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical/DiGi.GIS.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
+      <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
     <Project Path="../DiGi.CityGML/DiGi.CityGML/DiGi.CityGML.csproj">
@@ -234,11 +372,30 @@
       <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
+    <Project Path="../DiGi.WebAPI.WindowsService/DiGi.WebAPI.WindowsService/DiGi.WebAPI.WindowsService.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
+      <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
+    </Project>
+    <Project Path="DiGi.WebAPI.WindowsService.xUnit/DiGi.WebAPI.WindowsService.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.EPW/DiGi.EPW/DiGi.EPW.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.csproj" />
+      <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
+      <BuildDependency Project="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj" />
+      <BuildDependency Project="../DiGi.WebAPI.WindowsService/DiGi.WebAPI.WindowsService/DiGi.WebAPI.WindowsService.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
     <Project Path="DiGi.GIS.WebAPI.xUnit/DiGi.GIS.WebAPI.xUnit.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
       <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.csproj" />
       <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+    <Project Path="DiGi.WebAPI.UI.xUnit/DiGi.WebAPI.UI.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
     <Project Path="DiGi.GIS.WebAPI.UI.xUnit/DiGi.GIS.WebAPI.UI.xUnit.csproj">
@@ -247,6 +404,11 @@
     </Project>
     <Project Path="../DiGi.BDL/DiGi.BDL/DiGi.BDL.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+    </Project>
+    <Project Path="DiGi.BDL.xUnit/DiGi.BDL.xUnit.csproj">
+      <BuildDependency Project="../DiGi.BDL/DiGi.BDL/DiGi.BDL.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
     <Project Path="../DiGi.BDOT10k/DiGi.BDOT10k/DiGi.BDOT10k.csproj">
       <BuildDependency Project="../DiGi.GML/DiGi.GML/DiGi.GML.csproj" />
@@ -264,6 +426,31 @@
       <BuildDependency Project="../DiGi.BDOT10k/DiGi.BDOT10k.Geometry/DiGi.BDOT10k.Geometry.csproj" />
       <BuildDependency Project="../DiGi.BDOT10k/DiGi.BDOT10k/DiGi.BDOT10k.csproj" />
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
+      <BuildDependency Project="../DiGi.Geometry.Visual/DiGi.Geometry.Visual/DiGi.Geometry.Visual.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GML/DiGi.GML/DiGi.GML.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+    <Project Path="../DiGi.PRG/DiGi.PRG/DiGi.PRG.csproj">
+      <BuildDependency Project="../DiGi.GML/DiGi.GML/DiGi.GML.csproj" />
+    </Project>
+    <Project Path="../DiGi.PRG/DiGi.PRG.Geometry/DiGi.PRG.Geometry.csproj">
+      <BuildDependency Project="../DiGi.PRG/DiGi.PRG/DiGi.PRG.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
+      <BuildDependency Project="../DiGi.Geometry.Visual/DiGi.Geometry.Visual/DiGi.Geometry.Visual.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GML/DiGi.GML/DiGi.GML.csproj" />
+    </Project>
+    <Project Path="DiGi.PRG.Geometry.xUnit/DiGi.PRG.Geometry.xUnit.csproj">
+      <BuildDependency Project="../DiGi.PRG/DiGi.PRG.Geometry/DiGi.PRG.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.PRG/DiGi.PRG/DiGi.PRG.csproj" />
+      <BuildDependency Project="../DiGi.BDOT10k/DiGi.BDOT10k.Geometry/DiGi.BDOT10k.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.BDOT10k/DiGi.BDOT10k/DiGi.BDOT10k.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
+      <BuildDependency Project="../DiGi.Geometry.Visual/DiGi.Geometry.Visual/DiGi.Geometry.Visual.csproj" />
       <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
       <BuildDependency Project="../DiGi.GML/DiGi.GML/DiGi.GML.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
@@ -276,6 +463,10 @@
       <BuildDependency Project="../DiGi.Unit/DiGi.Unit/DiGi.Unit.csproj" />
     </Project>
     <Project Path="../DiGi.GML/DiGi.GML/DiGi.GML.csproj" />
+    <Project Path="DiGi.GML.xUnit/DiGi.GML.xUnit.csproj">
+      <BuildDependency Project="../DiGi.GML/DiGi.GML/DiGi.GML.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
   </Folder>
   <Folder Name="/GLTF/">
     <Project Path="../DiGi.GLTF/DiGi.GLTF/DiGi.GLTF.csproj">
@@ -292,6 +483,47 @@
       <BuildDependency Project="../DiGi.GLTF/DiGi.GLTF/DiGi.GLTF.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
+    <Project Path="DiGi.GLTF.Analytical.xUnit/DiGi.GLTF.Analytical.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Parameter/DiGi.Core.Parameter.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GLTF/DiGi.GLTF/DiGi.GLTF.csproj" />
+    </Project>
+  </Folder>
+  <Folder Name="/Harness/">
+    <Project Path="../DiGi.Harness.WebAPI/DiGi.Harness.WebAPI/DiGi.Harness.WebAPI.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Harness/DiGi.Harness/DiGi.Harness.csproj" />
+    </Project>
+    <Project Path="../DiGi.Harness/DiGi.Harness/DiGi.Harness.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+    </Project>
+    <Project Path="DiGi.Harness.WebAPI.xUnit/DiGi.Harness.WebAPI.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Harness.WebAPI/DiGi.Harness.WebAPI/DiGi.Harness.WebAPI.csproj" />
+      <BuildDependency Project="../DiGi.Harness/DiGi.Harness/DiGi.Harness.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+    <Project Path="DiGi.Harness.xUnit/DiGi.Harness.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Harness/DiGi.Harness/DiGi.Harness.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+  </Folder>
+  <Folder Name="/Laya/">
+    <Project Path="../DiGi.Laya/DiGi.Laya/DiGi.Laya.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Python/DiGi.Python/DiGi.Python.csproj" />
+    </Project>
+    <Project Path="DiGi.Laya.xUnit/DiGi.Laya.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Python/DiGi.Python/DiGi.Python.csproj" />
+      <BuildDependency Project="../DiGi.Laya/DiGi.Laya/DiGi.Laya.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
   </Folder>
   <Folder Name="/Math/">
     <Project Path="../DiGi.Math/DiGi.Math/DiGi.Math.csproj">
@@ -300,6 +532,20 @@
     <Project Path="DiGi.Math.xUnit/DiGi.Math.xUnit.csproj">
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="../DiGi.Math/DiGi.Math/DiGi.Math.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+  </Folder>
+  <Folder Name="/OSM/">
+    <Project Path="../DiGi.OSM/DiGi.OSM/DiGi.OSM.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.GIS.IO/DiGi.GIS.IO/DiGi.GIS.IO.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+    </Project>
+    <Project Path="DiGi.OSM.xUnit/DiGi.OSM.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.GIS.IO/DiGi.GIS.IO/DiGi.GIS.IO.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.OSM/DiGi.OSM/DiGi.OSM.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
   </Folder>
@@ -402,6 +648,71 @@
       <BuildDependency Project="../DiGi.Typology/DiGi.Typology/DiGi.Typology.csproj" />
       <BuildDependency Project="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj" />
     </Project>
+    <Project Path="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Energy/DiGi.GIS.PostgreSQL.Energy.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Energy/DiGi.Analytical.Building.Energy.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.HVAC/DiGi.Analytical.Building.HVAC.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Regulation/DiGi.Analytical.Building.Regulation.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.IO/DiGi.Core.IO.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Parameter/DiGi.Core.Parameter.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Relation/DiGi.Core.Relation.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.EPW/DiGi.EPW/DiGi.EPW.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry.Object/DiGi.Geometry.Object.csproj" />
+      <BuildDependency Project="../DiGi.Geometry/DiGi.Geometry/DiGi.Geometry.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Energy/DiGi.GIS.Analytical.Energy.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical/DiGi.GIS.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.GIS.IO/DiGi.GIS.IO/DiGi.GIS.IO.csproj" />
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar.Compute/DiGi.GIS.PostgreSQL.Solar.Compute.csproj" />
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj" />
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.csproj" />
+      <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
+      <BuildDependency Project="../DiGi.PostgreSQL/DiGi.PostgreSQL.Table/DiGi.PostgreSQL.Table.csproj" />
+      <BuildDependency Project="../DiGi.PostgreSQL/DiGi.PostgreSQL/DiGi.PostgreSQL.csproj" />
+      <BuildDependency Project="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
+      <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj" />
+    </Project>
+    <Project Path="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar.Compute/DiGi.GIS.PostgreSQL.Solar.Compute.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
+    </Project>
+    <Project Path="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj" />
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.csproj" />
+      <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
+    </Project>
+    <Project Path="DiGi.GIS.PostgreSQL.Energy.xUnit/DiGi.GIS.PostgreSQL.Energy.xUnit.csproj">
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar.Compute/DiGi.GIS.PostgreSQL.Solar.Compute.csproj" />
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Energy/DiGi.Analytical.Building.Energy.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.HVAC/DiGi.Analytical.Building.HVAC.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Regulation/DiGi.Analytical.Building.Regulation.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Energy/DiGi.GIS.Analytical.Energy.csproj" />
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Energy/DiGi.GIS.PostgreSQL.Energy.csproj" />
+      <BuildDependency Project="../DiGi.GIS.IO/DiGi.GIS.IO/DiGi.GIS.IO.csproj" />
+    </Project>
+    <Project Path="DiGi.GIS.PostgreSQL.Solar.xUnit/DiGi.GIS.PostgreSQL.Solar.xUnit.csproj">
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar.Compute/DiGi.GIS.PostgreSQL.Solar.Compute.csproj" />
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+  </Folder>
+  <Folder Name="/Python/">
+    <Project Path="../DiGi.Python/DiGi.Python/DiGi.Python.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+    </Project>
+    <Project Path="DiGi.Python.xUnit/DiGi.Python.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Python/DiGi.Python/DiGi.Python.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
   </Folder>
   <Folder Name="/Rhino/">
     <Project Path="../DiGi.Rhino/DiGi.Rhino.Core/DiGi.Rhino.Core.csproj">
@@ -443,6 +754,9 @@
     <File Path="DefaultDocumentation.json" />
     <File Path="Directory.Build.props" />
     <File Path="Directory.Build.targets" />
+    <File Path="TestDuration.Long.runsettings" />
+    <File Path="TestDuration.Medium.runsettings" />
+    <File Path="TestDuration.Short.runsettings" />
   </Folder>
   <Folder Name="/Serilog/">
     <Project Path="../DiGi.Serilog/DiGi.Serilog/DiGi.Serilog.csproj" />
@@ -494,6 +808,16 @@
       <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
       <BuildDependency Project="../DiGi.Tas/DiGi.Tas.Core/DiGi.Tas.Core.csproj" />
     </Project>
+    <Project Path="DiGi.Tas.xUnit/DiGi.Tas.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.HVAC/DiGi.Analytical.Building.HVAC.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building/DiGi.Analytical.Building.csproj" />
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical/DiGi.Analytical.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.Parameter/DiGi.Core.Parameter.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.Tas/DiGi.Tas.Core/DiGi.Tas.Core.csproj" />
+      <BuildDependency Project="../DiGi.Tas/DiGi.Tas.TIC/DiGi.Tas.TIC.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
   </Folder>
   <Folder Name="/Typology/">
     <Project Path="../DiGi.Typology/DiGi.Typology/DiGi.Typology.csproj">
@@ -522,6 +846,20 @@
       <BuildDependency Project="../DiGi.Typology/DiGi.Typology.Visual/DiGi.Typology.Visual.csproj" />
       <BuildDependency Project="../DiGi.Typology/DiGi.Typology/DiGi.Typology.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
+    </Project>
+  </Folder>
+  <Folder Name="/UI/">
+    <Project Path="../DiGi.UI.Windows/DiGi.UI.Windows/DiGi.UI.Windows.csproj" />
+    <Project Path="DiGi.UI.Windows.xUnit/DiGi.UI.Windows.xUnit.csproj">
+      <BuildDependency Project="../DiGi.UI.Windows/DiGi.UI.Windows/DiGi.UI.Windows.csproj" />
+    </Project>
+    <Project Path="../DiGi.UI.WPF/DiGi.UI.WPF/DiGi.UI.WPF.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core.IO/DiGi.Core.IO.csproj" />
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+    </Project>
+    <Project Path="DiGi.UI.WPF.xUnit/DiGi.UI.WPF.xUnit.csproj">
+      <BuildDependency Project="../DiGi.Core/DiGi.Core/DiGi.Core.csproj" />
+      <BuildDependency Project="../DiGi.UI.WPF/DiGi.UI.WPF/DiGi.UI.WPF.csproj" />
     </Project>
   </Folder>
   <Folder Name="/Unit/">
@@ -558,6 +896,11 @@
       <BuildDependency Project="../DiGi.User/DiGi.User/DiGi.User.csproj" />
       <BuildDependency Project="../DiGi.User.WebAPI/DiGi.User.WebAPI/DiGi.User.WebAPI.csproj" />
       <BuildDependency Project="../DiGi.WebAPI/DiGi.WebAPI/DiGi.WebAPI.csproj" />
+    </Project>
+    <Project Path="../DiGi.User.WebAPI.UI/DiGi.User.WebAPI.UI/DiGi.User.WebAPI.UI.csproj" />
+    <Project Path="DiGi.User.WebAPI.UI.xUnit/DiGi.User.WebAPI.UI.xUnit.csproj">
+      <BuildDependency Project="../DiGi.User.WebAPI.UI/DiGi.User.WebAPI.UI/DiGi.User.WebAPI.UI.csproj" />
+      <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>
   </Folder>
   <Folder Name="/YOLO/">

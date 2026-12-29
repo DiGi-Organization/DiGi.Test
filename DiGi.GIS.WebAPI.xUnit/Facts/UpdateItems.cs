@@ -60,11 +60,11 @@ namespace DiGi.GIS.WebAPI.xUnit
                 // never reaches it, and an empty map must not send the batch to the fallback instead.
                 AssertLookupNotRun(await buildingController.UpdateItemsByCountyIdsAsync(JsonArray(Building()), [1, 2]));
 
-                YearBuiltDataController yearBuiltDataController = new(GISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null));
+                YearBuiltDataController yearBuiltDataController = new(GISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null));
                 AssertInternalServerError(await yearBuiltDataController.UpdateItemsByCountyIdsAsync(JsonArray(new GIS.Classes.YearBuiltData("reference")), [1]));
                 AssertLookupNotRun(await yearBuiltDataController.UpdateItemsByCountyIdsAsync(JsonArray(new GIS.Classes.YearBuiltData("reference")), [1]));
 
-                BuildingDataController buildingDataController = new(GISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null));
+                BuildingDataController buildingDataController = new(GISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.AddressPointPostgreSQLConverter(null));
                 Table table = new();
                 Column? column_Reference = table.AddColumn("Reference", typeof(string));
                 Column? column_CountyId = table.AddColumn("County Id", typeof(int));
@@ -115,13 +115,13 @@ namespace DiGi.GIS.WebAPI.xUnit
                 OrtoDatasController ortoDatasController = new(GISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.OrtoDatasPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null));
                 Assert.IsType<NoContentResult>(await ortoDatasController.UpdateItemsByCountyIdsAsync(jsonArray, [1]));
 
-                YearBuiltDataController yearBuiltDataController = new(GISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null));
+                YearBuiltDataController yearBuiltDataController = new(GISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null));
                 Assert.IsType<NoContentResult>(await yearBuiltDataController.UpdateItemsByCountyIdsAsync(jsonArray, [1]));
 
                 BuildingModelController buildingModelController = new(GISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.BuildingModelPostgreSQLConverter(null, BuildingModelDetailLevel.Component), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null));
                 Assert.IsType<NoContentResult>(await buildingModelController.UpdateItemsByCountyIdsAsync(jsonArray, [1]));
 
-                BuildingDataController buildingDataController = new(GISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null));
+                BuildingDataController buildingDataController = new(GISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.AddressPointPostgreSQLConverter(null));
                 Assert.IsType<NoContentResult>(await buildingDataController.UpdateItemsByCountyIdsAsync(null, [1]));
                 Assert.IsType<NoContentResult>(await buildingDataController.UpdateItemsByCountyIdsAsync(new JsonObject(), [1]));
             }
@@ -176,6 +176,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             System.IO.File.WriteAllLines(result,
             [
                 $"{nameof(GISWebAPIConfigurationFileWatcher.Open)}=true",
+                $"{nameof(GISWebAPIConfigurationFileWatcher.AllowUpdateAddressPoint)}=true",
                 $"{nameof(GISWebAPIConfigurationFileWatcher.AllowUpdateAdministrativeAreal2D)}=true",
                 $"{nameof(GISWebAPIConfigurationFileWatcher.AllowUpdateBuilding)}=true",
                 $"{nameof(GISWebAPIConfigurationFileWatcher.AllowUpdateBuilding2D)}=true",
@@ -185,6 +186,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                 $"{nameof(GISWebAPIConfigurationFileWatcher.AllowUpdateOccupancyData)}=true",
                 $"{nameof(GISWebAPIConfigurationFileWatcher.AllowUpdateOrtoDatas)}=true",
                 $"{nameof(GISWebAPIConfigurationFileWatcher.AllowUpdateYearBuiltData)}=true",
+                $"{nameof(GISWebAPIConfigurationFileWatcher.AllowDeleteYearBuiltData)}=true",
             ]);
 
             return result;

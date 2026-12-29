@@ -7,7 +7,7 @@ namespace DiGi.GIS.WebAPI.xUnit
     {
         /// <summary>
         /// Asserts the route templates of the county-keyed write endpoints.
-        /// <para>These routes are resolved by reflection at runtime through <c>GISWebAPIManager.CreateHttpClient</c>. A renamed or mistyped template does not throw - the manager hands back a null path and the upload returns <see langword="false"/> with nothing logged - so the templates are pinned here rather than discovered in production.</para>
+        /// <para>These routes are resolved by reflection at runtime through <c>gISWebAPIManager.CreateHttpClient</c>. A renamed or mistyped template does not throw - the manager hands back a null path and the upload returns <see langword="false"/> with nothing logged - so the templates are pinned here rather than discovered in production.</para>
         /// <para>The <c>bycountyids</c> routes are the ones that take the parts themselves: a county code maps to one row per polygon part of a multi-part county, so it only names the candidates.</para>
         /// </summary>
         [Fact]
@@ -18,6 +18,17 @@ namespace DiGi.GIS.WebAPI.xUnit
             Assert.Equal("gis/ortodatas/updateitemsbycountyids", DiGi.WebAPI.Query.Path<OrtoDatasController>(nameof(OrtoDatasController.UpdateItemsByCountyIdsAsync)));
             Assert.Equal("gis/yearbuiltdata/updateitemsbycountyids", DiGi.WebAPI.Query.Path<YearBuiltDataController>(nameof(YearBuiltDataController.UpdateItemsByCountyIdsAsync)));
             Assert.Equal("gis/occupancydata/building2d/updateitemsbycountyids", DiGi.WebAPI.Query.Path<OccupancyDataController>(nameof(OccupancyDataController.Building2DUpdateItemsByCountyIdsAsync)));
+            Assert.Equal("gis/addresspoint/updateitemsbycountyids", DiGi.WebAPI.Query.Path<AddressPointController>(nameof(AddressPointController.UpdateItemsByCountyIdsAsync)));
+        }
+
+        /// <summary>
+        /// Asserts the route templates of the address point read endpoints, which the address search clients build by hand.
+        /// </summary>
+        [Fact]
+        public void Path_AddressPoint()
+        {
+            Assert.Equal("gis/addresspoint/buildingsbyaddress", DiGi.WebAPI.Query.Path<AddressPointController>(nameof(AddressPointController.GetBuildingsByAddressAsync)));
+            Assert.Equal("gis/addresspoint/addresspointsbyreference", DiGi.WebAPI.Query.Path<AddressPointController>(nameof(AddressPointController.GetAddressPointsByReferenceAsync)));
         }
 
         /// <summary>
@@ -53,6 +64,7 @@ namespace DiGi.GIS.WebAPI.xUnit
                 DiGi.WebAPI.Query.Path<YearBuiltDataController>(nameof(YearBuiltDataController.UpdateItemsByCountyIdsAsync)),
                 DiGi.WebAPI.Query.Path<OccupancyDataController>(nameof(OccupancyDataController.Building2DUpdateItemsAsync)),
                 DiGi.WebAPI.Query.Path<OccupancyDataController>(nameof(OccupancyDataController.Building2DUpdateItemsByCountyIdsAsync)),
+                DiGi.WebAPI.Query.Path<AddressPointController>(nameof(AddressPointController.UpdateItemsByCountyIdsAsync)),
             ];
 
             HashSet<string?> paths_Distinct = [.. paths];

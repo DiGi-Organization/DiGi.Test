@@ -88,6 +88,26 @@ namespace DiGi.PostgreSQL.xUnit
         }
 
         /// <summary>
+        /// Verifies that <see cref="ConnectionData.GetDefault"/>, the connection that creates a database or removes a tablespace, reaches the configured server: the port is kept, whatever it is, and no database is named.
+        /// </summary>
+        [Fact]
+        public void ConnectionData_GetDefault()
+        {
+            ConnectionData connectionData = new("host", "user", "pass", "db", 55432)
+            {
+                MaximumPoolSize = 5,
+                PoolTimeout = 15
+            };
+
+            Assert.Equal("Host=host;Port=55432;Username=user;Password=pass", connectionData.GetDefault().ToString());
+
+            // Without a port both connections leave it out, so both reach the same default server.
+            ConnectionData connectionData_NoPort = new("host", "user", "pass", "db", null);
+            Assert.Null(connectionData_NoPort.GetDefault().Port);
+            Assert.Equal("Host=host;Username=user;Password=pass", connectionData_NoPort.GetDefault().ToString());
+        }
+
+        /// <summary>
         /// Smoke-tests that the per-storage-method configuration files still parse into <see cref="ConnectionData"/>.
         /// </summary>
         [SkippableFact]
@@ -108,8 +128,9 @@ namespace DiGi.PostgreSQL.xUnit
         /// <summary>
         /// Replicates pool exhaustion against the development database named by <c>PostgreSQL_PartitionReference.conf</c> (git-ignored <c>user files/</c>), holding the pool's single slot and asserting the exact transient shape the deployed 503 filter consumes (DiGi.GIS.WebAPI #30/#31).
         /// <para>Skips without a reachable development database; it opens and closes pooled connections only — no table in the target database is touched, because the failure happens before any SQL executes.</para>
+        /// <para>Medium test (5.2 s): runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
         /// </summary>
-        [SkippableFact]
+        [MediumSkippableFact]
         public async Task ConnectionData_PoolExhaustion()
         {
             if (!Create.IsAvailable(Enums.StorageMethod.PartitionReference, out ConnectionData? connectionData) || connectionData is null)

@@ -7,6 +7,7 @@ namespace DiGi.GIS.xUnit
     {
         /// <summary>
         /// Tests the deserialization and serialization of a Building2D object to verify that the data is correctly preserved during the conversion process.
+        /// <para>The JSON was written before <c>GeometrySource</c> was carried (DiGi-Organization/DiGi.GIS#24): it reads back as undefined, and writing it again only adds that member.</para>
         /// </summary>
         [Fact]
         public void Building2D()
@@ -23,7 +24,8 @@ namespace DiGi.GIS.xUnit
 
             Assert.NotNull(json_Temp);
 
-            Assert.Equal(json, json_Temp);
+            Assert.Equal(Enums.BuildingGeometrySource.Undefined, building2D.GeometrySource);
+            Assert.Equal(json.Insert(json.Length - 1, ",\"GeometrySource\":0"), json_Temp);
         }
     }
 }

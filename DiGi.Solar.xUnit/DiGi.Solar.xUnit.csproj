@@ -3,7 +3,6 @@
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
 
-		<LangVersion>latest</LangVersion>
 		<OutputPath>..\bin\$(MSBuildProjectName)\</OutputPath>
 		<AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
 		<AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
@@ -35,6 +34,7 @@
 		<ProjectReference Include="..\..\DiGi.Geometry\DiGi.Geometry\DiGi.Geometry.csproj" />
 		<ProjectReference Include="..\..\DiGi.Solar\DiGi.Solar\DiGi.Solar.csproj" />
 		<ProjectReference Include="..\..\DiGi.Solar\DiGi.Solar.ComputeSharp\DiGi.Solar.ComputeSharp.csproj" />
+		<ProjectReference Include="..\..\DiGi.ComputeSharp\DiGi.ComputeSharp\DiGi.ComputeSharp.csproj" />
 	</ItemGroup>
 
 	<ItemGroup>

@@ -3,7 +3,6 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
 
-    <LangVersion>latest</LangVersion>
     <OutputPath>..\bin\$(MSBuildProjectName)\</OutputPath>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
@@ -30,6 +29,13 @@
   <ItemGroup>
     <ProjectReference Include="..\..\DiGi.YOLO\DiGi.YOLO\DiGi.YOLO.csproj" />
     <ProjectReference Include="..\DiGi.Core.xUnit\DiGi.Core.xUnit.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- DiGi.YOLO reaches DiGi.Python by HintPath, which does not carry the assembly reference on to a project referencing DiGi.YOLO, so the facts naming DiGi.Python types reach it directly. -->
+    <Reference Include="DiGi.Python">
+      <HintPath>..\..\DiGi.Python\bin\DiGi.Python.dll</HintPath>
+    </Reference>
   </ItemGroup>
 
   <ItemGroup>

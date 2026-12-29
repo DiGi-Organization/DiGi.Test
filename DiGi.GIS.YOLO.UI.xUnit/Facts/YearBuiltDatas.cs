@@ -2,6 +2,7 @@ using DiGi.GIS.Classes;
 using DiGi.GIS.WebAPI.Classes;
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -36,9 +37,9 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             });
 
-            GISWebAPIManager gisWebAPIManager = new(stubHttpClientFactory);
+            GISWebAPIManager gISWebAPIManager = new(stubHttpClientFactory);
 
-            List<YearBuiltData> result = await Query.YearBuiltDatasAsync(gisWebAPIManager, countyId, years, runTimestamp, true, referenceBatchSize, null, default);
+            List<YearBuiltData> result = await Query.YearBuiltDatasAsync(gISWebAPIManager, countyId, years, runTimestamp, modelId_Regressor_Test, true, referenceBatchSize, null, default);
 
             List<HttpRequestMessage> bulkReads = requests.Where(request => request.RequestUri?.AbsolutePath == "/gis/yearbuiltdata/itemsbyreferences").ToList();
             List<HttpRequestMessage> singularReads = requests.Where(request => request.RequestUri?.AbsolutePath == "/gis/yearbuiltdata/itemsbyreference").ToList();
@@ -62,7 +63,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             Assert.Equal(25, result.Count);
             for (int i = 0; i < 25; i++)
             {
-                Assert.Equal(string.Format("REF_{0:D2}", i), result[i].Reference);
+                Assert.Equal(string.Format(CultureInfo.CurrentCulture, "REF_{0:D2}", i), result[i].Reference);
                 AssertPrediction(result[i], runTimestamp);
             }
         }
@@ -105,9 +106,9 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             });
 
-            GISWebAPIManager gisWebAPIManager = new(stubHttpClientFactory);
+            GISWebAPIManager gISWebAPIManager = new(stubHttpClientFactory);
 
-            List<YearBuiltData> result = await Query.YearBuiltDatasAsync(gisWebAPIManager, countyId, years, runTimestamp, true, referenceBatchSize, null, default);
+            List<YearBuiltData> result = await Query.YearBuiltDatasAsync(gISWebAPIManager, countyId, years, runTimestamp, modelId_Regressor_Test, true, referenceBatchSize, null, default);
 
             Assert.Equal(20, result.Count);
 
@@ -171,9 +172,9 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 };
             });
 
-            GISWebAPIManager gisWebAPIManager = new(stubHttpClientFactory);
+            GISWebAPIManager gISWebAPIManager = new(stubHttpClientFactory);
 
-            List<YearBuiltData> result = await Query.YearBuiltDatasAsync(gisWebAPIManager, countyId, years, runTimestamp, true, referenceBatchSize, null, default);
+            List<YearBuiltData> result = await Query.YearBuiltDatasAsync(gISWebAPIManager, countyId, years, runTimestamp, modelId_Regressor_Test, true, referenceBatchSize, null, default);
 
             // Page one is read: its ten references carry the run&apos;s prediction.
             // Page two is not: none of its ten references may appear, fresh or otherwise.
@@ -182,12 +183,12 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             List<string> references = result.Select(x => x.Reference!).ToList();
             for (int i = 0; i < 10; i++)
             {
-                Assert.Contains(string.Format("REF_{0:D2}", i), references);
+                Assert.Contains(string.Format(CultureInfo.CurrentCulture, "REF_{0:D2}", i), references);
             }
 
             for (int i = 10; i < 20; i++)
             {
-                Assert.DoesNotContain(string.Format("REF_{0:D2}", i), references);
+                Assert.DoesNotContain(string.Format(CultureInfo.CurrentCulture, "REF_{0:D2}", i), references);
             }
         }
 
@@ -231,7 +232,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             Dictionary<string, short> years = [];
             for (int i = 0; i < count; i++)
             {
-                years[string.Format("REF_{0:D2}", i)] = 1975;
+                years[string.Format(CultureInfo.CurrentCulture, "REF_{0:D2}", i)] = 1975;
             }
 
             return years;
@@ -248,6 +249,44 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             Assert.NotNull(latest);
             Assert.Equal(runTimestamp.UtcDateTime, latest!.DateTime);
             Assert.Equal(1975, latest.Year);
+
+            // Every prediction of the run carries the regressor that produced it (DiGi-Organization/DiGi.GIS.YOLO.UI#26).
+            Assert.Equal(modelId_Regressor_Test, latest.ModelId);
+        }
+
+        /// <summary>
+        /// The regressor identity the year built read facts stamp on their predictions - shaped like the SHA-256 of the deployed model file.
+        /// </summary>
+        private const string modelId_Regressor_Test = "2e120f495e830f0917cace33ad21c5c4c7bb0c4e8f1711a363682932b7c0b7fa";
+
+        /// <summary>
+        /// Verifies that a run storing no history still stamps the regressor on every fresh prediction, and that a predictor stating no identity stores predictions with none - the behaviour before DiGi-Organization/DiGi.GIS.YOLO.UI#26, kept for stubs and third-party predictors.
+        /// <para>Nothing is read when history is not stored, so no request is expected at all.</para>
+        /// </summary>
+        [Fact]
+        public async Task YearBuiltDatas_ModelId()
+        {
+            Dictionary<string, short> years = Years(3);
+            DateTimeOffset runTimestamp = new(2026, 10, 8, 12, 0, 0, TimeSpan.Zero);
+
+            int requestCount = 0;
+            StubHttpClientFactory stubHttpClientFactory = new(request =>
+            {
+                requestCount++;
+                return new HttpResponseMessage(HttpStatusCode.NoContent);
+            });
+
+            GISWebAPIManager gISWebAPIManager = new(stubHttpClientFactory);
+
+            List<YearBuiltData> result = await Query.YearBuiltDatasAsync(gISWebAPIManager, 1, years, runTimestamp, modelId_Regressor_Test, false);
+            Assert.Equal(3, result.Count);
+            Assert.All(result, x => AssertPrediction(x, runTimestamp));
+
+            List<YearBuiltData> result_NoModelId = await Query.YearBuiltDatasAsync(gISWebAPIManager, 1, years, runTimestamp, null, false);
+            Assert.Equal(3, result_NoModelId.Count);
+            Assert.All(result_NoModelId, x => Assert.Null(x.GetLatestPredictedYearBuilt()?.ModelId));
+
+            Assert.Equal(0, requestCount);
         }
 
         /// <summary>
@@ -265,7 +304,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             Assert.Equal(count, page!.Count);
             for (int i = 0; i < count; i++)
             {
-                Assert.Equal(string.Format("REF_{0:D2}", offset + i), page[i]!.ToString());
+                Assert.Equal(string.Format(CultureInfo.CurrentCulture, "REF_{0:D2}", offset + i), page[i]!.ToString());
             }
         }
 
@@ -315,18 +354,18 @@ namespace DiGi.GIS.YOLO.UI.xUnit
             Assert.False(string.IsNullOrWhiteSpace(directory_Reports));
 
             string directory_Scratch = Path.Combine(directory_Reports!, name);
-            string directory_County = Path.Combine(directory_Scratch, countyId.ToString());
+            string directory_County = Path.Combine(directory_Scratch, countyId.ToString(CultureInfo.CurrentCulture));
             Directory.CreateDirectory(Path.Combine(directory_County, Constants.DirectoryName.PredictionImages));
             File.Copy(path_Fixture!, Path.Combine(directory_County, Constants.FileName.PredictionResults), true);
 
-            string json_Table = FeatureTableJson(["0207", "0209"], true);
+            string json_Table = FeatureTableJson(["0207", "0209"], []);
 
             StubHttpClientFactory stubHttpClientFactory = new(httpRequestMessage =>
             {
                 string path = httpRequestMessage.RequestUri?.AbsolutePath ?? string.Empty;
 
                 // Only the feature read is answered with content, so the run reaches the year built leg.
-                if (path.IndexOf("buildingdata", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (path.Contains("buildingdata", StringComparison.OrdinalIgnoreCase))
                 {
                     return new HttpResponseMessage(HttpStatusCode.OK)
                     {
@@ -335,13 +374,13 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 }
 
                 // The write leg is answered with no content - a success - so the count it reports is the read's.
-                if (path.IndexOf("updateitems", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (path.Contains("updateitems", StringComparison.OrdinalIgnoreCase))
                 {
                     return new HttpResponseMessage(HttpStatusCode.NoContent);
                 }
 
                 // The year built read is the leg under test, answered as the caller states.
-                if (path.IndexOf("itemsbyreference", StringComparison.OrdinalIgnoreCase) >= 0)
+                if (path.Contains("itemsbyreference", StringComparison.OrdinalIgnoreCase))
                 {
                     return new HttpResponseMessage(yearBuiltReadStatus);
                 }
@@ -350,7 +389,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 return new HttpResponseMessage(HttpStatusCode.NoContent);
             });
 
-            GISWebAPIManager gisWebAPIManager = new(stubHttpClientFactory);
+            GISWebAPIManager gISWebAPIManager = new(stubHttpClientFactory);
 
             Classes.YearBuiltPredictionPipelineOptions yearBuiltPredictionPipelineOptions = new()
             {
@@ -364,7 +403,7 @@ namespace DiGi.GIS.YOLO.UI.xUnit
                 UpdateYearBuiltData = true
             };
 
-            return await gisWebAPIManager.RunYearBuiltPredictionsAsync(yearBuiltPredictorStub, yearBuiltPredictionPipelineOptions);
+            return await gISWebAPIManager.RunYearBuiltPredictionsAsync(yearBuiltPredictorStub, yearBuiltPredictionPipelineOptions);
         }
     }
 }

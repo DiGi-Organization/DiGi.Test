@@ -1,6 +1,9 @@
 using DiGi.Geometry.Planar;
 using DiGi.Geometry.Planar.Classes;
 using DiGi.Geometry.Planar.Interfaces;
+using NetTopologySuite.Geometries;
+using NetTopologySuite.IO;
+using System.Reflection;
 
 namespace DiGi.Geometry.xUnit
 {
@@ -28,8 +31,8 @@ namespace DiGi.Geometry.xUnit
         [Fact]
         public void Union_Disjoint()
         {
-            var p1 = new Polygon2D([new Point2D(0, 0), new Point2D(2, 0), new Point2D(2, 2), new Point2D(0, 2)]);
-            var p2 = new Polygon2D([new Point2D(5, 5), new Point2D(7, 5), new Point2D(7, 7), new Point2D(5, 7)]);
+            Polygon2D p1 = new([new Point2D(0, 0), new Point2D(2, 0), new Point2D(2, 2), new Point2D(0, 2)]);
+            Polygon2D p2 = new([new Point2D(5, 5), new Point2D(7, 5), new Point2D(7, 7), new Point2D(5, 7)]);
 
             // Test 1: Polygon2D Union
             var result = Query.Union(p1, p2);
@@ -53,14 +56,14 @@ namespace DiGi.Geometry.xUnit
         public void Union_InvalidPolygons()
         {
             // Create a self-intersecting polygon (invalid)
-            var invalidPoly = new Polygon2D([
+            Polygon2D invalidPoly = new([
                 new Point2D(0, 0),
                 new Point2D(2, 0),
                 new Point2D(0, 2),
                 new Point2D(2, 2)
             ]);
 
-            var poly2 = new Polygon2D([
+            Polygon2D poly2 = new([
                 new Point2D(1, 0),
                 new Point2D(3, 0),
                 new Point2D(3, 2),
@@ -84,7 +87,7 @@ namespace DiGi.Geometry.xUnit
             Assert.NotNull(resultEmpty);
             Assert.Empty(resultEmpty);
 
-            var poly = new Polygon2D([new Point2D(0, 0), new Point2D(2, 0), new Point2D(2, 2), new Point2D(0, 2)]);
+            Polygon2D poly = new([new Point2D(0, 0), new Point2D(2, 0), new Point2D(2, 2), new Point2D(0, 2)]);
             var resultSingle = Query.Union([poly]);
             Assert.NotNull(resultSingle);
             Assert.Single(resultSingle);
@@ -97,10 +100,10 @@ namespace DiGi.Geometry.xUnit
         [Fact]
         public void Union_CascadedOverlap()
         {
-            var p1 = new Polygon2D([new Point2D(0, 0), new Point2D(2, 0), new Point2D(2, 2), new Point2D(0, 2)]);
-            var p2 = new Polygon2D([new Point2D(1, 0), new Point2D(3, 0), new Point2D(3, 2), new Point2D(1, 2)]);
-            var p3 = new Polygon2D([new Point2D(2, 0), new Point2D(4, 0), new Point2D(4, 2), new Point2D(2, 2)]);
-            var p4 = new Polygon2D([new Point2D(3, 0), new Point2D(5, 0), new Point2D(5, 2), new Point2D(3, 2)]);
+            Polygon2D p1 = new([new Point2D(0, 0), new Point2D(2, 0), new Point2D(2, 2), new Point2D(0, 2)]);
+            Polygon2D p2 = new([new Point2D(1, 0), new Point2D(3, 0), new Point2D(3, 2), new Point2D(1, 2)]);
+            Polygon2D p3 = new([new Point2D(2, 0), new Point2D(4, 0), new Point2D(4, 2), new Point2D(2, 2)]);
+            Polygon2D p4 = new([new Point2D(3, 0), new Point2D(5, 0), new Point2D(5, 2), new Point2D(3, 2)]);
 
             var result = Query.Union([p1, p2, p3, p4]);
             Assert.NotNull(result);
@@ -114,8 +117,8 @@ namespace DiGi.Geometry.xUnit
         [Fact]
         public void Union_TopologicallyEqual()
         {
-            var p1 = new Polygon2D([new Point2D(0, 0), new Point2D(2, 0), new Point2D(2, 2), new Point2D(0, 2)]);
-            var p2 = new Polygon2D([new Point2D(0, 0), new Point2D(2, 0), new Point2D(2, 2), new Point2D(0, 2)]);
+            Polygon2D p1 = new([new Point2D(0, 0), new Point2D(2, 0), new Point2D(2, 2), new Point2D(0, 2)]);
+            Polygon2D p2 = new([new Point2D(0, 0), new Point2D(2, 0), new Point2D(2, 2), new Point2D(0, 2)]);
 
             var result = Query.Union(p1, p2);
             Assert.NotNull(result);
@@ -182,6 +185,41 @@ namespace DiGi.Geometry.xUnit
             double area_Faces = polygonalFace2Ds.Sum(x => x.GetArea());
 
             Assert.Equal(area_Union, area_Faces, 3);
+        }
+
+        /// <summary>
+        /// Verifies that <see cref="Query.Union(IEnumerable{IPolygonalFace2D}?, double)"/> recovers with its snap-rounding fallback when NetTopologySuite throws a <c>TopologyException</c>, instead of returning <c>null</c>.
+        /// <para>The fixture is the input reported in DiGi-Organization/DiGi.Geometry#8: the 190 shadow polygons (as WKT) of the east wall (plane origin (64, 18, 0)) of the 12 x 12 benchmark building grid at 2026-06-26 04:00, whose union fails in <c>UnaryUnionOp</c> with a robustness error and succeeds at 112.402 m^2 under snap-rounding.</para>
+        /// </summary>
+        [Fact]
+        public void Union_TopologyException()
+        {
+            string? path = DiGi.Core.xUnit.Query.FilePath(Assembly.GetExecutingAssembly(), "Union_TopologyException.wkt");
+            Assert.False(string.IsNullOrWhiteSpace(path));
+            Assert.True(System.IO.File.Exists(path));
+
+            WKTReader reader = new();
+            List<PolygonalFace2D> polygonalFace2Ds = [];
+            foreach (string line in System.IO.File.ReadAllLines(path!))
+            {
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                Polygon? polygon = reader.Read(line) as Polygon;
+                Assert.NotNull(polygon);
+
+                PolygonalFace2D? polygonalFace2D = polygon.ToDiGi();
+                Assert.NotNull(polygonalFace2D);
+                polygonalFace2Ds.Add(polygonalFace2D);
+            }
+
+            Assert.Equal(190, polygonalFace2Ds.Count);
+
+            List<PolygonalFace2D>? polygonalFace2Ds_Union = Query.Union(polygonalFace2Ds);
+            Assert.NotNull(polygonalFace2Ds_Union);
+            Assert.Equal(112.402, polygonalFace2Ds_Union.Sum(x => x.GetArea()), 3);
         }
     }
 }

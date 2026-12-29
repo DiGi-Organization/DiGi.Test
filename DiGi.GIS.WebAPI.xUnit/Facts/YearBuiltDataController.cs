@@ -40,7 +40,8 @@ namespace DiGi.GIS.WebAPI.xUnit
                     gISWebAPIConfigurationFileWatcher,
                     new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(null),
                     new PostgreSQL.Classes.Building2DPostgreSQLConverter(null),
-                    new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null));
+                    new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null),
+                    new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null));
 
                 Assert.IsType<BadRequestResult>(await controller.GetReferencesByCountyIdAsync(0));
                 Assert.IsType<BadRequestResult>(await controller.GetReferencesByCountyIdAsync(-1));
@@ -73,9 +74,10 @@ namespace DiGi.GIS.WebAPI.xUnit
 
                 Assert.IsType<BadRequestResult>(await controller.GetCountyPartMismatchesAsync(commandTimeout: -1));
 
-                // A converter built on null connection data cannot reach the database, so a valid request answers NotFound rather than 500.
-                Assert.IsType<NotFoundResult>(await controller.GetReferenceDuplicatesAsync());
-                Assert.IsType<NotFoundResult>(await controller.GetCountyPartMismatchesAsync());
+                // A converter built on null connection data cannot run the query; that is a failure (500), never "none found" -
+                // a 404 here could not be told from a missing route (DiGi.GIS.WebAPI#49).
+                Assert.Equal(500, Assert.IsType<ObjectResult>(await controller.GetReferenceDuplicatesAsync()).StatusCode);
+                Assert.Equal(500, Assert.IsType<ObjectResult>(await controller.GetCountyPartMismatchesAsync()).StatusCode);
             }
             finally
             {
@@ -105,8 +107,9 @@ namespace DiGi.GIS.WebAPI.xUnit
         /// A transient database failure is a "retry can succeed" class, so it must answer 503 with a Retry-After header rather than the uniform 500.
         /// <para>Drives a real transient failure through the real stack with no server: a dead loopback host makes the converter's OpenAsync throw a genuine NpgsqlException, which Npgsql classifies IsTransient = true. Every read action of <see cref="YearBuiltDataController"/> is asserted, so a 503 mapping added to one action and forgotten in a sibling cannot pass.</para>
         /// <para>Red before the 503 mapping existed (the path answered 500); green after.</para>
+        /// <para>Medium test (8.2 s): runs when DIGI_TEST_MAX_DURATION is Medium (the default) or Long.</para>
         /// </summary>
-        [Fact]
+        [MediumFact]
         public async Task YearBuiltDataController_TransientDatabaseFailure_Answers503()
         {
             string path = ConfigurationFilePath();
@@ -114,7 +117,7 @@ namespace DiGi.GIS.WebAPI.xUnit
             try
             {
                 using GISWebAPIConfigurationFileWatcher gISWebAPIConfigurationFileWatcher = new(path);
-                YearBuiltDataController controller = new(gISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(new DiGi.PostgreSQL.Classes.ConnectionData("127.0.0.1", "user", "pass", "db", 1)), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null));
+                YearBuiltDataController controller = new(gISWebAPIConfigurationFileWatcher, new PostgreSQL.Classes.YearBuiltDataPostgreSQLConverter(new DiGi.PostgreSQL.Classes.ConnectionData("127.0.0.1", "user", "pass", "db", 1)), new PostgreSQL.Classes.Building2DPostgreSQLConverter(null), new PostgreSQL.Classes.AdministrativeAreal2DPostgreSQLConverter(null), new PostgreSQL.Classes.BuildingDataPostgreSQLConverter(null));
                 controller.ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() };
 
                 AssertTransient503(controller, await controller.GetReferencesByCountyIdAsync(1));
