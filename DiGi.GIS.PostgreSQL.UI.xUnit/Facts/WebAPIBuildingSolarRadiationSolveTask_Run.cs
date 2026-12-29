@@ -1,4 +1,5 @@
 using DiGi.EPW.Classes;
+using DiGi.GIS.PostgreSQL.Solar.Compute;
 using DiGi.Geometry.Spatial.Classes;
 using DiGi.GIS.Classes;
 using DiGi.GIS.PostgreSQL.Classes;

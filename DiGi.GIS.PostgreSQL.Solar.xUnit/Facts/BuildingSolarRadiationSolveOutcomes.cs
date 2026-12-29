@@ -1,5 +1,6 @@
 using DiGi.Analytical.Building.Classes;
 using DiGi.EPW.Classes;
+using DiGi.GIS.PostgreSQL.Solar.Compute;
 using DiGi.Geometry.Spatial.Classes;
 using DiGi.GIS.Analytical.Solar;
 using DiGi.GIS.PostgreSQL.Solar.Classes;
@@ -151,7 +152,7 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
         [Fact]
         public void BuildingSolarRadiationSolveOutcomes_Empty()
         {
-            Assert.Empty(Query.BuildingSolarRadiationSolveOutcomes(null, null, 32_000));
+            Assert.Empty(Compute.Query.BuildingSolarRadiationSolveOutcomes(null, null, 32_000));
             Assert.Empty(new List<BuildingSolarRadiationSolveJob>().BuildingSolarRadiationSolveOutcomes(null, 32_000));
         }
     }

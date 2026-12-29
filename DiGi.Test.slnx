@@ -666,6 +666,7 @@
       <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj" />
       <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical/DiGi.GIS.Analytical.csproj" />
       <BuildDependency Project="../DiGi.GIS.IO/DiGi.GIS.IO/DiGi.GIS.IO.csproj" />
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar.Compute/DiGi.GIS.PostgreSQL.Solar.Compute.csproj" />
       <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj" />
       <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.csproj" />
       <BuildDependency Project="../DiGi.GIS/DiGi.GIS/DiGi.GIS.csproj" />
@@ -675,6 +676,11 @@
       <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
       <BuildDependency Project="../DiGi.Weather/DiGi.Weather/DiGi.Weather.csproj" />
     </Project>
+    <Project Path="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar.Compute/DiGi.GIS.PostgreSQL.Solar.Compute.csproj">
+      <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj" />
+      <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj" />
+      <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
+    </Project>
     <Project Path="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj">
       <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Solar/DiGi.Analytical.Building.Solar.csproj" />
       <BuildDependency Project="../DiGi.GIS.Analytical/DiGi.GIS.Analytical.Solar/DiGi.GIS.Analytical.Solar.csproj" />
@@ -682,6 +688,7 @@
       <BuildDependency Project="../DiGi.Solar/DiGi.Solar/DiGi.Solar.csproj" />
     </Project>
     <Project Path="DiGi.GIS.PostgreSQL.Energy.xUnit/DiGi.GIS.PostgreSQL.Energy.xUnit.csproj">
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar.Compute/DiGi.GIS.PostgreSQL.Solar.Compute.csproj" />
       <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
       <BuildDependency Project="../DiGi.Analytical/DiGi.Analytical.Building.Energy/DiGi.Analytical.Building.Energy.csproj" />
@@ -692,6 +699,7 @@
       <BuildDependency Project="../DiGi.GIS.IO/DiGi.GIS.IO/DiGi.GIS.IO.csproj" />
     </Project>
     <Project Path="DiGi.GIS.PostgreSQL.Solar.xUnit/DiGi.GIS.PostgreSQL.Solar.xUnit.csproj">
+      <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar.Compute/DiGi.GIS.PostgreSQL.Solar.Compute.csproj" />
       <BuildDependency Project="../DiGi.GIS.PostgreSQL/DiGi.GIS.PostgreSQL.Solar/DiGi.GIS.PostgreSQL.Solar.csproj" />
       <BuildDependency Project="DiGi.Core.xUnit/DiGi.Core.xUnit.csproj" />
     </Project>

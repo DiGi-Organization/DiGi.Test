@@ -8,6 +8,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Threading.Tasks;
+using DiGi.GIS.PostgreSQL.Solar.Compute;
 using BuildingModel = DiGi.Analytical.Building.Classes.BuildingModel;
 
 namespace DiGi.GIS.PostgreSQL.Solar.xUnit

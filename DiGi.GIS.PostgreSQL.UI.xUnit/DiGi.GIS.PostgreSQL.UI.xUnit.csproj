@@ -118,6 +118,9 @@
     <Reference Include="DiGi.GIS.PostgreSQL.Solar">
       <HintPath>..\..\DiGi.GIS.PostgreSQL\bin\DiGi.GIS.PostgreSQL.Solar.dll</HintPath>
     </Reference>
+    <Reference Include="DiGi.GIS.PostgreSQL.Solar.Compute">
+      <HintPath>..\..\DiGi.GIS.PostgreSQL\bin\DiGi.GIS.PostgreSQL.Solar.Compute.dll</HintPath>
+    </Reference>
     <Reference Include="DiGi.Solar">
       <HintPath>..\..\DiGi.Solar\bin\DiGi.Solar.dll</HintPath>
     </Reference>

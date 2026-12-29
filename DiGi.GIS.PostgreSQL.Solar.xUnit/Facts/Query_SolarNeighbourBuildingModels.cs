@@ -1,4 +1,5 @@
 using DiGi.Analytical.Building.Classes;
+using DiGi.GIS.PostgreSQL.Solar.Compute;
 using DiGi.Geometry.Planar.Classes;
 using DiGi.GIS.Analytical.Solar;
 using System.Collections.Generic;
