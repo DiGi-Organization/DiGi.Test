@@ -10,6 +10,11 @@
     @* The one line a host adds for the bell of DiGi.User.WebAPI.UI (10 §2.5). *@
     @await Html.PartialAsync("_NodeBell")
 
+    @* The line a host adds to its Profile menu for the settings pages (10 §1.2). *@
+    <nav id="test-menu">
+        @await Html.PartialAsync("_SettingsMenu")
+    </nav>
+
     @RenderBody()
 
     @await RenderSectionAsync("Scripts", required: false)

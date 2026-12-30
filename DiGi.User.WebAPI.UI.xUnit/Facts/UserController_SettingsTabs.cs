@@ -10,6 +10,7 @@ using System.Linq;
 using System.Net;
 using System.Net.Http;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace DiGi.User.WebAPI.UI.xUnit
@@ -48,7 +49,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// Tests the settings pages through the real MVC pipeline (<c>UseTestServer</c>): <c>GET /settings</c> answers 302 to <c>/settings/account</c>; a signed-out visitor is sent to the sign-in page with the tab's own address (query string included) as <c>returnUrl</c>; a listed tab answers 200 with its shipped view and the tab bar of only the listed tabs, <c>aria-current="page"</c> on the tab the address names; a tab this host does not list in <see cref="UserWebAPIUIOptions.SettingsTabs"/> answers 404, signed in or not. The page fills itself from <c>user/me</c> in the browser, so nothing is asked of the user service.
+        /// Tests the settings pages through the real MVC pipeline (<c>UseTestServer</c>): <c>GET /settings</c> answers 302 to <c>/settings/account</c>; a signed-out visitor is sent to the sign-in page with the tab's own address (query string included) as <c>returnUrl</c>; a listed tab answers 200 with its shipped view and no tab bar, because the tabs are entries of the host's menu (<see cref="UserController_SettingsMenu"/>); a tab this host does not list in <see cref="UserWebAPIUIOptions.SettingsTabs"/> answers 404, signed in or not. The page fills itself from <c>user/me</c> in the browser, so nothing is asked of the user service.
         /// </summary>
         [Fact]
         public async Task UserController_SettingsTabs()
@@ -91,29 +92,17 @@ namespace DiGi.User.WebAPI.UI.xUnit
 
             httpClient.DefaultRequestHeaders.Add("Cookie", $"{Constants.Default.UserTokenCookieName}=good-token");
 
-            string accountActive = "<a class=\"settings-tab\" href=\"/settings/account\" aria-current=\"page\">Account</a>";
-            string accountInactive = "<a class=\"settings-tab\" href=\"/settings/account\">Account</a>";
-            string nodesActive = "<a class=\"settings-tab\" href=\"/settings/nodes\" aria-current=\"page\">Nodes</a>";
-            string nodesInactive = "<a class=\"settings-tab\" href=\"/settings/nodes\">Nodes</a>";
-
-            foreach ((string path, string activeTab, string inactiveTab) in new (string, string, string)[]
-            {
-                ("settings/account", accountActive, nodesInactive),
-                ("settings/nodes", nodesActive, accountInactive),
-                ("settings/nodes/download", nodesActive, accountInactive),
-                ("settings/nodes/pair?code=abc", nodesActive, accountInactive)
-            })
+            foreach (string path in new[] { "settings/account", "settings/nodes", "settings/nodes/download", "settings/nodes/pair?code=abc" })
             {
                 using HttpResponseMessage httpResponseMessage = await httpClient.GetAsync(path);
                 Assert.Equal(HttpStatusCode.OK, httpResponseMessage.StatusCode);
 
                 string body = await httpResponseMessage.Content.ReadAsStringAsync();
 
-                // The shipped view, its tab bar of the listed tabs only, and the stylesheet that ships with them.
-                Assert.Contains(activeTab, body, StringComparison.Ordinal);
-                Assert.Contains(inactiveTab, body, StringComparison.Ordinal);
-                Assert.DoesNotContain("href=\"/settings/integrations\"", body, StringComparison.Ordinal);
+                // The shipped view with its stylesheet; the other tabs are reached from the menu of the host's header.
                 Assert.Contains("/css/settings.css", body, StringComparison.Ordinal);
+                Assert.DoesNotContain("settings-tab\"", body, StringComparison.Ordinal);
+                Assert.DoesNotContain("href=\"/settings/integrations\"", body, StringComparison.Ordinal);
                 Assert.DoesNotContain("Return to Main Menu", body, StringComparison.Ordinal);
             }
 
@@ -126,6 +115,45 @@ namespace DiGi.User.WebAPI.UI.xUnit
             Assert.Equal(HttpStatusCode.NotFound, httpResponseMessage_Unlisted.StatusCode);
 
             Assert.Empty(userServiceStub.Requests);
+
+            await webApplication.StopAsync();
+        }
+
+        /// <summary>
+        /// Tests <c>_SettingsMenu</c>, the entries a host's layout puts in its Profile menu: one link for each tab the host lists in <see cref="UserWebAPIUIOptions.SettingsTabs"/>, in that order, none for a tab it does not list, and <c>aria-current="page"</c> on the entry whose address the page has, a page below it included.
+        /// </summary>
+        [Fact]
+        public async Task UserController_SettingsMenu()
+        {
+            UserServiceStub userServiceStub = new((httpRequestMessage, body) => new HttpResponseMessage(HttpStatusCode.OK));
+
+            WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();
+            webApplicationBuilder.WebHost.UseTestServer();
+            await Modify.InitializeAsync(webApplicationBuilder.Services);
+            webApplicationBuilder.Services.AddSingleton<IHttpClientFactory>(new UserServiceStubHttpClientFactory(userServiceStub));
+            webApplicationBuilder.Services.Configure<UserWebAPIUIOptions>(userWebAPIUIOptions => userWebAPIUIOptions.SettingsTabs = [Constants.SettingsTab.Account, Constants.SettingsTab.Nodes]);
+            webApplicationBuilder.Services.AddControllersWithViews()
+                .AddApplicationPart(Assembly.GetExecutingAssembly())
+                .AddApplicationPart(typeof(UserController).Assembly);
+
+            await using WebApplication webApplication = webApplicationBuilder.Build();
+            webApplication.MapControllers();
+            await webApplication.StartAsync();
+
+            using HttpClient httpClient = webApplication.GetTestClient();
+            httpClient.DefaultRequestHeaders.Add("Cookie", $"{Constants.Default.UserTokenCookieName}=good-token");
+
+            foreach ((string path, string href_Current) in new[] { ("settings/account", "/settings/account"), ("settings/nodes", "/settings/nodes"), ("settings/nodes/download", "/settings/nodes") })
+            {
+                string body = await httpClient.GetStringAsync(path);
+                string menu = body[body.IndexOf("<nav id=\"test-menu\">", StringComparison.Ordinal)..body.IndexOf("</nav>", StringComparison.Ordinal)];
+
+                Match[] matches = [.. Regex.Matches(menu, "<a [^>]*href=\"([^\"]+)\"[^>]*>").Cast<Match>()];
+                Assert.Equal(["/settings/account", "/settings/nodes"], matches.Select(match => match.Groups[1].Value));
+
+                Match match_Current = Assert.Single<Match>(matches, match => match.Value.Contains("aria-current=\"page\"", StringComparison.Ordinal));
+                Assert.Equal(href_Current, match_Current.Groups[1].Value);
+            }
 
             await webApplication.StopAsync();
         }
