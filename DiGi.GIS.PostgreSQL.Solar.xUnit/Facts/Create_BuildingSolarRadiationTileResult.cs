@@ -155,6 +155,8 @@ namespace DiGi.GIS.PostgreSQL.Solar.xUnit
 
             Assert.NotNull(buildingSolarRadiationTileResult);
             Assert.Equal(2, buildingSolarRadiationTileResult.FailedCount);
+            // Failures for lack of a result are not out-of-memory failures; only those are counted (DiGi-Organization/DiGi.Node#59).
+            Assert.Equal(0, buildingSolarRadiationTileResult.OutOfMemoryCount);
             Assert.Equal(0, buildingSolarRadiationTileResult.SolvedCount);
             Assert.Equal(["R0 at 0 m: the solve produced no result that can be stored", "R0 at 50 m: the solve produced no result that can be stored"], buildingSolarRadiationTileResult.FailureSamples);
             Assert.Equal(new double[] { 0, 50 }, buildingSolarRadiationSolveOutcomes.Select(x => x.BuildingSolarRadiationSolveJob.Radius));
