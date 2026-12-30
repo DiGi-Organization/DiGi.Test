@@ -15,7 +15,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests the workflow routes of <see cref="NodesController"/>: each renames the path only, the list keeps <c>state</c> and <c>take</c>, a start is forwarded as the page sent it, a cancel carries the empty JSON object, a pin carries <c>Pinned</c> with the identifier in the path, and an identifier that is not 64 hexadecimal digits is refused with 400 and nothing asked.
+        /// Tests the workflow routes of <see cref="NodesController"/>: each renames the path only, the list keeps <c>state</c> and <c>take</c>, a start is forwarded as the page sent it, a cancel, a pause and a resume carry the empty JSON object, a pin carries <c>Pinned</c> with the identifier in the path, and an identifier that is not 64 hexadecimal digits is refused with 400 and nothing asked.
         /// </summary>
         [Fact]
         public async Task NodesController_Workflows()
@@ -35,6 +35,8 @@ namespace DiGi.User.WebAPI.UI.xUnit
             jsonObject["Version"] = "1.0.0";
             await NodesController_User().CreateWorkflowAsync(jsonObject);
             await NodesController_User().CancelWorkflowAsync(new UserNodeWorkflowCancelParameter() { Id = id });
+            await NodesController_User().PauseWorkflowAsync(new UserNodeWorkflowPauseParameter() { Id = id });
+            await NodesController_User().ResumeWorkflowAsync(new UserNodeWorkflowPauseParameter() { Id = id });
             await NodesController_User().PinArtifactAsync(new UserNodeArtifactPinParameter() { Sha256 = sha256, Pinned = true });
             // The job list without the jobs of workflows, which stand in their workflow's row.
             await NodesController_User().GetJobsAsync(null, 20, true);
@@ -46,6 +48,8 @@ namespace DiGi.User.WebAPI.UI.xUnit
                     (HttpMethod.Get, Constants.Default.NodeUserWorkflowsUri + "/" + id.ToString("D"), null),
                     (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri, """{"Name":"solar","Version":"1.0.0"}"""),
                     (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri + "/" + id.ToString("D") + "/cancel", "{}"),
+                    (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri + "/" + id.ToString("D") + "/pause", "{}"),
+                    (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri + "/" + id.ToString("D") + "/resume", "{}"),
                     (HttpMethod.Post, Constants.Default.NodeUserArtifactsUri + "/" + sha256 + "/pin", """{"Pinned":true}"""),
                     (HttpMethod.Get, Constants.Default.NodeUserJobsUri + "?take=20&standalone=true", null)
                 ],
@@ -56,6 +60,8 @@ namespace DiGi.User.WebAPI.UI.xUnit
             NodesController NodesController_Unused() => NodesController_Stub(userServiceStub_Unused, HttpContext_User("good-token"));
             Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Unused().GetWorkflowAsync(null)));
             Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Unused().CancelWorkflowAsync(new UserNodeWorkflowCancelParameter())));
+            Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Unused().PauseWorkflowAsync(new UserNodeWorkflowPauseParameter())));
+            Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Unused().ResumeWorkflowAsync(null)));
             foreach (string? sha256_Refused in new[] { null, "..", new string('a', 63), new string('a', 62) + "/.", new string('g', 64) })
             {
                 Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Unused().GetArtifactAsync(sha256_Refused)));
