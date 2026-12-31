@@ -48,6 +48,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 "banners", "list", "empty", "status",
                 "pairing", "pairing-open", "pairing-code", "pairing-code-field", "pairing-machine", "pairing-error", "pairing-confirm", "pairing-name", "pairing-replace", "pairing-connect", "pairing-cancel",
                 "run-script", "run-input", "run-machine", "run-submit", "run-form", "run-empty", "run-requirements", "run-parameters", "run-json", "run-fit", "run-reason", "run-message",
+                "run-load", "run-save", "run-export", "run-import", "setups-panel", "setups", "setups-empty", "setups-message",
                 "more", "job-missing",
                 "filter-run-period", "filter-run-status", "run-period-note", "filter-read", "filter-period", "filter-node", "filter-job", "filter-category", "period-note", "read-all", "notifications",
                 "older", "notifications-open", "notifications-dialog", "notifications-message", "notifications-save", "notifications-reset", "notifications-close"
@@ -61,7 +62,11 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 Assert.Contains($"id=\"{id}\"", body, StringComparison.Ordinal);
             }
 
-            Assert.Matches(new Regex("id=\"settings-nodes-work\"[^>]*>\\s*<div id=\"run\"[^>]*>\\s*<section id=\"settings-nodes-run\"[\\s\\S]*?<section id=\"settings-nodes-setups\"[\\s\\S]*?<section id=\"jobs\""), body);
+            Assert.Matches(new Regex("id=\"settings-nodes-work\"[^>]*>\\s*<div id=\"run\"[^>]*>\\s*<section id=\"settings-nodes-run\"[\\s\\S]*?<section id=\"jobs\""), body);
+
+            // Load stands where the run form's files are read, and Export follows Save; the saved setups are no card of their own.
+            Assert.Matches(new Regex("data-role=\"run-load\"[\\s\\S]*?data-role=\"run-import\"[\\s\\S]*?data-role=\"run-save\"[\\s\\S]*?data-role=\"run-export\"[\\s\\S]*?data-role=\"run-submit\""), body);
+            Assert.DoesNotContain("settings-nodes-setups", body, StringComparison.Ordinal);
 
             // Every tab links to a panel of the page - the hash is the tab's label in lower case - and only the first
             // panel is there before the script runs.
