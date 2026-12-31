@@ -37,6 +37,11 @@ namespace DiGi.User.WebAPI.UI.xUnit
             await NodesController_User().CancelWorkflowAsync(new UserNodeWorkflowCancelParameter() { Id = id });
             await NodesController_User().PauseWorkflowAsync(new UserNodeWorkflowPauseParameter() { Id = id });
             await NodesController_User().ResumeWorkflowAsync(new UserNodeWorkflowPauseParameter() { Id = id });
+            await NodesController_User().GetWorkflowSeriesAsync(20);
+            await NodesController_User().PauseWorkflowSeriesAsync(new UserNodeWorkflowSeriesParameter() { Id = id });
+            await NodesController_User().ResumeWorkflowSeriesAsync(new UserNodeWorkflowSeriesParameter() { Id = id });
+            await NodesController_User().StopWorkflowSeriesAsync(new UserNodeWorkflowSeriesParameter() { Id = id });
+            await NodesController_User().CancelWorkflowSeriesAsync(new UserNodeWorkflowSeriesParameter() { Id = id });
             await NodesController_User().PinArtifactAsync(new UserNodeArtifactPinParameter() { Sha256 = sha256, Pinned = true });
             // The job list without the jobs of workflows, which stand in their workflow's row.
             await NodesController_User().GetJobsAsync(null, 20, true);
@@ -50,6 +55,11 @@ namespace DiGi.User.WebAPI.UI.xUnit
                     (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri + "/" + id.ToString("D") + "/cancel", "{}"),
                     (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri + "/" + id.ToString("D") + "/pause", "{}"),
                     (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri + "/" + id.ToString("D") + "/resume", "{}"),
+                    (HttpMethod.Get, Constants.Default.NodeUserWorkflowsUri + "/series?take=20", null),
+                    (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri + "/series/" + id.ToString("D") + "/pause", "{}"),
+                    (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri + "/series/" + id.ToString("D") + "/resume", "{}"),
+                    (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri + "/series/" + id.ToString("D") + "/stop", "{}"),
+                    (HttpMethod.Post, Constants.Default.NodeUserWorkflowsUri + "/series/" + id.ToString("D") + "/cancel", "{}"),
                     (HttpMethod.Post, Constants.Default.NodeUserArtifactsUri + "/" + sha256 + "/pin", """{"Pinned":true}"""),
                     (HttpMethod.Get, Constants.Default.NodeUserJobsUri + "?take=20&standalone=true", null)
                 ],
@@ -62,6 +72,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Unused().CancelWorkflowAsync(new UserNodeWorkflowCancelParameter())));
             Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Unused().PauseWorkflowAsync(new UserNodeWorkflowPauseParameter())));
             Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Unused().ResumeWorkflowAsync(null)));
+            Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Unused().CancelWorkflowSeriesAsync(new UserNodeWorkflowSeriesParameter())));
             foreach (string? sha256_Refused in new[] { null, "..", new string('a', 63), new string('a', 62) + "/.", new string('g', 64) })
             {
                 Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Unused().GetArtifactAsync(sha256_Refused)));
