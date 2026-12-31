@@ -1,8 +1,7 @@
-using DiGi.User.WebAPI.UI.Classes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 
@@ -16,16 +15,9 @@ namespace DiGi.WebAPI.UI.xUnit
         [Fact]
         public async Task Layout_NodeBell()
         {
-            WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();
-            webApplicationBuilder.WebHost.UseTestServer();
-            await DiGi.User.WebAPI.UI.Modify.InitializeAsync(webApplicationBuilder.Services);
-            webApplicationBuilder.Services.AddControllersWithViews()
-                .AddApplicationPart(typeof(DiGi.WebAPI.UI.Controllers.HomeController).Assembly)
-                .AddApplicationPart(typeof(UserController).Assembly);
+            SessionStub sessionStub = new(() => HttpStatusCode.OK);
 
-            await using WebApplication webApplication = webApplicationBuilder.Build();
-            webApplication.MapControllers();
-            await webApplication.StartAsync();
+            await using WebApplication webApplication = await SessionWebApplicationAsync(sessionStub);
 
             using HttpClient httpClient = webApplication.GetTestClient();
 
@@ -40,6 +32,8 @@ namespace DiGi.WebAPI.UI.xUnit
             Assert.Equal(index_Bell, body.LastIndexOf("id=\"digi-node-bell\"", StringComparison.Ordinal));
             Assert.Contains("/css/node-bell.css", body, StringComparison.Ordinal);
             Assert.Contains("digiUser.setupNodeBell('digi-node-bell');", body, StringComparison.Ordinal);
+
+            Assert.Empty(sessionStub.RequestUris);
 
             await webApplication.StopAsync();
         }
