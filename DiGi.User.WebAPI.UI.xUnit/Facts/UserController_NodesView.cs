@@ -110,7 +110,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             int index_Warning = body_Download.IndexOf("Windows protected your PC", StringComparison.Ordinal);
             Assert.InRange(index_Warning, 0, body_Download.IndexOf("data-role=\"button\"", StringComparison.Ordinal));
 
-            Assert.Empty(userServiceStub.Requests);
+            Assert.All(userServiceStub.Requests, request => Assert.Equal(Constants.Default.UserSessionUri, request.RequestUri?.ToString()));
 
             await webApplication.StopAsync();
         }

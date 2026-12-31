@@ -81,31 +81,31 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="UserController.Login(string?)"/>: a local <c>returnUrl</c> - a tab address with its query string included - is kept, while a scheme, a host, the protocol-relative <c>//</c> and the backslash <c>/\</c> forms are replaced by the site root, so the sign-in page cannot redirect to another site.
+        /// Tests <see cref="UserController.LoginPageAsync(string?, string?, System.Threading.CancellationToken)"/>: a local <c>returnUrl</c> - a tab address with its query string included - is kept, while a scheme, a host, the protocol-relative <c>//</c> and the backslash <c>/\</c> forms are replaced by the site root, so the sign-in page cannot redirect to another site.
         /// </summary>
         [Fact]
-        public void UserController_Login_ReturnUrl()
+        public async Task UserController_Login_ReturnUrl()
         {
-            Assert.Equal("/view3d?x=1", ReturnUrl("/view3d?x=1"));
-            Assert.Equal("/settings/nodes", ReturnUrl("/settings/nodes"));
-            Assert.Equal("/settings/nodes/pair?code=abc", ReturnUrl("/settings/nodes/pair?code=abc"));
-            Assert.Equal("/", ReturnUrl("https://example.org/"));
-            Assert.Equal("/", ReturnUrl("//example.org/"));
-            Assert.Equal("/", ReturnUrl("/\\example.org/"));
-            Assert.Equal("/", ReturnUrl("example.org"));
-            Assert.Equal("/", ReturnUrl(null));
+            Assert.Equal("/view3d?x=1", await ReturnUrlAsync("/view3d?x=1"));
+            Assert.Equal("/settings/nodes", await ReturnUrlAsync("/settings/nodes"));
+            Assert.Equal("/settings/nodes/pair?code=abc", await ReturnUrlAsync("/settings/nodes/pair?code=abc"));
+            Assert.Equal("/", await ReturnUrlAsync("https://example.org/"));
+            Assert.Equal("/", await ReturnUrlAsync("//example.org/"));
+            Assert.Equal("/", await ReturnUrlAsync("/\\example.org/"));
+            Assert.Equal("/", await ReturnUrlAsync("example.org"));
+            Assert.Equal("/", await ReturnUrlAsync(null));
         }
 
         /// <summary>
-        /// Gets the return address <see cref="UserController.Login(string?)"/> hands its view for a requested one.
+        /// Gets the return address <see cref="UserController.LoginPageAsync(string?, string?, System.Threading.CancellationToken)"/> hands its view for a requested one.
         /// </summary>
-        private static string? ReturnUrl(string? returnUrl)
+        private static async Task<string?> ReturnUrlAsync(string? returnUrl)
         {
             DefaultHttpContext defaultHttpContext = HttpContext_User(null);
             UserController userController = UserController_Stub(new((httpRequestMessage, body) => new HttpResponseMessage(HttpStatusCode.OK)), defaultHttpContext);
             userController.Url = new UrlHelper(new ActionContext(defaultHttpContext, new RouteData(), new ActionDescriptor()));
 
-            Assert.IsType<ViewResult>(userController.Login(returnUrl));
+            Assert.IsType<ViewResult>(await userController.LoginPageAsync(returnUrl));
 
             return userController.ViewData["ReturnUrl"] as string;
         }

@@ -30,7 +30,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                     .OrderBy(methodInfo => methodInfo.Name)
             ];
 
-            string[] names_Expected = ["Settings", "SettingsAccount", "SettingsIntegrations", "SettingsNodes", "SettingsNodesDownload", "SettingsNodesPair"];
+            string[] names_Expected = ["Settings", "SettingsAccountAsync", "SettingsIntegrationsAsync", "SettingsNodesAsync", "SettingsNodesDownloadAsync", "SettingsNodesPairAsync"];
             Assert.Equal(names_Expected, methodInfos.Select(methodInfo => methodInfo.Name));
 
             List<string> routeNames = [];
@@ -49,7 +49,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// Tests the settings pages through the real MVC pipeline (<c>UseTestServer</c>): <c>GET /settings</c> answers 302 to <c>/settings/account</c>; a signed-out visitor is sent to the sign-in page with the tab's own address (query string included) as <c>returnUrl</c>; a listed tab answers 200 with its shipped view and no tab bar, because the tabs are entries of the host's menu (<see cref="UserController_SettingsMenu"/>); a tab this host does not list in <see cref="UserWebAPIUIOptions.SettingsTabs"/> answers 404, signed in or not. The page fills itself from <c>user/me</c> in the browser, so nothing is asked of the user service.
+        /// Tests the settings pages through the real MVC pipeline (<c>UseTestServer</c>): <c>GET /settings</c> answers 302 to <c>/settings/account</c>; a signed-out visitor is sent to the sign-in page with the tab's own address (query string included) as <c>returnUrl</c>; a listed tab answers 200 with its shipped view and no tab bar, because the tabs are entries of the host's menu (<see cref="UserController_SettingsMenu"/>); a tab this host does not list in <see cref="UserWebAPIUIOptions.SettingsTabs"/> answers 404, signed in or not. The page fills itself from <c>user/me</c> in the browser, so the user service is asked only whether the session is good, once for each page shown.
         /// </summary>
         [Fact]
         public async Task UserController_SettingsTabs()
@@ -114,7 +114,9 @@ namespace DiGi.User.WebAPI.UI.xUnit
             using HttpResponseMessage httpResponseMessage_Unlisted = await httpClient.GetAsync("settings/integrations");
             Assert.Equal(HttpStatusCode.NotFound, httpResponseMessage_Unlisted.StatusCode);
 
-            Assert.Empty(userServiceStub.Requests);
+            // Five pages were shown; the signed-out visits and the tab this host does not list asked nothing.
+            Assert.Equal(5, userServiceStub.Requests.Count);
+            Assert.All(userServiceStub.Requests, request => Assert.Equal(Constants.Default.UserSessionUri, request.RequestUri?.ToString()));
 
             await webApplication.StopAsync();
         }
@@ -199,7 +201,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             Assert.Contains("DIGI-TEST-OVERRIDE", body_Account, StringComparison.Ordinal);
             Assert.DoesNotContain("settings-hero-card", body_Account, StringComparison.Ordinal);
 
-            Assert.Empty(userServiceStub.Requests);
+            Assert.All(userServiceStub.Requests, request => Assert.Equal(Constants.Default.UserSessionUri, request.RequestUri?.ToString()));
 
             await webApplication.StopAsync();
         }

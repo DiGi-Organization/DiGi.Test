@@ -104,7 +104,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
-        /// Tests <see cref="UserController.LogoutAsync(System.Threading.CancellationToken)"/>:200 and the cookie deleted whatever the service answers - signed out, revoked, refused or unreachable; the token is presented to <see cref="Constants.Default.UserLogoutUri"/> for revocation; without a cookie nothing is asked.
+        /// Tests <see cref="UserController.LogoutAsync()"/>: 200 and the cookie deleted whatever the service answers - signed out, revoked, refused or unreachable; the token is presented to <see cref="Constants.Default.UserLogoutUri"/> for revocation; without a cookie nothing is asked.
         /// </summary>
         [Fact]
         public async Task UserController_LogoutAsync()

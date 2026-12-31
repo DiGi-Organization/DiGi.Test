@@ -89,7 +89,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             }
             Assert.InRange(body.IndexOf("digiUser.setupNodeTabs();", StringComparison.Ordinal), 0, body.IndexOf("digiUser.setupAccessTokens(", StringComparison.Ordinal));
 
-            Assert.Empty(userServiceStub.Requests);
+            Assert.All(userServiceStub.Requests, request => Assert.Equal(Constants.Default.UserSessionUri, request.RequestUri?.ToString()));
 
             await webApplication.StopAsync();
         }
@@ -134,7 +134,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
             Assert.DoesNotContain("value=\"node.run\"", body, StringComparison.Ordinal);
             Assert.DoesNotContain("#ai-permissions", body, StringComparison.Ordinal);
 
-            Assert.Empty(userServiceStub.Requests);
+            Assert.All(userServiceStub.Requests, request => Assert.Equal(Constants.Default.UserSessionUri, request.RequestUri?.ToString()));
 
             await webApplication.StopAsync();
         }
