@@ -21,6 +21,8 @@ namespace DiGi.GIS.PostgreSQL.xUnit
             Assert.Equal(-1, await ortoDatasPostgreSQLConverter.ReleaseBuilding2DReferencesAsync(null, false));
             Assert.Equal(-1, await ortoDatasPostgreSQLConverter.ReleaseBuilding2DReferencesAsync([1L], true));
             Assert.Equal(-1, await OrtoDatasPostgreSQLConverter.ReleaseBuilding2DReferencesAsync(null, [1L], false));
+            Assert.Equal(-1, await ortoDatasPostgreSQLConverter.GetNextBuilding2DReferencesCountAsync(1));
+            Assert.Equal(-1, await OrtoDatasPostgreSQLConverter.GetNextBuilding2DReferencesCountAsync(null, 1));
         }
 
         /// <summary>
@@ -45,6 +47,10 @@ namespace DiGi.GIS.PostgreSQL.xUnit
                 Assert.True(await npgsqlConnection.TableAsync_Building2DReference(Constants.TableName.OrtoDatas_Building2DReference_Update));
                 await ExecuteAsync(npgsqlConnection, $"INSERT INTO {schema}.{Constants.TableName.OrtoDatas_Building2DReference_Update} (county_id, reference, created_at) SELECT 5, 'R' || i, now() - interval '1 day' + i * interval '1 second' FROM generate_series(1, 4) i;");
 
+                // Counting takes nothing, stops at the largest number asked for, and leaves out what is leased or tried too often.
+                Assert.Equal(4, await CountAsync(10));
+                Assert.Equal(3, await CountAsync(3));
+
                 // Untried: claimed and released more often than the ceiling allows claims, and still handed out, in the old order.
                 for (int i = 0; i < 6; i++)
                 {
@@ -67,6 +73,7 @@ namespace DiGi.GIS.PostgreSQL.xUnit
                 }
 
                 await ClaimAsync(10, []);
+                Assert.Equal(0, await CountAsync(10));
 
                 // A claim taken since the given moment belongs to somebody else and stays.
                 Assert.Equal(0, await OrtoDatasPostgreSQLConverter.ReleaseBuilding2DReferencesAsync(npgsqlConnection, ids_Others, false, DateTimeOffset.UtcNow.AddDays(-1)));
@@ -82,6 +89,8 @@ namespace DiGi.GIS.PostgreSQL.xUnit
             {
                 await ExecuteAsync(npgsqlConnection, $"DROP SCHEMA IF EXISTS {schema} CASCADE;");
             }
+
+            Task<int> CountAsync(int countMax) => OrtoDatasPostgreSQLConverter.GetNextBuilding2DReferencesCountAsync(npgsqlConnection, countMax);
 
             async Task<List<long>> ClaimAsync(int count, List<string> references)
             {
