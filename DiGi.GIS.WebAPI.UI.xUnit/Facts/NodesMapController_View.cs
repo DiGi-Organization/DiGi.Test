@@ -1,8 +1,7 @@
-using DiGi.User.WebAPI.UI.Classes;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.DependencyInjection;
 using System;
+using System.Net;
 using System.Net.Http;
 using System.Threading.Tasks;
 
@@ -11,21 +10,14 @@ namespace DiGi.GIS.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests that the results map page (DiGi.GIS.WebAPI.UI#105) holds every element <c>wwwroot/js/results-map.js</c> reads, loads the shared drawing before it, and leads back to the Jobs tab of the Nodes page. What depends on the values starts hidden: the "Calculated only" choice and "Adjust colours". Rendered through the real MVC pipeline; the page asks nothing of any service.
+        /// Tests that the results map page (DiGi.GIS.WebAPI.UI#105) holds every element <c>wwwroot/js/results-map.js</c> reads, loads the shared drawing before it, and leads back to the Jobs tab of the Nodes page. What depends on the values starts hidden: the "Calculated only" choice and "Adjust colours". Rendered through the real MVC pipeline; the page asks the service only whether the session is good.
         /// </summary>
         [Fact]
         public async Task NodesMapController_View()
         {
-            WebApplicationBuilder webApplicationBuilder = WebApplication.CreateBuilder();
-            webApplicationBuilder.WebHost.UseTestServer();
-            await DiGi.User.WebAPI.UI.Modify.InitializeAsync(webApplicationBuilder.Services);
-            webApplicationBuilder.Services.AddControllersWithViews()
-                .AddApplicationPart(typeof(DiGi.GIS.WebAPI.UI.Controllers.HomeController).Assembly)
-                .AddApplicationPart(typeof(UserController).Assembly);
+            ScriptedWebApi scriptedWebApi = new((request, body) => new HttpResponseMessage(HttpStatusCode.OK));
 
-            await using WebApplication webApplication = webApplicationBuilder.Build();
-            webApplication.MapControllers();
-            await webApplication.StartAsync();
+            await using WebApplication webApplication = await SessionWebApplicationAsync(scriptedWebApi);
 
             using HttpClient httpClient = webApplication.GetTestClient();
             httpClient.DefaultRequestHeaders.Add("Cookie", $"{DiGi.User.WebAPI.UI.Constants.Default.UserTokenCookieName}=good-token");

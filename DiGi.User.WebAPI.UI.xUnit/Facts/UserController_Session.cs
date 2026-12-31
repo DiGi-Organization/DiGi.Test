@@ -10,7 +10,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests <see cref="UserController.GetSessionAsync(System.Threading.CancellationToken)"/> and <see cref="UserController.GetMeAsync(System.Threading.CancellationToken)"/>: 204 without a cookie and nothing asked; a 200 body relayed as JSON from <see cref="Constants.Default.UserSessionUri"/> / <see cref="Constants.Default.UserSecureDataUri"/> with the cookie token as <c>Bearer</c>; a 401 relayed without a body and with the cookie left alone (refresh still needs it); an unreachable service 503.
+        /// Tests <see cref="UserController.GetSessionAsync(System.Threading.CancellationToken)"/> and <see cref="UserController.GetMeAsync(System.Threading.CancellationToken)"/>: 204 without a cookie and nothing asked; a 200 body relayed as JSON from <see cref="Constants.Default.UserSessionUri"/> / <see cref="Constants.Default.UserSecureDataUri"/> with the cookie token as <c>Bearer</c>; a 401 relayed without a body and with the cookie left alone (refresh still needs it); an unreachable service 503. No answer may be stored by the browser, or the Back button would show a visitor who has logged out.
         /// </summary>
         [Fact]
         public async Task UserController_GetSessionAsync_GetMeAsync()
@@ -34,6 +34,12 @@ namespace DiGi.User.WebAPI.UI.xUnit
 
             DefaultHttpContext defaultHttpContext_Expired = HttpContext_User("expired-token");
             IActionResult actionResult_Expired = await UserController_Stub(userServiceStub, defaultHttpContext_Expired).GetSessionAsync();
+            Assert.Equal("no-store", defaultHttpContext_Expired.Response.Headers.CacheControl.ToString());
+
+            DefaultHttpContext defaultHttpContext_SignedOut = HttpContext_User(null);
+            await UserController_Stub(userServiceStub, defaultHttpContext_SignedOut).GetMeAsync();
+            Assert.Equal("no-store", defaultHttpContext_SignedOut.Response.Headers.CacheControl.ToString());
+
             Assert.IsType<StatusCodeResult>(actionResult_Expired);
             Assert.Equal(StatusCodes.Status401Unauthorized, StatusCode(actionResult_Expired));
             Assert.Null(SetCookie_UserToken(defaultHttpContext_Expired.Response));
