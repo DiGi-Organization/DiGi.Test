@@ -103,6 +103,27 @@ namespace DiGi.User.WebAPI.UI.xUnit
         }
 
         /// <summary>
+        /// Tests <see cref="NodesController.SetMachineSettingsAsync(UserNodeMachineSettingsParameter?, System.Threading.CancellationToken)"/> (DiGi.Node D179): a POST to <c>{id}/settings</c> from <c>user/nodes/machine/settings</c> with only the members to change, under the upstream's wire names; a body without an identifier or without a value is refused here with 400 and nothing asked.
+        /// </summary>
+        [Fact]
+        public async Task NodesController_SetMachineSettingsAsync()
+        {
+            Guid id = new("8f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d");
+
+            UserServiceStub userServiceStub = new((httpRequestMessage, body) => UserServiceJson(HttpStatusCode.OK, """{"Id":"8f1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"}"""));
+            await NodesController_Stub(userServiceStub, HttpContext_User("good-token")).SetMachineSettingsAsync(new UserNodeMachineSettingsParameter() { Id = id, DisplayName = string.Empty, MaxCpuPercent = 50 });
+            Assert.Equal(HttpMethod.Post, userServiceStub.Requests[0].Method);
+            Assert.Equal(Constants.Default.NodeUserNodesUri + "/" + id.ToString("D") + "/settings", userServiceStub.Requests[0].RequestUri?.ToString());
+            Assert.Equal("""{"DisplayName":"","MaxCpuPercent":50}""", userServiceStub.Requests[0].Body);
+
+            UserServiceStub userServiceStub_Unused = new((httpRequestMessage, body) => throw new InvalidOperationException("The service must not be asked."));
+            Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Stub(userServiceStub_Unused, HttpContext_User("good-token")).SetMachineSettingsAsync(new UserNodeMachineSettingsParameter() { Id = id })));
+            Assert.Equal(StatusCodes.Status400BadRequest, StatusCode(await NodesController_Stub(userServiceStub_Unused, HttpContext_User("good-token")).SetMachineSettingsAsync(new UserNodeMachineSettingsParameter() { MaxCpuPercent = 50 })));
+            Assert.Equal(StatusCodes.Status401Unauthorized, StatusCode(await NodesController_Stub(userServiceStub_Unused, HttpContext_User(null)).SetMachineSettingsAsync(new UserNodeMachineSettingsParameter() { Id = id, MaxCpuPercent = 50 })));
+            Assert.Empty(userServiceStub_Unused.Requests);
+        }
+
+        /// <summary>
         /// Tests <see cref="NodesController.ClearDisputeAsync(UserNodeDisputeClearParameter?, System.Threading.CancellationToken)"/>: a POST to <c>{id}/dispute/clear</c> with the empty JSON object and the cookie token as <c>Bearer</c>; a body without an identifier is refused here with 400 and no cookie with 401, nothing asked; the refusals the page explains (403, 404, 409) are passed on without their bodies.
         /// </summary>
         [Fact]
