@@ -50,7 +50,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
                 "run-script", "run-input", "run-machine", "run-submit", "run-form", "run-empty", "run-requirements", "run-parameters", "run-json", "run-fit", "run-reason", "run-message",
                 "run-load", "run-save", "run-export", "run-import", "setups-panel", "setups", "setups-empty", "setups-message",
                 "more", "job-missing",
-                "filter-run-period", "filter-run-status", "run-period-note", "filter-read", "filter-period", "filter-node", "filter-job", "filter-category", "period-note", "read-all", "notifications",
+                "filter-run-period", "filter-run-status", "more-note", "more-text", "filter-read", "filter-period", "filter-node", "filter-job", "filter-category", "period-note", "read-all", "notifications",
                 "older", "notifications-open", "notifications-dialog", "notifications-message", "notifications-save", "notifications-reset", "notifications-close"
             })
             {
