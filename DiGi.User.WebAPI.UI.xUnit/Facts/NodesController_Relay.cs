@@ -12,7 +12,7 @@ namespace DiGi.User.WebAPI.UI.xUnit
     public partial class Facts
     {
         /// <summary>
-        /// Tests <see cref="Convert.ToActionResult(Classes.UserServiceResponse?)"/> - the one place the relay's answer mapping lives: a 200 body is passed through as JSON, every other status is mirrored without a body (an upstream failure body carries the service's own diagnostics), and an upstream that answered nothing at all is 503. A 401 is mirrored with nothing cleared, so the page can still refresh the session.
+        /// Tests <see cref="Convert.ToActionResult(Classes.UserServiceResponse?, bool)"/> - the one place the relay's answer mapping lives: a 200 body is passed through as JSON, every other status is mirrored without a body (an upstream failure body carries the service's own diagnostics), and an upstream that answered nothing at all is 503. A 401 is mirrored with nothing cleared, so the page can still refresh the session.
         /// </summary>
         [Fact]
         public void Convert_ToActionResult()
